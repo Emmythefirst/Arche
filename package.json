@@ -12,6 +12,7 @@
     "setup:testnet": "node scripts/setup-testnet.ts",
     "deploy:testnet": "node scripts/deploy.ts",
     "gate1": "node scripts/gate1.ts",
+    "gate1:x402": "node scripts/gate1-x402.ts",
     "test": "node --test \"**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json"
   },

@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["core/src/**/*.ts", "scripts/**/*.ts"]
+  "include": ["backend/src/**/*.ts", "agent/src/**/*.ts", "core/src/**/*.ts", "scripts/**/*.ts"]
 }

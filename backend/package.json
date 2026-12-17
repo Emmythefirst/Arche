@@ -1,0 +1,10 @@
+{
+  "name": "@arche/backend",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@arche/core": "workspace:*",
+    "@x402/core": "~2.34.0",
+    "@x402/stellar": "2.34.0"
+  }
+}

@@ -5,3 +5,4 @@ export * from "./smart-account.ts";
 export * from "./deploy.ts";
 export * from "./deployments.ts";
 export * from "./env.ts";
+export * from "./x402.ts";

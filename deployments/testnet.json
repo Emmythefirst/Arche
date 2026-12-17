@@ -74,6 +74,12 @@
         "3": "a0945d82a37136cacc0397a98858fd80d14b32f047aaa008bb88f3ff899664ca"
       },
       "ruleRemoved": "821b23ef6a972da7e7539a03ef00c04c59f95a04c07e530ec19e3e3344e0630c"
+    },
+    "x402": {
+      "facilitator": "arche (in process)",
+      "ruleId": 1,
+      "price": "0.10 USDC",
+      "transaction": "0467f9166712db2811477513c2f5115ba38a4761250acc934cf539ff08b81c8f"
     }
   }
 }
