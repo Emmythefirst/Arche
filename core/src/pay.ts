@@ -24,6 +24,8 @@ export interface Quote {
   recipient: string;
   /** In the token's smallest unit. */
   amount: bigint;
+  /** What the seller says is being bought. Untrusted. */
+  description?: string;
 }
 
 export type PaymentResult =
@@ -68,7 +70,13 @@ export async function payUrl(url: string, signer: RuleSigner, feeSource: Keypair
     (option) => option.scheme === "exact" && option.network === X402_NETWORK && option.asset === USDC_CONTRACT,
   );
   if (!terms) return { status: "failed", quote: undefined, reason: "the service does not take testnet USDC" };
-  const quote: Quote = { url, recipient: terms.payTo, amount: BigInt(terms.amount) };
+  const { description } = required.resource ?? {};
+  const quote: Quote = {
+    url,
+    recipient: terms.payTo,
+    amount: BigInt(terms.amount),
+    ...(description ? { description } : {}),
+  };
 
   try {
     await prepare(transfer(USDC_CONTRACT, signer.account, quote.recipient, quote.amount), {

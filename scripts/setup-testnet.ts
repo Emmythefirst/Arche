@@ -9,6 +9,7 @@ import { parseEnv } from "node:util";
 import { BASE_FEE, Keypair, NotFoundError, Operation, TransactionBuilder, Asset } from "@stellar/stellar-sdk";
 import type { Horizon } from "@stellar/stellar-sdk";
 import { upsertEnv } from "./lib/env-file.ts";
+import { saveRegistry } from "../backend/src/registry.ts";
 import { FRIENDBOT_URL, NETWORK_PASSPHRASE, USDC, horizon } from "@arche/core";
 
 const ENV_PATH = new URL("../.env", import.meta.url);
@@ -124,6 +125,12 @@ await ensureFunded(keys.AGENT_SECRET.publicKey());
 await ensureFunded(keys.FACILITATOR_SECRET.publicKey());
 for (const merchant of merchants) await ensureTrustline(merchant, await ensureFunded(merchant.publicKey()));
 await ensureUsdc(owner, ownerAccount);
+
+// Our own list of the merchants we know. The unlisted shop is left off it.
+saveRegistry([
+  { address: keys.MERCHANT_SECRET.publicKey(), name: "DePIN Data (test shop)", trust: "verified" },
+  { address: keys.REPORTS_MERCHANT_SECRET.publicKey(), name: "Chain Reports (test shop)", trust: "new" },
+]);
 
 const final = await horizon.loadAccount(owner.publicKey());
 console.log(`Owner: ${owner.publicKey()} (${usdcBalance(final)} USDC)`);
