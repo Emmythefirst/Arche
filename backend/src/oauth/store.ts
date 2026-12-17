@@ -1,0 +1,135 @@
+/**
+ * OAuth records, in the same SQLite file as everything else. Codes and tokens
+ * are stored only as hashes, so the database alone cannot be used to connect.
+ */
+import { DatabaseSync } from "node:sqlite";
+
+export interface Client {
+  id: string;
+  name: string;
+  redirectUris: string[];
+  createdAt: string;
+}
+
+/** One assistant the owner let in. Revoking it ends every token it has. */
+export interface Grant {
+  id: string;
+  clientId: string;
+  clientName: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface Code {
+  hash: string;
+  grantId: string;
+  clientId: string;
+  redirectUri: string;
+  challenge: string;
+  resource: string;
+  expiresAt: number;
+  used: boolean;
+}
+
+export interface Token {
+  hash: string;
+  kind: "access" | "refresh";
+  grantId: string;
+  resource: string;
+  expiresAt: number;
+  used: boolean;
+}
+
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS oauth_clients (id TEXT PRIMARY KEY, name TEXT NOT NULL, redirectUris TEXT NOT NULL, createdAt TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS oauth_grants (id TEXT PRIMARY KEY, clientId TEXT NOT NULL, clientName TEXT NOT NULL,
+    createdAt TEXT NOT NULL, lastUsedAt TEXT, revokedAt TEXT);
+  CREATE TABLE IF NOT EXISTS oauth_codes (hash TEXT PRIMARY KEY, grantId TEXT NOT NULL, clientId TEXT NOT NULL,
+    redirectUri TEXT NOT NULL, challenge TEXT NOT NULL, resource TEXT NOT NULL, expiresAt INTEGER NOT NULL, used INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS oauth_tokens (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, grantId TEXT NOT NULL,
+    resource TEXT NOT NULL, expiresAt INTEGER NOT NULL, used INTEGER NOT NULL);
+`;
+
+type Row = Record<string, unknown>;
+
+export class OAuthStore {
+  readonly #db: DatabaseSync;
+
+  constructor(path: string) {
+    this.#db = new DatabaseSync(path);
+    this.#db.exec(SCHEMA);
+  }
+
+  addClient(client: Client): void {
+    this.#db
+      .prepare("INSERT INTO oauth_clients VALUES (?, ?, ?, ?)")
+      .run(client.id, client.name, JSON.stringify(client.redirectUris), client.createdAt);
+  }
+
+  client(id: string): Client | undefined {
+    const row = this.#one("SELECT * FROM oauth_clients WHERE id = ?", id);
+    return row ? ({ ...row, redirectUris: JSON.parse(row.redirectUris as string) } as Client) : undefined;
+  }
+
+  clientCount(): number {
+    return (this.#db.prepare("SELECT COUNT(*) AS n FROM oauth_clients").get() as { n: number }).n;
+  }
+
+  addGrant(grant: Grant): void {
+    this.#db
+      .prepare("INSERT INTO oauth_grants VALUES (?, ?, ?, ?, ?, ?)")
+      .run(grant.id, grant.clientId, grant.clientName, grant.createdAt, grant.lastUsedAt, grant.revokedAt);
+  }
+
+  grant(id: string): Grant | undefined {
+    return this.#one("SELECT * FROM oauth_grants WHERE id = ?", id) as Grant | undefined;
+  }
+
+  grants(): Grant[] {
+    return this.#db
+      .prepare("SELECT * FROM oauth_grants ORDER BY createdAt DESC")
+      .all()
+      .map((row) => ({ ...row }) as unknown as Grant);
+  }
+
+  touchGrant(id: string, at: string): void {
+    this.#db.prepare("UPDATE oauth_grants SET lastUsedAt = ? WHERE id = ?").run(at, id);
+  }
+
+  revokeGrant(id: string, at: string): void {
+    this.#db.prepare("UPDATE oauth_grants SET revokedAt = COALESCE(revokedAt, ?) WHERE id = ?").run(at, id);
+  }
+
+  addCode(code: Code): void {
+    this.#db
+      .prepare("INSERT INTO oauth_codes VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(code.hash, code.grantId, code.clientId, code.redirectUri, code.challenge, code.resource, code.expiresAt, 0);
+  }
+
+  code(hash: string): Code | undefined {
+    const row = this.#one("SELECT * FROM oauth_codes WHERE hash = ?", hash);
+    return row ? ({ ...row, used: row.used === 1 } as unknown as Code) : undefined;
+  }
+
+  /** True only for the first caller, so a code or refresh token works once. */
+  spend(table: "oauth_codes" | "oauth_tokens", hash: string): boolean {
+    return this.#db.prepare(`UPDATE ${table} SET used = 1 WHERE hash = ? AND used = 0`).run(hash).changes === 1;
+  }
+
+  addToken(token: Token): void {
+    this.#db
+      .prepare("INSERT INTO oauth_tokens VALUES (?, ?, ?, ?, ?, ?)")
+      .run(token.hash, token.kind, token.grantId, token.resource, token.expiresAt, 0);
+  }
+
+  token(hash: string): Token | undefined {
+    const row = this.#one("SELECT * FROM oauth_tokens WHERE hash = ?", hash);
+    return row ? ({ ...row, used: row.used === 1 } as unknown as Token) : undefined;
+  }
+
+  #one(sql: string, value: string): Row | undefined {
+    const row = this.#db.prepare(sql).get(value);
+    return row ? { ...row } : undefined;
+  }
+}
