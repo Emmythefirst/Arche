@@ -94,3 +94,15 @@ The one-time link and passkey confirmation in front of this are build step 7.
 ## 2026-12-17: one payment function, which dry-runs first
 
 `payUrl` (`core/src/pay.ts`) takes the service's quote, simulates that exact payment, and only then signs and sends it. The x402 client on its own hides why a payment was refused. The reason given is that of the **first** policy that fails; a payment can break several limits. It also reads at most 64 KiB of what a service returns. The demo agent, and later the backend and the MCP server, use it.
+
+## 2026-12-17: receipts trust the chain for payments
+
+Payments come from the USDC contract's `transfer` events for the account (Soroban RPC), with the rule read from each transaction's authorization payload, so approvals are attributed too (they emit no policy event). The agent's reports add the URL, the seller's description and hashes, and are used only when recipient and amount match the chain. Refusals are recorded from the reports, which is all there is.
+
+SQLite through Node's built-in `node:sqlite`: no native package for someone cloning the repo. The backend is a library for now; whether it needs its own HTTP service is decided with the app (step 6).
+
+The request hash is of `GET <url>`; the response hash is of at most the first 64 KiB.
+
+## 2026-12-17: retries for the public testnet servers
+
+Requests to the three Stellar testnet hosts are retried when they fail, are refused as busy, or their reply is cut off or empty. The SDK's HTTP library swallows an error while reading a reply and then crashes on the missing data. Everything we send those hosts is safe to send twice. Shops and facilitators are never retried.
