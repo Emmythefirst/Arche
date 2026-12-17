@@ -1,0 +1,15 @@
+[package]
+name = "arche-tx-max-policy"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+arche-policy-common = { path = "../policy-common" }
+soroban-sdk = { workspace = true }
+stellar-accounts = { workspace = true }

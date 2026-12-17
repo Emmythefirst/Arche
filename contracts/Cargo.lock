@@ -43,8 +43,6 @@ dependencies = [
 name = "arche-account"
 version = "0.1.0"
 dependencies = [
- "arche-ed25519-verifier",
- "arche-spending-limit-policy",
  "soroban-sdk",
  "stellar-accounts",
 ]
@@ -58,9 +56,49 @@ dependencies = [
 ]
 
 [[package]]
+name = "arche-mandate-tests"
+version = "0.1.0"
+dependencies = [
+ "arche-account",
+ "arche-ed25519-verifier",
+ "arche-recipient-allowlist-policy",
+ "arche-spending-limit-policy",
+ "arche-tx-max-policy",
+ "ed25519-dalek",
+ "soroban-sdk",
+ "stellar-accounts",
+]
+
+[[package]]
+name = "arche-policy-common"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-accounts",
+]
+
+[[package]]
+name = "arche-recipient-allowlist-policy"
+version = "0.1.0"
+dependencies = [
+ "arche-policy-common",
+ "soroban-sdk",
+ "stellar-accounts",
+]
+
+[[package]]
 name = "arche-spending-limit-policy"
 version = "0.1.0"
 dependencies = [
+ "soroban-sdk",
+ "stellar-accounts",
+]
+
+[[package]]
+name = "arche-tx-max-policy"
+version = "0.1.0"
+dependencies = [
+ "arche-policy-common",
  "soroban-sdk",
  "stellar-accounts",
 ]

@@ -1,6 +1,14 @@
 [workspace]
 resolver = "2"
-members = ["account", "ed25519-verifier", "spending-limit-policy"]
+members = [
+    "account",
+    "ed25519-verifier",
+    "mandate-tests",
+    "policy-common",
+    "recipient-allowlist-policy",
+    "spending-limit-policy",
+    "tx-max-policy",
+]
 
 [workspace.package]
 edition = "2021"

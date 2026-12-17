@@ -1,12 +1,16 @@
 # Contracts
 
-Soroban contracts, built on [OpenZeppelin stellar-contracts](https://github.com/OpenZeppelin/stellar-contracts) 0.8.0 (MIT). The verifier and policy are thin wrappers around the audited library, adapted from its `multisig-smart-account` example; the account adds the constructor from OpenZeppelin's agent wallet walkthrough.
+Soroban contracts, built on [OpenZeppelin stellar-contracts](https://github.com/OpenZeppelin/stellar-contracts) 0.8.0 (MIT).
 
-| Crate | What it does |
-|---|---|
-| `account` | The owner's smart account. Rule 0 is the owner; each further rule is an agent's permission to spend one token |
-| `ed25519-verifier` | Checks an ed25519 signature for a rule signer. Stateless and shared |
-| `spending-limit-policy` | Caps what a rule can transfer within a period of ledgers |
+| Crate | What it does | Whose code |
+|---|---|---|
+| `account` | The owner's smart account. Starts with only the owner rule | Thin contract over OpenZeppelin's library |
+| `ed25519-verifier` | Checks a rule signer's ed25519 signature | Thin contract over OpenZeppelin's library |
+| `spending-limit-policy` | A mandate's budget | OpenZeppelin's logic, from their example |
+| `tx-max-policy` | A mandate's per-payment maximum | Ours, unaudited |
+| `recipient-allowlist-policy` | A mandate's allowed recipients | Ours, unaudited |
+| `policy-common` | The signed-transfer check both of our policies start from | Ours, unaudited |
+| `mandate-tests` | A whole mandate on a test ledger, with real signatures | Tests only |
 
 ```sh
 stellar contract build

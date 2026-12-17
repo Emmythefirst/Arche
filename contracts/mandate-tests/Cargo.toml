@@ -1,0 +1,16 @@
+[package]
+name = "arche-mandate-tests"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+version.workspace = true
+
+[dev-dependencies]
+arche-account = { path = "../account" }
+arche-ed25519-verifier = { path = "../ed25519-verifier" }
+arche-recipient-allowlist-policy = { path = "../recipient-allowlist-policy" }
+arche-spending-limit-policy = { path = "../spending-limit-policy" }
+arche-tx-max-policy = { path = "../tx-max-policy" }
+ed25519-dalek = "2"
+soroban-sdk = { workspace = true, features = ["testutils"] }
+stellar-accounts = { workspace = true }
