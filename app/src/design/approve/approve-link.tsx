@@ -163,17 +163,38 @@ export default function ApproveLink({ id }: { id?: string }) {
   /** Whether this visit made the decision, which is not the same as reopening it. */
   const [mine, setMine] = useState(false);
 
+  /** False if it is worth asking again. */
   const load = useCallback(async () => {
-    if (!id) return;
-    const response = await fetch(`/api/requests/${encodeURIComponent(id)}`, { cache: "no-store" });
-    const body = (await response.json()) as Loaded & { error?: string };
-    if (response.ok) setLoaded(body);
-    else setProblem(body.error ?? "Could not load this request");
+    if (!id) return true;
+    try {
+      const response = await fetch(`/api/requests/${encodeURIComponent(id)}`, { cache: "no-store" });
+      const body = (await response.json()) as Loaded & { error?: string };
+      if (response.ok) {
+        setLoaded(body);
+        setProblem((shown) => (shown.endsWith("Trying again…") ? "" : shown));
+      } else setProblem(body.error ?? "Could not load this request");
+      return response.status < 500;
+    } catch {
+      setProblem("Could not reach Arche. Trying again…");
+      return false;
+    }
   }, [id]);
 
   useEffect(() => {
-    void load();
+    let left = false;
+    let retry: ReturnType<typeof setTimeout>;
+    const open = async () => {
+      const settled = await load();
+      if (left) return;
+      if (!settled) retry = setTimeout(open, 4_000);
+    };
+    setProblem("");
+    void open();
     if (walletRemembered()) void connectWallet().then(setWallet, () => {});
+    return () => {
+      left = true;
+      clearTimeout(retry);
+    };
   }, [load]);
 
   const request = loaded?.request;
