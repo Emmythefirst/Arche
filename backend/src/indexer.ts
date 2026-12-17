@@ -6,6 +6,7 @@
  * The public RPC keeps about seven days of events, so this has to run at least
  * that often or older payments are missed.
  */
+import { setTimeout as sleep } from "node:timers/promises";
 import { Address, TransactionBuilder, scValToNative, rpc, xdr } from "@stellar/stellar-sdk";
 import type { Transaction } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE, rpcServer } from "@arche/core";
@@ -14,7 +15,35 @@ import type { Store } from "./store.ts";
 
 /** The most ledgers one events request may span. */
 const WINDOW = 10_000;
+const SMALLEST_WINDOW = 200;
 const PAGE = 100;
+/** The RPC's "request exceeded processing limit threshold". */
+const TOO_MUCH_WORK = -32001;
+
+/**
+ * Reads the ledgers from `from` to `latest`, a window at a time. A busy server
+ * refuses a window it cannot search in time, so it is asked for half as much.
+ */
+export async function inWindows(
+  from: number,
+  latest: number,
+  read: (start: number, end: number) => Promise<void>,
+  pause: () => Promise<unknown> = () => sleep(1_000),
+): Promise<void> {
+  let size = WINDOW;
+  while (from <= latest) {
+    const end = Math.min(from + size, latest + 1);
+    try {
+      await read(from, end);
+    } catch (error) {
+      if ((error as { code?: number }).code !== TOO_MUCH_WORK || size <= SMALLEST_WINDOW) throw error;
+      size = Math.ceil(size / 2);
+      await pause();
+      continue;
+    }
+    from = end;
+  }
+}
 
 /** The rule named in the account's authorization of this transaction. */
 export function ruleIdOf(envelope: Transaction, account: string): number | null {
@@ -54,11 +83,11 @@ export async function indexPayments(deployment: Deployment, store: Store): Promi
   const { sequence: latest } = await rpcServer.getLatestLedger();
   const { oldestLedger } = await rpcServer.getHealth();
   // A few ledgers past the oldest, which can move on before the request lands.
-  let from = Math.max((store.cursor(account) ?? 0) + 1, oldestLedger + 10);
+  const from = Math.max((store.cursor(account) ?? 0) + 1, oldestLedger + 10);
 
-  for (; from <= latest; from += WINDOW) {
-    const endLedger = Math.min(from + WINDOW, latest + 1);
-    let page = await rpcServer.getEvents({ startLedger: from, endLedger, filters, limit: PAGE });
+  // Recording a payment twice does nothing, so a window can be read again.
+  await inWindows(from, latest, async (startLedger, endLedger) => {
+    let page = await rpcServer.getEvents({ startLedger, endLedger, filters, limit: PAGE });
     for (;;) {
       for (const event of page.events) {
         const value = scValToNative(event.value) as bigint | { amount: bigint };
@@ -75,7 +104,8 @@ export async function indexPayments(deployment: Deployment, store: Store): Promi
       if (page.events.length < PAGE) break;
       page = await rpcServer.getEvents({ cursor: page.cursor, filters, limit: PAGE });
     }
-  }
+    store.setCursor(account, endLedger - 1);
+  });
   store.setCursor(account, latest);
   return latest;
 }
