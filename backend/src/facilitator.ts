@@ -17,6 +17,7 @@
  * ledger rejects a reused authorization by itself; this catches it sooner,
  * before a second copy sent at the same moment costs a fee.
  */
+import { setTimeout as sleep } from "node:timers/promises";
 import { Address, Transaction, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { FacilitatorClient } from "@x402/core/server";
 import { x402Facilitator } from "@x402/core/facilitator";
@@ -91,6 +92,29 @@ function authorizations(payload: Parameters<FacilitatorClient["settle"]>[0]): st
   }
 }
 
+const SETTLE_TRIES = 3;
+
+/**
+ * The public RPC now and then fails a lookup that settlement makes before it
+ * sends anything, such as "Account not found" for an account in use a moment
+ * ago. Such a payment is tried again. That cannot pay twice: its authorization
+ * carries a nonce the chain accepts once.
+ */
+export function retryUnsent(
+  settle: FacilitatorClient["settle"],
+  pause: (attempt: number) => Promise<unknown> = (attempt) => sleep(2_000 * attempt),
+): FacilitatorClient["settle"] {
+  return async (payload, requirements) => {
+    for (let attempt = 1; ; attempt++) {
+      const result = await settle(payload, requirements);
+      // With a transaction hash it reached the network; other reasons are final.
+      const unsent = !result.success && !result.transaction && result.errorReason === "unexpected_settle_error";
+      if (!unsent || attempt === SETTLE_TRIES) return result;
+      await pause(attempt);
+    }
+  };
+}
+
 export function rejectReplays(facilitator: FacilitatorClient): FacilitatorClient {
   const claimed = new Set<string>();
 
@@ -128,7 +152,7 @@ export function createFacilitator(feeSecret: string, spendingLimitPolicy: string
   const facilitator = new x402Facilitator().register(X402_NETWORK, createScheme(feeSecret, spendingLimitPolicy));
   return rejectReplays({
     verify: (payload, requirements) => facilitator.verify(payload, requirements),
-    settle: (payload, requirements) => facilitator.settle(payload, requirements),
+    settle: retryUnsent((payload, requirements) => facilitator.settle(payload, requirements)),
     getSupported: async () => facilitator.getSupported() as Awaited<ReturnType<FacilitatorClient["getSupported"]>>,
   });
 }

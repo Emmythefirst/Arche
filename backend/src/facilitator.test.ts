@@ -12,7 +12,7 @@ import {
 } from "@stellar/stellar-sdk";
 import type { FacilitatorClient } from "@x402/core/server";
 import { NETWORK_PASSPHRASE, X402_NETWORK } from "@arche/core";
-import { REPLAYED, createScheme, rejectReplays } from "./facilitator.ts";
+import { REPLAYED, createScheme, rejectReplays, retryUnsent } from "./facilitator.ts";
 
 const id = (byte: number) => Buffer.alloc(32, byte);
 const contract = (byte: number) => StrKey.encodeContract(id(byte));
@@ -167,4 +167,40 @@ test("lets a payment that failed to settle be tried again", async () => {
   await facilitator.settle(payment(1n), requirements);
   calls.succeed = true;
   assert.equal((await facilitator.settle(payment(1n), requirements)).success, true);
+});
+
+type Settled = Awaited<ReturnType<FacilitatorClient["settle"]>>;
+
+/** Answers with each result in turn, counting the calls. */
+function settling(...results: Partial<Settled>[]) {
+  let calls = 0;
+  const settle = retryUnsent(
+    async () => ({ success: false, transaction: "", network: X402_NETWORK, ...results[Math.min(calls++, results.length - 1)] }),
+    async () => {},
+  );
+  return { run: () => settle({} as never, {} as never), calls: () => calls };
+}
+
+test("a settlement that never got sent is tried again, a few times only", async () => {
+  const unsent = { errorReason: "unexpected_settle_error" };
+  const recovers = settling(unsent, { success: true, transaction: "abc" });
+  assert.equal((await recovers.run()).success, true);
+  assert.equal(recovers.calls(), 2);
+
+  const down = settling(unsent);
+  assert.equal((await down.run()).success, false);
+  assert.equal(down.calls(), 3);
+});
+
+test("a settlement that reached the network, or was refused, is not repeated", async () => {
+  for (const result of [
+    { errorReason: "unexpected_settle_error", transaction: "abc" },
+    { errorReason: "settle_exact_stellar_transaction_failed", transaction: "abc" },
+    { errorReason: "settle_exact_stellar_transaction_submission_failed" },
+    { success: true, transaction: "abc" },
+  ]) {
+    const once = settling(result);
+    await once.run();
+    assert.equal(once.calls(), 1, JSON.stringify(result));
+  }
 });
