@@ -1,6 +1,6 @@
 use arche_recipient_allowlist_policy::AllowlistAccountParams;
 use arche_tx_max_policy::{TxMaxAccountParams, TxMaxPolicyContractClient};
-use soroban_sdk::{testutils::Address as _, vec, Address, IntoVal, Map, String, Val};
+use soroban_sdk::{testutils::Address as _, vec, Address, IntoVal, Map, MuxedAddress, String, Val};
 use stellar_accounts::smart_account::ContextRuleType;
 
 use crate::world::{signed_by, Policy, Terms, World, FUNDS, START_LEDGER};
@@ -401,4 +401,24 @@ fn a_mandate_with_meaningless_limits_cannot_be_created() {
     }
     .into_val(&w.e);
     assert_eq!(add(&w.allowlist, nobody), Some(Ok(error::LIST_INVALID)));
+}
+
+#[test]
+fn a_muxed_destination_is_refused() {
+    let w = World::new();
+    let rule = w.add_mandate(&terms(&w));
+    let muxed = MuxedAddress::from_str(
+        &w.e,
+        "MD6ROJBYLKQMOW3E7N4M2YBPUHMZD7PL65VRHRMO24BOVSBV5H3BQAAAAAAAAAAAAFII4",
+    );
+    let args = vec![
+        &w.e,
+        w.account.into_val(&w.e),
+        muxed.into_val(&w.e),
+        100_i128.into_val(&w.e),
+    ];
+
+    let outcome = w.check(rule, &signed_by(&w.agent), &w.token, "transfer", args);
+
+    assert!(matches!(outcome, Err(Some(code)) if error::ANY_NOT_ALLOWED.contains(&code)));
 }
