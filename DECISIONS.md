@@ -23,3 +23,38 @@ Newest last. Each entry: what was decided and why.
 
 - OpenZeppelin's context rules docs state there is no upper limit on rules per account (the plan said the docs do not say). Still to be tested. A rule allows at most 5 policies and 15 signers.
 - `402md/agentcard` has no licence file, so it is read for reference only and no code is copied from it.
+
+## 2026-12-17: Gate 1 passed, x402 from the smart account
+
+The account pays x402 endpoints under a named context rule. No fallback was needed. Checked on testnet by `pnpm gate1` and `pnpm gate1:x402`; hashes are in `deployments/testnet.json`.
+
+## 2026-12-17: we run our own x402 facilitator
+
+The stock Stellar scheme (`@x402/stellar` 2.34.0), including OpenZeppelin's hosted facilitator, refuses our payments:
+
+1. It accepts no contract event except the token transfer. OpenZeppelin's spending-limit policy emits `spending_limit_enforced` on every payment (`invalid_exact_stellar_payload_event_not_transfer`).
+2. Its default fee ceiling is 50,000 stroops. A payment under one policy needs about 222,000. The public x402.org facilitator refused on this.
+
+Sending a payment under the owner rule, which has no policy, succeeded through OpenZeppelin's facilitator, so for that one the event is the only blocker.
+
+`backend/src/facilitator.ts` ignores events emitted by policy contracts it is told to trust (never anything that looks like a transfer), allows a fee up to 1,000,000 stroops, and keeps every other check. It reaches into a private method, so `@x402/stellar` is pinned exactly and the tests fail if the check changes.
+
+**Limitation:** a third-party x402 merchant using a stock facilitator will refuse an Arche account. Our demo merchants use our facilitator.
+
+**Alternative not taken:** a spending-limit policy without the event. It would work with OpenZeppelin's facilitator but forks audited code.
+
+## 2026-12-17: MPP not used
+
+`@stellar/mpp` 0.7.1 charge cannot be paid by a smart account: its server rejects contract authorizers ("cannot be verified off-chain") and its client takes only a keypair. Found by reading the source; not run.
+
+## 2026-12-17: how the contracts differ from the walkthrough
+
+- `soroban-sdk` 28, because `stellar-accounts` 0.8.0 is built against it (the plan said 30).
+- Testnet USDC is the token from the start, with a 5 USDC limit, in place of a test token.
+- The example's `upgrade` and `batch_add_signer` functions are left out.
+- Signing uses the JS SDK's `authorizeEntry` hook (`core/src/smart-account.ts`). `smart-account-kit` was not evaluated.
+- Shared Stellar code lives in an added `core/` package.
+
+## 2026-12-17: approval mechanism prototyped after step 3
+
+The parts it needs are proven (the owner adds a rule, its limit and expiry hold, the owner removes it). Restricting a one-off rule to one recipient needs the allowlist policy from step 3, so the prototype follows that.
