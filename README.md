@@ -24,6 +24,12 @@ pnpm test && pnpm typecheck
 
 `pnpm demo` starts three test shops in the same process. Two are on the mandate's list and one is not. A scripted agent (not an AI) buys from them, retries a feed that keeps returning nothing, and reports what it was refused.
 
+## The app
+
+`pnpm app` starts it on this machine: the landing page at `/`, the owner's screens at `/app` and the one-time approval link at `/approve`.
+
+**The screens are not connected to the backend yet.** They are a faithful build of our design and show its sample data: the names, amounts, warnings and transaction hashes on them are invented and are not on testnet. The server side of owner actions (`/api/actions`: create and end a mandate, pause, freeze, signed by Freighter or in a labelled demo mode) works and is checked by `pnpm check:app`, but no screen calls it yet.
+
 ## How a mandate is enforced
 
 A mandate is one [context rule](https://docs.openzeppelin.com/stellar-contracts/accounts/context-rules) on the owner's smart account: an agent key that may pay USDC, under three policies that must **all** pass, until the rule expires or the owner removes it.

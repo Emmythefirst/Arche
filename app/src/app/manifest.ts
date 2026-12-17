@@ -5,10 +5,10 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Arche",
     short_name: "Arche",
     description: "Spending mandates for AI agents on Stellar testnet.",
-    start_url: "/",
+    start_url: "/app",
     display: "standalone",
-    background_color: "#f4f6f9",
-    theme_color: "#16213a",
+    background_color: "#ffffff",
+    theme_color: "#445941",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
   };
 }
