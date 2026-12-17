@@ -13,3 +13,6 @@ mod tests;
 
 #[cfg(test)]
 mod approval_tests;
+
+#[cfg(test)]
+mod stop_tests;

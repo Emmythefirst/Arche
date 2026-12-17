@@ -4,7 +4,7 @@ Soroban contracts, built on [OpenZeppelin stellar-contracts](https://github.com/
 
 | Crate | What it does | Whose code |
 |---|---|---|
-| `account` | The owner's smart account. Starts with only the owner rule | Thin contract over OpenZeppelin's library |
+| `account` | The owner's smart account. Starts with only the owner rule; can pause all agents or freeze one | OpenZeppelin's library; the stop switches are ours, unaudited |
 | `ed25519-verifier` | Checks a rule signer's ed25519 signature | Thin contract over OpenZeppelin's library |
 | `spending-limit-policy` | A mandate's budget | OpenZeppelin's logic, from their example |
 | `tx-max-policy` | A mandate's per-payment maximum | Ours, unaudited |
