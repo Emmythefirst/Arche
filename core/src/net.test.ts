@@ -39,3 +39,14 @@ test("never sends a request to a shop twice", async () => {
   await assert.rejects(fetch("http://127.0.0.1:4000/search"), dropped);
   assert.equal(calls.count, 1);
 });
+
+test("retries a reply that is cut off or empty", async () => {
+  const cutOff = () =>
+    new Response(new ReadableStream({ start: (stream) => stream.error(new TypeError("terminated")) }));
+  const replies = [cutOff(), new Response(""), new Response('{"ok":true}')];
+  let calls = 0;
+  const fetch = retrying(async () => replies[calls++]!, async () => {});
+
+  assert.deepEqual(await (await fetch(RPC_URL)).json(), { ok: true });
+  assert.equal(calls, 3);
+});

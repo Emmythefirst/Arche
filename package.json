@@ -14,6 +14,7 @@
     "check:mandates": "node scripts/check-mandates.ts",
     "check:approvals": "node scripts/check-approvals.ts",
     "demo": "node scripts/demo.ts",
+    "check:clean-clone": "bash scripts/clean-clone.sh",
     "test": "node --test \"**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json"
   },
