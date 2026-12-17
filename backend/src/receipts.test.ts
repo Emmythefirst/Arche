@@ -21,6 +21,7 @@ function setup() {
     task: "Research",
     parentRuleId: null,
     createdTx: "c",
+    terms: null,
   });
   return store;
 }
@@ -116,6 +117,7 @@ test("an approved payment is shown under the mandate that had refused it", () =>
     task: null,
     parentRuleId: 1,
     createdTx: "c2",
+    terms: null,
   });
   onChain(store, { ruleId: 2 });
   const [receipt] = receipts(store);

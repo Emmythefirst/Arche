@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { fromRoot } from "./root.ts";
 
-const PATH = new URL("../../deployments/testnet.json", import.meta.url);
+const path = () => fromRoot("deployments", "testnet.json");
 
 export interface Contract {
   id: string;
@@ -29,7 +30,7 @@ export interface Deployment {
 }
 
 export function readDeployment(): Deployment | undefined {
-  return existsSync(PATH) ? (JSON.parse(readFileSync(PATH, "utf8")) as Deployment) : undefined;
+  return existsSync(path()) ? (JSON.parse(readFileSync(path(), "utf8")) as Deployment) : undefined;
 }
 
 export function requireDeployment(): Deployment {
@@ -39,5 +40,5 @@ export function requireDeployment(): Deployment {
 }
 
 export function writeDeployment(deployment: Deployment): void {
-  writeFileSync(PATH, JSON.stringify(deployment, null, 2) + "\n");
+  writeFileSync(path(), JSON.stringify(deployment, null, 2) + "\n");
 }

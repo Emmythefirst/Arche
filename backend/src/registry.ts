@@ -3,6 +3,7 @@
  * reputation service. An address that is not on it is "unrecognized".
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { fromRoot } from "@arche/core";
 
 export type Trust = "verified" | "new" | "unknown";
 
@@ -14,16 +15,16 @@ export interface Merchant {
 
 export type Registry = ReadonlyMap<string, Merchant>;
 
-const PATH = new URL("../../deployments/merchants.json", import.meta.url);
+const path = () => fromRoot("deployments", "merchants.json");
 
 export function toRegistry(merchants: Merchant[]): Registry {
   return new Map(merchants.map((merchant) => [merchant.address, merchant]));
 }
 
 export function loadRegistry(): Registry {
-  return toRegistry(existsSync(PATH) ? (JSON.parse(readFileSync(PATH, "utf8")) as Merchant[]) : []);
+  return toRegistry(existsSync(path()) ? (JSON.parse(readFileSync(path(), "utf8")) as Merchant[]) : []);
 }
 
 export function saveRegistry(merchants: Merchant[]): void {
-  writeFileSync(PATH, JSON.stringify(merchants, null, 2) + "\n");
+  writeFileSync(path(), JSON.stringify(merchants, null, 2) + "\n");
 }

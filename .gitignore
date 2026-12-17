@@ -8,6 +8,7 @@ node_modules/
 target/
 dist/
 .next/
+next-env.d.ts
 *.tsbuildinfo
 
 # local data

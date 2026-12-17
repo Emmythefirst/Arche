@@ -13,3 +13,5 @@ export * from "./pay.ts";
 export * from "./refusals.ts";
 export * from "./funds.ts";
 export * from "./stops.ts";
+export * from "./inspect.ts";
+export * from "./root.ts";

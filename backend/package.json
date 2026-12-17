@@ -2,6 +2,9 @@
   "name": "@arche/backend",
   "private": true,
   "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
   "dependencies": {
     "@arche/core": "workspace:*",
     "@stellar/stellar-sdk": "^17.5.0",

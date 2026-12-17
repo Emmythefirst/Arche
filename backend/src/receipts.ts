@@ -19,6 +19,11 @@ export interface Receipt {
   resource: string | null;
   requestHash: string | null;
   responseHash: string | null;
+  /** The seller's own words for what was bought. */
+  purpose: string | null;
+  /** Why it was refused or failed. */
+  reason: string | null;
+  /** The whole receipt as one sentence. */
   text: string;
 }
 
@@ -58,14 +63,14 @@ export function formatUsdc(amount: bigint): string {
 
 const shorten = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 
-function sentence(receipt: Omit<Receipt, "text">, description: string | null, reason: string | null): string {
-  const { merchant, mandate } = receipt;
+function sentence(receipt: Omit<Receipt, "text">): string {
+  const { merchant, mandate, reason } = receipt;
   const who =
     merchant.trust === "unknown"
       ? `an unrecognized seller${merchant.address ? ` (${shorten(merchant.address)})` : ""}`
       : merchant.name;
   const what = receipt.amount === null ? "a payment" : formatUsdc(receipt.amount);
-  const purpose = description ? `, described by the seller as “${description}”` : "";
+  const purpose = receipt.purpose ? `, described by the seller as “${receipt.purpose}”` : "";
   const named = mandate.name ? `“${mandate.name}”` : mandate.ruleId === null ? "no mandate" : `rule ${mandate.ruleId}`;
   const approval = receipt.status === "paid" ? "approved by you for" : "under your one-time approval for";
   const under = mandate.approved ? `${approval} mandate ${named}` : `under mandate ${named}`;
@@ -101,7 +106,7 @@ export function buildReceipts(store: Store, registry: Registry, account: string)
   }
 
   function receipt(
-    facts: Omit<Receipt, "text" | "resource" | "requestHash" | "responseHash">,
+    facts: Omit<Receipt, "text" | "resource" | "requestHash" | "responseHash" | "purpose" | "reason">,
     attempt: AttemptRecord | undefined,
   ): Receipt {
     const complete = {
@@ -109,8 +114,10 @@ export function buildReceipts(store: Store, registry: Registry, account: string)
       resource: attempt?.url ?? null,
       requestHash: attempt?.requestHash ?? null,
       responseHash: attempt?.responseHash ?? null,
+      purpose: attempt?.description ?? null,
+      reason: attempt?.reason ?? null,
     };
-    return { ...complete, text: sentence(complete, attempt?.description ?? null, attempt?.reason ?? null) };
+    return { ...complete, text: sentence(complete) };
   }
 
   const fromChain = payments.map((payment) => {

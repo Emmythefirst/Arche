@@ -99,8 +99,22 @@ try {
     owner,
   );
   console.log(`  mandate "research-depin" is rule ${mandate.ruleId}: ${mandate.tx}`);
-  const rule = { account, parentRuleId: null, task: "Research DePIN projects", createdTx: mandate.tx };
-  store.recordRule({ ...rule, ruleId: mandate.ruleId, kind: "mandate", name: "research-depin" });
+  store.recordRule({
+    account,
+    ruleId: mandate.ruleId,
+    kind: "mandate",
+    name: "research-depin",
+    task: "Research DePIN projects",
+    parentRuleId: null,
+    createdTx: mandate.tx,
+    terms: {
+      agent: agent.publicKey(),
+      budget: String(toStroops("1")),
+      maxPayment: String(toStroops("0.5")),
+      recipients: [shops.data, shops.reports],
+      validUntil: mandate.validUntil,
+    },
+  });
 
   // Every attempt is recorded, the refused ones included.
   const tried: string[] = [];
@@ -154,6 +168,13 @@ try {
     task: null,
     parentRuleId: mandate.ruleId,
     createdTx: approval.tx,
+    terms: {
+      agent: agent.publicKey(),
+      budget: String(quote.amount),
+      maxPayment: String(quote.amount),
+      recipients: [quote.recipient],
+      validUntil: approval.validUntil,
+    },
   });
   const approved = await buy(quote.url, approval.ruleId);
   describe({ url: quote.url, result: approved });
@@ -221,5 +242,5 @@ try {
   console.log("\nDemo finished. Recorded in deployments/testnet.json");
 } finally {
   for (const server of servers) server.close();
-  store.close();
+  store.disconnect();
 }

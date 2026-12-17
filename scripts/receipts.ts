@@ -19,5 +19,5 @@ try {
   }
   console.log(`\n${receipts.length} receipts for ${deployment.contracts.account.id}`);
 } finally {
-  store.close();
+  store.disconnect();
 }

@@ -1,0 +1,420 @@
+:root {
+  --ink: #16213a;
+  --quiet: #55607a;
+  --paper: #f4f6f9;
+  --sheet: #ffffff;
+  --line: #d9dee8;
+  --lapis: #2747b8;
+  --stop: #a8241c;
+  --ok: #1d6b4c;
+  --body: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --document: "Source Serif 4 Variable", Georgia, serif;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.5 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+
+a {
+  color: var(--lapis);
+}
+
+:focus-visible {
+  outline: 3px solid var(--lapis);
+  outline-offset: 2px;
+}
+
+.top,
+main,
+.footnote {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 1.25rem;
+  padding-bottom: 0.75rem;
+}
+
+.brand {
+  font: 600 1.6rem/1 var(--document);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.top nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.top nav a {
+  color: var(--ink);
+  text-decoration: none;
+  padding: 0.5rem 0;
+}
+
+main {
+  padding-bottom: 3rem;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--document);
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 1.75rem;
+  margin: 1.25rem 0 1rem;
+}
+
+h2 {
+  font-size: 1.3rem;
+}
+
+h3 {
+  font-size: 1.1rem;
+}
+
+section {
+  margin-top: 2.25rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.quiet,
+.footnote,
+.figures,
+.when {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.empty {
+  color: var(--quiet);
+}
+
+.signer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  justify-content: space-between;
+  border-block: 1px solid var(--line);
+  padding: 0.5rem 0;
+  font-size: 0.9rem;
+  color: var(--quiet);
+}
+
+.button {
+  display: inline-block;
+  font: 600 0.95rem var(--body);
+  padding: 0.65rem 1.1rem;
+  border-radius: 0.5rem;
+  border: 1.5px solid var(--line);
+  background: var(--sheet);
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.button.primary {
+  background: var(--lapis);
+  border-color: var(--lapis);
+  color: #fff;
+}
+
+.button.stop {
+  border-color: var(--stop);
+  color: var(--stop);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.link {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--lapis);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.confirm p {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+}
+
+.confirm .button {
+  margin-right: 0.5rem;
+}
+
+.problem {
+  color: var(--stop);
+  font-size: 0.95rem;
+}
+
+.notice {
+  border-left: 3px solid var(--lapis);
+  padding-left: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.stop-bar {
+  margin-top: 1.25rem;
+}
+
+.stop-bar:not(.paused) .button {
+  width: 100%;
+}
+
+.stop-bar:not(.paused) .confirm .button {
+  width: auto;
+}
+
+.stop-bar.paused {
+  background: var(--stop);
+  color: #fff;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+}
+
+.stop-bar.paused h1 {
+  margin: 0;
+}
+
+.stop-bar.paused .button {
+  background: #fff;
+  border-color: #fff;
+  color: var(--stop);
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2.5rem;
+  margin: 1.5rem 0 0;
+}
+
+.totals dt {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.totals dd {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+/* A mandate is a written authority: a sheet, with its terms in a sentence. */
+.mandate {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--ink);
+  padding: 1.1rem 1.25rem 1.25rem;
+  margin-top: 1rem;
+}
+
+.mandate:not(.active) {
+  border-top-color: var(--line);
+  color: var(--quiet);
+}
+
+.mandate header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.when {
+  white-space: nowrap;
+}
+
+.authority {
+  font: 1.1rem/1.55 var(--document);
+  margin: 0.6rem 0 0.9rem;
+}
+
+.authority b {
+  font-weight: 700;
+}
+
+.preview {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--ink);
+  padding: 1.25rem;
+  font-size: 1.3rem;
+}
+
+.meter {
+  height: 0.4rem;
+  background: var(--line);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--lapis);
+}
+
+.figures {
+  margin: 0.4rem 0 0.9rem;
+}
+
+.mandate .row {
+  justify-content: flex-start;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+
+.list > li {
+  border-bottom: 1px solid var(--line);
+  padding: 0.9rem 0;
+}
+
+.receipt p {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.receipt .why {
+  color: var(--stop);
+}
+
+.receipt .who,
+.receipt .amount {
+  font-weight: 600;
+}
+
+.receipt.blocked .state,
+.receipt.failed .state,
+.receipt.blocked .amount {
+  color: var(--stop);
+}
+
+.receipt.blocked .amount {
+  text-decoration: line-through;
+}
+
+.receipt.paid .state {
+  color: var(--ok);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.filters a {
+  border: 1.5px solid var(--line);
+  border-radius: 2rem;
+  padding: 0.3rem 0.9rem;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.filters a[aria-current="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+form label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+form input:not([type="checkbox"], [type="radio"]) {
+  display: block;
+  width: 100%;
+  margin-top: 0.3rem;
+  padding: 0.65rem 0.75rem;
+  font: 400 1rem var(--body);
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1.5px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 1.25rem 0 0;
+}
+
+legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+form label.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 400;
+  margin-top: 0.6rem;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+form .button {
+  margin-top: 1.5rem;
+  width: 100%;
+}
+
+.footnote {
+  padding-bottom: 2rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .meter span {
+    transition: width 400ms ease-out;
+  }
+}

@@ -1,4 +1,4 @@
-import { Address, BASE_FEE, Operation, TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, Address, BASE_FEE, Operation, TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
 import type { Keypair, Transaction, xdr } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE, rpcServer } from "./network.ts";
 import { smartAccountAuthorizer } from "./smart-account.ts";
@@ -72,8 +72,16 @@ export function assemble(transaction: Transaction, simulation: rpc.Api.SimulateT
 
 /** What a contract function returns, without submitting anything. */
 export async function read(source: string, { contract, method, args }: Invocation): Promise<unknown> {
-  const operation = Operation.invokeContractFunction({ contract, function: method, args });
-  const simulation = await simulate(await build(source, operation));
+  // Nothing is submitted, so the source needs no real sequence number: not
+  // fetching it halves the requests a read takes.
+  const transaction = new TransactionBuilder(new Account(source, "0"), {
+    fee: BASE_FEE,
+    networkPassphrase: NETWORK_PASSPHRASE,
+  })
+    .addOperation(Operation.invokeContractFunction({ contract, function: method, args }))
+    .setTimeout(60)
+    .build();
+  const simulation = await simulate(transaction);
   return scValToNative(simulation.result!.retval);
 }
 

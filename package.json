@@ -13,11 +13,14 @@
     "deploy:testnet": "node scripts/deploy.ts",
     "check:mandates": "node scripts/check-mandates.ts",
     "check:approvals": "node scripts/check-approvals.ts",
+    "check:app": "node scripts/check-app.ts",
     "demo": "node scripts/demo.ts",
     "receipts": "node scripts/receipts.ts",
     "check:clean-clone": "bash scripts/clean-clone.sh",
     "test": "node --test \"**/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json && tsc -p app/tsconfig.json",
+    "app": "pnpm --filter @arche/app dev",
+    "app:build": "pnpm --filter @arche/app build"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
