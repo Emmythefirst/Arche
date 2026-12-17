@@ -13,3 +13,6 @@ dist/
 # local data
 *.db
 *.db-*
+
+# soroban test output
+test_snapshots/

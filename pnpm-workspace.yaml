@@ -2,3 +2,4 @@ packages:
   - agent
   - app
   - backend
+  - core

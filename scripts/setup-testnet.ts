@@ -1,14 +1,15 @@
 /**
- * Creates the owner and agent testnet keys (kept in .env), funds them with XLM
- * from Friendbot and buys the owner some testnet USDC. Safe to run again: it
- * reuses existing keys and only does what is still missing.
+ * Creates the owner, agent and merchant testnet keys (kept in .env), funds them
+ * with XLM from Friendbot, gives the merchant a USDC trustline and buys the
+ * owner some testnet USDC. Safe to run again: it reuses existing keys and only
+ * does what is still missing.
  */
 import { existsSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { BASE_FEE, Keypair, NotFoundError, Operation, TransactionBuilder, Asset } from "@stellar/stellar-sdk";
 import type { Horizon } from "@stellar/stellar-sdk";
 import { upsertEnv } from "./lib/env-file.ts";
-import { FRIENDBOT_URL, NETWORK_PASSPHRASE, USDC, horizon } from "./lib/testnet.ts";
+import { FRIENDBOT_URL, NETWORK_PASSPHRASE, USDC, horizon } from "@arche/core";
 
 const ENV_PATH = new URL("../.env", import.meta.url);
 const EXAMPLE_PATH = new URL("../.env.example", import.meta.url);
@@ -17,19 +18,19 @@ const USDC_TARGET = 100;
 /** How far the price may move between quoting and buying. */
 const SLIPPAGE = 1.05;
 
-function loadKeys(): { owner: Keypair; agent: Keypair } {
+function loadKeys(): { owner: Keypair; agent: Keypair; merchant: Keypair } {
   const text = readFileSync(existsSync(ENV_PATH) ? ENV_PATH : EXAMPLE_PATH, "utf8");
   const env = parseEnv(text);
   const owner = env.OWNER_SECRET ? Keypair.fromSecret(env.OWNER_SECRET) : Keypair.random();
   const agent = env.AGENT_SECRET ? Keypair.fromSecret(env.AGENT_SECRET) : Keypair.random();
+  const merchant = env.MERCHANT_SECRET ? Keypair.fromSecret(env.MERCHANT_SECRET) : Keypair.random();
 
   // Saved before any network call, so a failed run never loses a funded key.
-  writeFileSync(ENV_PATH, upsertEnv(text, { OWNER_SECRET: owner.secret(), AGENT_SECRET: agent.secret() }), {
-    mode: 0o600,
-  });
+  const secrets = { OWNER_SECRET: owner.secret(), AGENT_SECRET: agent.secret(), MERCHANT_SECRET: merchant.secret() };
+  writeFileSync(ENV_PATH, upsertEnv(text, secrets), { mode: 0o600 });
   chmodSync(ENV_PATH, 0o600);
 
-  return { owner, agent };
+  return { owner, agent, merchant };
 }
 
 async function loadAccount(publicKey: string): Promise<Horizon.AccountResponse | undefined> {
@@ -67,13 +68,17 @@ function usdcBalance(account: Horizon.AccountResponse): number | undefined {
   return line ? Number(line.balance) : undefined;
 }
 
-async function ensureUsdc(owner: Keypair, account: Horizon.AccountResponse): Promise<void> {
-  let balance = usdcBalance(account);
+/** Returns the account's USDC balance, adding the trustline if it has none. */
+async function ensureTrustline(key: Keypair, account: Horizon.AccountResponse): Promise<number> {
+  const balance = usdcBalance(account);
+  if (balance !== undefined) return balance;
 
-  if (balance === undefined) {
-    console.log(`USDC trustline: ${await submit(owner, Operation.changeTrust({ asset: USDC }))}`);
-    balance = 0;
-  }
+  console.log(`USDC trustline: ${await submit(key, Operation.changeTrust({ asset: USDC }))}`);
+  return 0;
+}
+
+async function ensureUsdc(owner: Keypair, account: Horizon.AccountResponse): Promise<void> {
+  const balance = await ensureTrustline(owner, account);
 
   // Stellar amounts have at most 7 decimal places.
   const missing = (USDC_TARGET - balance).toFixed(7);
@@ -99,13 +104,15 @@ async function ensureUsdc(owner: Keypair, account: Horizon.AccountResponse): Pro
   console.log(`Bought ${missing} USDC: ${hash}`);
 }
 
-const { owner, agent } = loadKeys();
+const { owner, agent, merchant } = loadKeys();
 
 const ownerAccount = await ensureFunded(owner.publicKey());
 await ensureFunded(agent.publicKey());
+await ensureTrustline(merchant, await ensureFunded(merchant.publicKey()));
 await ensureUsdc(owner, ownerAccount);
 
 const final = await horizon.loadAccount(owner.publicKey());
 console.log(`Owner: ${owner.publicKey()} (${usdcBalance(final)} USDC)`);
 console.log(`Agent: ${agent.publicKey()}`);
+console.log(`Merchant: ${merchant.publicKey()}`);
 console.log("Secret keys are in .env (testnet only, not committed).");
