@@ -64,9 +64,6 @@ importers:
       '@x402/core':
         specifier: ~2.34.0
         version: 2.34.0
-      '@x402/fetch':
-        specifier: ~2.34.0
-        version: 2.34.0
       '@x402/stellar':
         specifier: ~2.34.0
         version: 2.34.0
@@ -194,9 +191,6 @@ packages:
 
   '@x402/extensions@2.34.0':
     resolution: {integrity: sha512-pNRYp9BYZtYblXpFKPRdk3K4zV3joNT/4wI2XVSvJsa+eVv9TXtMw7+WwK6Pk1IeqYx10QqxHn41B3xfu72Czg==}
-
-  '@x402/fetch@2.34.0':
-    resolution: {integrity: sha512-K1aChKjKssj8Zhv3LqH7sER2BiYScHecd3qrSROEO5bXBWPO1566vGc585n6Q+G/nvXhuqI2GgVkAuA3onhUkQ==}
 
   '@x402/stellar@2.34.0':
     resolution: {integrity: sha512-fO69gJ9McljytC48sMoFQJU6MOVyE7UtCjc24ekW9d6DrBYRB3Cd/62Nr7J1XV5EfOGZEMJVxMJltbRtnXpnqA==}
@@ -782,10 +776,6 @@ snapshots:
       - mppx
       - typescript
       - utf-8-validate
-
-  '@x402/fetch@2.34.0':
-    dependencies:
-      '@x402/core': 2.34.0
 
   '@x402/stellar@2.34.0':
     dependencies:

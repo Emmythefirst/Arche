@@ -1,6 +1,6 @@
 /**
- * Creates the owner, agent, merchant and facilitator testnet keys (kept in .env), funds them
- * with XLM from Friendbot, gives the merchant a USDC trustline and buys the
+ * Creates the owner, agent, facilitator and merchant testnet keys (kept in .env), funds them
+ * with XLM from Friendbot, gives the merchants a USDC trustline and buys the
  * owner some testnet USDC. Safe to run again: it reuses existing keys and only
  * does what is still missing.
  */
@@ -18,25 +18,29 @@ const USDC_TARGET = 100;
 /** How far the price may move between quoting and buying. */
 const SLIPPAGE = 1.05;
 
-function loadKeys() {
+/** The merchants are separate accounts, so that a mandate can list some and not others. */
+const KEY_NAMES = [
+  "OWNER_SECRET",
+  "AGENT_SECRET",
+  "FACILITATOR_SECRET",
+  "MERCHANT_SECRET",
+  "REPORTS_MERCHANT_SECRET",
+  "UNLISTED_MERCHANT_SECRET",
+] as const;
+
+function loadKeys(): Record<(typeof KEY_NAMES)[number], Keypair> {
   const text = readFileSync(existsSync(ENV_PATH) ? ENV_PATH : EXAMPLE_PATH, "utf8");
   const env = parseEnv(text);
-  const owner = env.OWNER_SECRET ? Keypair.fromSecret(env.OWNER_SECRET) : Keypair.random();
-  const agent = env.AGENT_SECRET ? Keypair.fromSecret(env.AGENT_SECRET) : Keypair.random();
-  const merchant = env.MERCHANT_SECRET ? Keypair.fromSecret(env.MERCHANT_SECRET) : Keypair.random();
-  const facilitator = env.FACILITATOR_SECRET ? Keypair.fromSecret(env.FACILITATOR_SECRET) : Keypair.random();
+  const keys = Object.fromEntries(
+    KEY_NAMES.map((name) => [name, env[name] ? Keypair.fromSecret(env[name]!) : Keypair.random()]),
+  ) as Record<(typeof KEY_NAMES)[number], Keypair>;
 
   // Saved before any network call, so a failed run never loses a funded key.
-  const secrets = {
-    OWNER_SECRET: owner.secret(),
-    AGENT_SECRET: agent.secret(),
-    MERCHANT_SECRET: merchant.secret(),
-    FACILITATOR_SECRET: facilitator.secret(),
-  };
+  const secrets = Object.fromEntries(KEY_NAMES.map((name) => [name, keys[name].secret()]));
   writeFileSync(ENV_PATH, upsertEnv(text, secrets), { mode: 0o600 });
   chmodSync(ENV_PATH, 0o600);
 
-  return { owner, agent, merchant, facilitator };
+  return keys;
 }
 
 async function loadAccount(publicKey: string): Promise<Horizon.AccountResponse | undefined> {
@@ -110,17 +114,19 @@ async function ensureUsdc(owner: Keypair, account: Horizon.AccountResponse): Pro
   console.log(`Bought ${missing} USDC: ${hash}`);
 }
 
-const { owner, agent, merchant, facilitator } = loadKeys();
+const keys = loadKeys();
+const owner = keys.OWNER_SECRET;
+const merchants = [keys.MERCHANT_SECRET, keys.REPORTS_MERCHANT_SECRET, keys.UNLISTED_MERCHANT_SECRET];
 
 const ownerAccount = await ensureFunded(owner.publicKey());
-await ensureFunded(agent.publicKey());
-await ensureTrustline(merchant, await ensureFunded(merchant.publicKey()));
-await ensureFunded(facilitator.publicKey());
+await ensureFunded(keys.AGENT_SECRET.publicKey());
+await ensureFunded(keys.FACILITATOR_SECRET.publicKey());
+for (const merchant of merchants) await ensureTrustline(merchant, await ensureFunded(merchant.publicKey()));
 await ensureUsdc(owner, ownerAccount);
 
 const final = await horizon.loadAccount(owner.publicKey());
 console.log(`Owner: ${owner.publicKey()} (${usdcBalance(final)} USDC)`);
-console.log(`Agent: ${agent.publicKey()}`);
-console.log(`Merchant: ${merchant.publicKey()}`);
-console.log(`Facilitator: ${facilitator.publicKey()}`);
+console.log(`Agent: ${keys.AGENT_SECRET.publicKey()}`);
+console.log(`Facilitator: ${keys.FACILITATOR_SECRET.publicKey()}`);
+console.log(`Merchants: ${merchants.map((merchant) => merchant.publicKey()).join(", ")}`);
 console.log("Secret keys are in .env (testnet only, not committed).");

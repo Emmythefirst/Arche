@@ -1,0 +1,163 @@
+/**
+ * The story on testnet: the owner gives an agent a research mandate, the agent
+ * spends inside it, is blocked outside it, gets one payment approved, and the
+ * owner ends the mandate. Each step is asserted, so a wrong outcome fails.
+ *
+ * The owner's decisions are scripted here; the app will ask a person. Uses our
+ * own facilitator unless X402_FACILITATOR_URL names a hosted one.
+ */
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import {
+  createApproval,
+  createMandate,
+  endMandate,
+  keyFromEnv,
+  payUrl,
+  requireDeployment,
+  ruleSigner,
+  toStroops,
+  topUp,
+  writeDeployment,
+} from "@arche/core";
+import type { PaymentResult } from "@arche/core";
+import { runAgent } from "../agent/src/agent.ts";
+import type { Attempt } from "../agent/src/agent.ts";
+import { createMerchant, hostedFacilitator } from "../agent/src/merchant.ts";
+import { shopRoutes } from "../agent/src/shops.ts";
+import { createFacilitator } from "../backend/src/facilitator.ts";
+
+const owner = keyFromEnv("OWNER_SECRET");
+const agent = keyFromEnv("AGENT_SECRET");
+const shops = {
+  data: keyFromEnv("MERCHANT_SECRET").publicKey(),
+  reports: keyFromEnv("REPORTS_MERCHANT_SECRET").publicKey(),
+  unlisted: keyFromEnv("UNLISTED_MERCHANT_SECRET").publicKey(),
+};
+const deployment = requireDeployment();
+
+// An empty line in .env means "not set", so this is `||` and not `??`.
+const hostedUrl = process.env.X402_FACILITATOR_URL || undefined;
+const newFacilitator = () =>
+  hostedUrl
+    ? hostedFacilitator(hostedUrl, process.env.X402_FACILITATOR_API_KEY)
+    : createFacilitator(keyFromEnv("FACILITATOR_SECRET").secret(), deployment.contracts.spendingLimitPolicy.id);
+
+const servers: Server[] = [];
+async function serveShops(): Promise<string> {
+  const server = createMerchant(shops.data, newFacilitator(), shopRoutes(shops)).listen(0);
+  servers.push(server);
+  await once(server, "listening");
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+const usdc = (amount: bigint) => `${(Number(amount) / 1e7).toFixed(2)} USDC`;
+const say = (message: string) => console.log(`\n${message}`);
+
+function describe({ url, result }: Attempt) {
+  const path = new URL(url).pathname;
+  if (result.status === "paid") console.log(`  ${path}: paid ${usdc(result.quote.amount)}  ${result.transaction}`);
+  else if (result.status === "blocked") console.log(`  ${path}: BLOCKED, ${usdc(result.quote.amount)}: ${result.reason}`);
+  else if (result.status === "failed") console.log(`  ${path}: failed: ${result.reason}`);
+  else console.log(`  ${path}: free`);
+}
+
+const statuses = (attempts: Attempt[], url: string) =>
+  attempts.filter((attempt) => attempt.url === url).map((attempt) => attempt.result.status);
+
+function paidTransaction(result: PaymentResult): string {
+  assert.equal(result.status, "paid");
+  return (result as Extract<PaymentResult, { status: "paid" }>).transaction;
+}
+
+try {
+  await topUp(deployment, owner, toStroops("5"));
+  const url = await serveShops();
+
+  say('Owner: "Research DePIN projects. 1 USDC, at most 0.50 a payment, these two shops, one day."');
+  const mandate = await createMandate(
+    deployment,
+    {
+      name: "research-depin",
+      agentPublicKey: agent.rawPublicKey(),
+      budget: toStroops("1"),
+      maxPayment: toStroops("0.5"),
+      recipients: [shops.data, shops.reports],
+      durationLedgers: 17_280,
+    },
+    owner,
+  );
+  console.log(`  mandate "research-depin" is rule ${mandate.ruleId}: ${mandate.tx}`);
+  const buy = (target: string, rule = mandate.ruleId) => payUrl(target, ruleSigner(deployment, agent, rule), agent);
+
+  say("Agent starts the task:");
+  const paths = ["/search", "/profile", "/deep-report", "/tips", "/live-feed"];
+  const attempts = await runAgent(paths.map((path) => url + path), buy, describe);
+  assert.deepEqual(statuses(attempts, `${url}/search`), ["paid"]);
+  assert.deepEqual(statuses(attempts, `${url}/profile`), ["paid"]);
+  assert.deepEqual(statuses(attempts, `${url}/deep-report`), ["blocked"]);
+  assert.deepEqual(statuses(attempts, `${url}/tips`), ["blocked"]);
+  assert.deepEqual(statuses(attempts, `${url}/live-feed`), ["paid", "paid", "paid"]);
+
+  const refusal = (path: string) => {
+    const { result } = attempts.find((attempt) => attempt.url === url + path)!;
+    assert.equal(result.status, "blocked");
+    return result as Extract<PaymentResult, { status: "blocked" }>;
+  };
+  assert.equal(refusal("/tips").code, 4105);
+  const { quote, code } = refusal("/deep-report");
+  assert.equal(code, 4005);
+
+  say(`Owner approves ${usdc(quote.amount)} to the report shop, once (scripted):`);
+  const approval = await createApproval(
+    deployment,
+    { agentPublicKey: agent.rawPublicKey(), recipient: quote.recipient, amount: quote.amount, durationLedgers: 120 },
+    owner,
+  );
+  console.log(`  approval is rule ${approval.ruleId}: ${approval.tx}`);
+  const approved = await buy(quote.url, approval.ruleId);
+  describe({ url: quote.url, result: approved });
+  const approvedTransaction = paidTransaction(approved);
+
+  say("Agent tries to use the same approval again:");
+  const again = await buy(quote.url, approval.ruleId);
+  describe({ url: quote.url, result: again });
+  assert.equal(again.status, "blocked");
+
+  say("Someone resends the agent's first payment to a server that has never seen it:");
+  console.log("  (the x402 library logs the refusal on the next line)");
+  const first = attempts[0]!.result as Extract<PaymentResult, { status: "paid" }>;
+  const replay = await fetch(`${await serveShops()}/search`, { headers: first.paymentHeader });
+  assert.equal(replay.status, 402);
+  assert.doesNotMatch(await replay.text(), /Project A/);
+  console.log("  refused, nothing delivered");
+
+  say("Owner ends the mandate:");
+  const ended = await endMandate(deployment, mandate.ruleId, owner);
+  console.log(`  ended: ${ended.hash}`);
+  const late = await buy(`${url}/search`);
+  describe({ url: `${url}/search`, result: late });
+  assert.equal(late.status, "blocked");
+
+  writeDeployment({
+    ...deployment,
+    evidence: {
+      ...deployment.evidence,
+      demo: {
+        facilitator: hostedUrl ?? "arche (in process)",
+        mandateCreated: mandate.tx,
+        payments: attempts.flatMap(({ url, result }) =>
+          result.status === "paid" ? [{ path: new URL(url).pathname, transaction: result.transaction }] : [],
+        ),
+        approvalCreated: approval.tx,
+        approvedPayment: approvedTransaction,
+        mandateEnded: ended.hash,
+      },
+    },
+  });
+  console.log("\nDemo finished. Recorded in deployments/testnet.json");
+} finally {
+  for (const server of servers) server.close();
+}

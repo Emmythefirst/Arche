@@ -1,1 +1,1 @@
-Scripted demo agent and our own paid test endpoints. Added in build step 4.
+The demo agent and the shops it buys from. `src/agent.ts` is a script, not an AI: it buys a list of things, retries an incomplete answer and reports refusals. `src/shops.ts` lists our test services, served by `src/merchant.ts`. Run it with `pnpm demo`.
