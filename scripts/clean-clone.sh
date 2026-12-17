@@ -26,10 +26,12 @@ run pnpm check:approvals
 run pnpm test
 run pnpm typecheck
 run pnpm app:build
-pnpm --filter @arche/app start >app.log 2>&1 &
+# Not port 3000, where you may be running the app yourself.
+export ARCHE_APP_URL=http://127.0.0.1:3100
+(cd app && exec node_modules/.bin/next start --hostname 127.0.0.1 --port 3100) >app.log 2>&1 &
 app=$!
 trap 'kill "$app" 2>/dev/null || true' EXIT
-until curl -s -o /dev/null http://127.0.0.1:3000/icon.svg; do sleep 1; done
+for _ in $(seq 60); do curl -s -o /dev/null "$ARCHE_APP_URL/icon.svg" && break; sleep 1; done
 run pnpm check:app
 cd contracts
 run cargo test
