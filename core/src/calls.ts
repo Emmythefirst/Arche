@@ -36,6 +36,13 @@ export function allowlistParams(recipients: string[]): xdr.ScVal {
   ]);
 }
 
+export function oneTimeParams(recipient: string, amount: bigint): xdr.ScVal {
+  return xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("amount"), val: nativeToScVal(amount, { type: "i128" }) }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("recipient"), val: new Address(recipient).toScVal() }),
+  ]);
+}
+
 export interface NewRule {
   token: string;
   /** At most 20 bytes. */

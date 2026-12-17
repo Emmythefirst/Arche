@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { Address, BASE_FEE, Operation, TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
 import type { Keypair, Transaction, xdr } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE, rpcServer } from "./network.ts";
@@ -100,11 +101,26 @@ export interface Sent {
   errorCode: number | undefined;
 }
 
+const SEND_TRIES = 3;
+
 /** Submits a prepared transaction without waiting for it. */
 export async function submit(transaction: Transaction): Promise<string> {
-  const sent = await rpcServer.sendTransaction(transaction);
-  if (sent.status !== "PENDING") throw new Error(`Submission failed with status ${sent.status}`);
-  return sent.hash;
+  // Public RPC requests fail now and then. Sending the same signed transaction
+  // again is safe: the network knows it by its hash and applies it once.
+  for (let attempt = 1; ; attempt++) {
+    let sent: rpc.Api.SendTransactionResponse;
+    try {
+      sent = await rpcServer.sendTransaction(transaction);
+    } catch (error) {
+      if (attempt === SEND_TRIES) throw error;
+      await sleep(1_000 * attempt);
+      continue;
+    }
+    if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") {
+      throw new Error(`Submission failed with status ${sent.status}`);
+    }
+    return sent.hash;
+  }
 }
 
 /** Waits for the ledger's verdict on a submitted transaction. */

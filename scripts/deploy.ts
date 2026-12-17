@@ -28,7 +28,7 @@ const ACCOUNT_FUNDING = toStroops("10");
 const owner = keyFromEnv("OWNER_SECRET");
 
 const existing = readDeployment();
-const current = existing?.contracts.account.owner === owner.publicKey() && existing.contracts.txMaxPolicy;
+const current = existing?.contracts.account.owner === owner.publicKey() && existing.contracts.oneTimePaymentPolicy;
 if (current && !process.argv.includes("--fresh")) {
   console.log(`Already deployed: account ${existing.contracts.account.id}. Pass --fresh to redeploy.`);
   process.exit(0);
@@ -46,6 +46,7 @@ const ed25519Verifier = await deployCrate("arche_ed25519_verifier");
 const spendingLimitPolicy = await deployCrate("arche_spending_limit_policy");
 const txMaxPolicy = await deployCrate("arche_tx_max_policy");
 const recipientAllowlistPolicy = await deployCrate("arche_recipient_allowlist_policy");
+const oneTimePaymentPolicy = await deployCrate("arche_one_time_payment_policy");
 const account = await deployCrate("arche_account", [externalSigner(ed25519Verifier.id, owner.rawPublicKey())]);
 
 const funding = await invoke(transfer(USDC_CONTRACT, owner.publicKey(), account.id, ACCOUNT_FUNDING), {
@@ -61,6 +62,7 @@ writeDeployment({
     spendingLimitPolicy,
     txMaxPolicy,
     recipientAllowlistPolicy,
+    oneTimePaymentPolicy,
     account: { ...account, owner: owner.publicKey(), fundingTx: funding.hash },
   },
 });

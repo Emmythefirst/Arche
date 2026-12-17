@@ -17,10 +17,15 @@ export interface Deployment {
     spendingLimitPolicy: Contract;
     txMaxPolicy: Contract;
     recipientAllowlistPolicy: Contract;
+    oneTimePaymentPolicy: Contract;
     account: Contract & { owner: string; fundingTx: string };
   };
   /** Transaction hashes and results recorded by the check scripts. */
-  evidence?: { mandates?: Record<string, unknown>; x402?: Record<string, unknown> };
+  evidence?: {
+    mandates?: Record<string, unknown>;
+    approvals?: Record<string, unknown>;
+    demo?: Record<string, unknown>;
+  };
 }
 
 export function readDeployment(): Deployment | undefined {

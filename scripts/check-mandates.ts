@@ -24,6 +24,7 @@ import {
   spendingLimitParams,
   submit,
   toStroops,
+  topUp,
   transfer,
   writeDeployment,
 } from "@arche/core";
@@ -49,6 +50,7 @@ const stranger = owner.publicKey();
 const deployment = requireDeployment();
 const account = deployment.contracts.account.id;
 
+await topUp(deployment, owner, toStroops("5"));
 const evidence: Record<string, unknown> = { account, ranAt: new Date().toISOString() };
 const step = (message: string) => console.log(`- ${message}`);
 
