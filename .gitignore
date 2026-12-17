@@ -1,0 +1,15 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# build output
+node_modules/
+target/
+dist/
+.next/
+*.tsbuildinfo
+
+# local data
+*.db
+*.db-*

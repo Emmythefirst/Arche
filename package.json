@@ -1,0 +1,23 @@
+{
+  "name": "arche",
+  "private": true,
+  "description": "Money authorized for a purpose: task-scoped spending mandates for AI agents on Stellar.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@11.11.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "setup:testnet": "node scripts/setup-testnet.ts",
+    "test": "node --test \"**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}
