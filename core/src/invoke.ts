@@ -92,25 +92,35 @@ export async function prepare(invocation: Invocation, signers: Signers): Promise
 
 export interface Sent {
   hash: string;
+  /** The ledger that applied it. */
+  ledger: number;
   success: boolean;
   result: unknown;
   /** The contract error that made a submitted transaction fail, if reported. */
   errorCode: number | undefined;
 }
 
-/** Submits a prepared transaction and waits for the ledger's verdict. */
-export async function send(transaction: Transaction): Promise<Sent> {
+/** Submits a prepared transaction without waiting for it. */
+export async function submit(transaction: Transaction): Promise<string> {
   const sent = await rpcServer.sendTransaction(transaction);
   if (sent.status !== "PENDING") throw new Error(`Submission failed with status ${sent.status}`);
+  return sent.hash;
+}
 
-  const outcome = await rpcServer.pollTransaction(sent.hash, { attempts: 30 });
+/** Waits for the ledger's verdict on a submitted transaction. */
+export async function confirm(hash: string): Promise<Sent> {
+  const outcome = await rpcServer.pollTransaction(hash, { attempts: 30 });
   if (outcome.status === rpc.Api.GetTransactionStatus.NOT_FOUND) {
-    throw new Error(`Transaction ${sent.hash} was not confirmed in time`);
+    throw new Error(`Transaction ${hash} was not confirmed in time`);
   }
   const success = outcome.status === rpc.Api.GetTransactionStatus.SUCCESS;
   const result = success && outcome.returnValue ? scValToNative(outcome.returnValue) : undefined;
   const errorCode = success ? undefined : contractError(outcome.diagnosticEventsXdr ?? []);
-  return { hash: sent.hash, success, result, errorCode };
+  return { hash, ledger: outcome.ledger, success, result, errorCode };
+}
+
+export async function send(transaction: Transaction): Promise<Sent> {
+  return confirm(await submit(transaction));
 }
 
 /** Prepares and sends a call, throwing if the ledger does not accept it. */

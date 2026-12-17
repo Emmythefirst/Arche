@@ -15,10 +15,12 @@ export interface Deployment {
   contracts: {
     ed25519Verifier: Contract;
     spendingLimitPolicy: Contract;
-    account: Contract & { owner: string; agent: string; fundingTx: string };
+    txMaxPolicy: Contract;
+    recipientAllowlistPolicy: Contract;
+    account: Contract & { owner: string; fundingTx: string };
   };
-  /** Evidence produced by `pnpm gate1`. */
-  gate1?: Record<string, unknown>;
+  /** Transaction hashes and results recorded by the check scripts. */
+  evidence?: { mandates?: Record<string, unknown>; x402?: Record<string, unknown> };
 }
 
 export function readDeployment(): Deployment | undefined {

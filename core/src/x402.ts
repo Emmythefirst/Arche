@@ -19,7 +19,7 @@ export function smartAccountPayer(signer: RuleSigner): ClientStellarSigner {
 }
 
 /** A `fetch` that pays a 402 response using the rule's budget, then retries. */
-export function payingFetch(signer: RuleSigner): typeof fetch {
+export function payingFetch(signer: RuleSigner, transport: typeof fetch = fetch): typeof fetch {
   const client = new x402Client().register(X402_NETWORK, new ExactStellarScheme(smartAccountPayer(signer)));
-  return wrapFetchWithPayment(fetch, client);
+  return wrapFetchWithPayment(transport, client);
 }

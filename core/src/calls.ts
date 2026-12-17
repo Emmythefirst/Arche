@@ -21,6 +21,21 @@ export function spendingLimitParams(spendingLimit: bigint, periodLedgers: number
   ]);
 }
 
+export function txMaxParams(maxAmount: bigint): xdr.ScVal {
+  return xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("max_amount"), val: nativeToScVal(maxAmount, { type: "i128" }) }),
+  ]);
+}
+
+export function allowlistParams(recipients: string[]): xdr.ScVal {
+  return xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({
+      key: xdr.ScVal.scvSymbol("recipients"),
+      val: xdr.ScVal.scvVec(recipients.map((recipient) => new Address(recipient).toScVal())),
+    }),
+  ]);
+}
+
 export interface NewRule {
   token: string;
   /** At most 20 bytes. */

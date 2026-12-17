@@ -22,6 +22,8 @@ export interface PaidRoute {
   price: string;
   description: string;
   body: () => unknown;
+  /** Set when this route is paid to someone other than the merchant. */
+  payTo?: string;
 }
 
 export function createMerchant(payTo: string, facilitator: FacilitatorClient, routes: PaidRoute[]): express.Express {
@@ -34,7 +36,7 @@ export function createMerchant(payTo: string, facilitator: FacilitatorClient, ro
         routes.map((route) => [
           `GET ${route.path}`,
           {
-            accepts: { scheme: "exact", price: route.price, network: X402_NETWORK, payTo },
+            accepts: { scheme: "exact", price: route.price, network: X402_NETWORK, payTo: route.payTo ?? payTo },
             description: route.description,
           },
         ]),
