@@ -190,7 +190,7 @@ export function Agents({ v }: { v: View }) {
                 <h3 style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", color: "var(--ink2)" }}>
                   Connected assistants
                 </h3>
-                <span className="badge b-warn">Preview</span>
+                {v.ag.hasConn && !v.revoked && <span className="badge b-ok">Connected</span>}
               </div>
               {v.ag.hasConn && (
                 <>
@@ -204,7 +204,7 @@ export function Agents({ v }: { v: View }) {
                     }}
                   >
                     <div>
-                      <p style={{ fontSize: "14px", fontWeight: "500", color: "var(--ink2)" }}>Claude</p>
+                      <p style={{ fontSize: "14px", fontWeight: "500", color: "var(--ink2)" }}>{v.connName}</p>
                       <p style={{ fontSize: "13px", color: "var(--sub)" }}>
                         <span className="sc-interp">{v.connText}</span>
                       </p>
@@ -227,7 +227,7 @@ export function Agents({ v }: { v: View }) {
                           padding: "10px 12px",
                         }}
                       >
-                        Any further call from Claude now fails with “connection revoked”.
+                        Any further call from {v.connName} now fails with “connection revoked”.
                       </p>
                     </>
                   )}

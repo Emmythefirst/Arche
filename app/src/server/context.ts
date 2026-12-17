@@ -6,6 +6,7 @@ import { loadRegistry } from "@arche/backend/registry";
 import { openStore } from "@arche/backend/store";
 import type { Store } from "@arche/backend/store";
 import { shortAddress } from "@arche/backend/format";
+import { assistantKey, assistantName } from "./oauth";
 
 // Kept on globalThis so that reloading in development does not reopen them.
 const shared = globalThis as unknown as { arche?: { store: Store; indexedAt: number; indexing?: Promise<void> } };
@@ -43,9 +44,10 @@ export function addressFromEnv(name: "AGENT_SECRET" | "OWNER_SECRET"): string | 
   }
 }
 
-/** Our scripted agent is "Atlas"; any other key is shown by its address. */
+/** Our scripted agent is "Atlas", an assistant goes by its client, others by address. */
 export function agentName(publicKey: string | null): string {
   if (publicKey && publicKey === addressFromEnv("AGENT_SECRET")) return "Atlas";
+  if (publicKey && publicKey === assistantKey()?.publicKey()) return assistantName();
   return publicKey ? `Agent ${shortAddress(publicKey)}` : "The agent";
 }
 

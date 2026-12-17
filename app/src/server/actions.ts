@@ -14,6 +14,7 @@ import type { Deployment, OwnerFlow } from "@arche/core";
 import { purchase } from "@arche/backend/purchase";
 import { requestState } from "@arche/backend/requests";
 import { addressFromEnv, store } from "./context";
+import { oauthStore } from "./oauth";
 import { ourUrl } from "./shops";
 
 /** An owner action: the transactions to sign, and what happens around them. */
@@ -69,20 +70,19 @@ function address(value: unknown, field: string, kind: "any" | "account" = "any")
   return candidate;
 }
 
-function createMandate(params: Record<string, unknown>, deployment: Deployment, owner: string): Action {
-  const task = text(params.task, "Task", 200);
-  const name = params.name ? text(params.name, "Name", 20) : ruleName(task);
-  const agent = address(params.agent, "Agent", "account");
-  const budget = amount(params.budget, "Budget");
-  const maxPayment = amount(params.maxPayment, "Most per payment");
-  if (maxPayment > budget) throw new BadRequest("Most per payment cannot be more than the budget");
-  const durationLedgers = Number(params.durationLedgers);
-  if (!DURATIONS.has(durationLedgers)) throw new BadRequest("Choose how long the mandate lasts");
-  const listed = Array.isArray(params.recipients) ? params.recipients : [];
-  const recipients = [...new Set(listed.map((entry) => address(entry, "Recipient")))];
-  if (recipients.length === 0) throw new BadRequest("Pick at least one service");
-  if (recipients.length > 20) throw new BadRequest("A mandate can list at most 20 services");
+interface Terms {
+  task: string;
+  name: string;
+  agent: string;
+  budget: bigint;
+  maxPayment: bigint;
+  durationLedgers: number;
+  recipients: string[];
+}
 
+/** Adds a mandate to the account and records what it is for. */
+function addMandate(terms: Terms, deployment: Deployment, owner: string): Action {
+  const { task, name, agent, budget, maxPayment, durationLedgers, recipients } = terms;
   return {
     flow: createMandateFlow(
       deployment,
@@ -102,6 +102,44 @@ function createMandate(params: Record<string, unknown>, deployment: Deployment, 
         createdAt: now(),
         terms: { agent, budget: String(budget), maxPayment: String(maxPayment), recipients, validUntil },
       });
+    },
+  };
+}
+
+function createMandate(params: Record<string, unknown>, deployment: Deployment, owner: string): Action {
+  const task = text(params.task, "Task", 200);
+  const name = params.name ? text(params.name, "Name", 20) : ruleName(task);
+  const agent = address(params.agent, "Agent", "account");
+  const budget = amount(params.budget, "Budget");
+  const maxPayment = amount(params.maxPayment, "Most per payment");
+  if (maxPayment > budget) throw new BadRequest("Most per payment cannot be more than the budget");
+  const durationLedgers = Number(params.durationLedgers);
+  if (!DURATIONS.has(durationLedgers)) throw new BadRequest("Choose how long the mandate lasts");
+  const listed = Array.isArray(params.recipients) ? params.recipients : [];
+  const recipients = [...new Set(listed.map((entry) => address(entry, "Recipient")))];
+  if (recipients.length === 0) throw new BadRequest("Pick at least one service");
+  if (recipients.length > 20) throw new BadRequest("A mandate can list at most 20 services");
+
+  return addMandate({ task, name, agent, budget, maxPayment, durationLedgers, recipients }, deployment, owner);
+}
+
+/** The owner's yes to what an assistant proposed, on exactly the terms shown. */
+function approveProposal(params: Record<string, unknown>, deployment: Deployment, owner: string): Action {
+  const account = deployment.contracts.account.id;
+  const proposal = store()
+    .proposals(account)
+    .find((candidate) => candidate.id === String(params.id));
+  if (!proposal) throw new BadRequest("Unknown draft");
+  if (!store().moveProposal(proposal.id, "pending", "approving")) {
+    throw new BadRequest("This draft has already been decided");
+  }
+  const action = addMandate({ ...proposal, name: ruleName(proposal.task) }, deployment, owner);
+  return {
+    flow: action.flow,
+    abandon: () => void store().moveProposal(proposal.id, "approving", "pending"),
+    done: async (result) => {
+      await action.done(result);
+      store().moveProposal(proposal.id, "approving", "approved");
     },
   };
 }
@@ -168,8 +206,38 @@ function approveRequest(params: Record<string, unknown>, deployment: Deployment,
   };
 }
 
-/** Saying no needs no signature: nothing on-chain has to change. */
-export function rejectRequest(params: Record<string, unknown>, deployment: Deployment): void {
+/**
+ * Actions that only take something away need no signature: nothing on-chain has
+ * to change. Returns undefined for any other action.
+ */
+export function unsignedAction(
+  type: unknown,
+  params: Record<string, unknown>,
+  deployment: Deployment,
+): (() => void) | undefined {
+  switch (type) {
+    case "reject-request":
+      return () => rejectRequest(params, deployment);
+    case "reject-proposal":
+      return () => {
+        const mine = store()
+          .proposals(deployment.contracts.account.id)
+          .some((proposal) => proposal.id === String(params.id));
+        if (!mine) throw new BadRequest("Unknown draft");
+        if (!store().moveProposal(String(params.id), "pending", "rejected")) {
+          throw new BadRequest("This draft has already been decided");
+        }
+      };
+    case "revoke-assistant":
+      return () => {
+        for (const grant of oauthStore().grants()) oauthStore().revokeGrant(grant.id, now());
+      };
+    default:
+      return undefined;
+  }
+}
+
+function rejectRequest(params: Record<string, unknown>, deployment: Deployment): void {
   const request = store().request(String(params.id));
   if (!request || request.account !== deployment.contracts.account.id) throw new BadRequest("Unknown request");
   if (!store().moveRequest(request.id, "pending", "rejected", now())) {
@@ -188,6 +256,8 @@ export function prepareAction(
       return createMandate(params, deployment, owner);
     case "approve-request":
       return approveRequest(params, deployment, owner);
+    case "approve-proposal":
+      return approveProposal(params, deployment, owner);
     case "end-mandate": {
       const ruleId = Number(params.ruleId);
       // Rule 0 is the owner's own; ending it would lock the account.

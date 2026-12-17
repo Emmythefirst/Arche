@@ -51,6 +51,8 @@ export interface State {
 }
 
 const DISMISSED = "arche.dismissedWarnings";
+/** These only take something away, so there is nothing to sign. */
+const UNSIGNED = new Set(["reject-request", "reject-proposal", "revoke-assistant"]);
 const POLL_MS = 2_500;
 export const DURATIONS = { 1: 720, 6: 4_320, 24: 17_280, 168: 120_960 } as const;
 
@@ -190,7 +192,11 @@ export default class Dashboard extends Component<Record<string, never>, State> {
     for (const mandate of data.mandates) targets[`m${mandate.id}`] = mandate.spent;
     const dayAgo = data.now - 86_400_000;
     targets.blk = data.receipts.filter((r) => r.status === "blocked" && Date.parse(r.at) > dayAgo).length;
-    const agent = data.agents.find((a) => a.address === this.state.agentSel) ?? data.agents[0];
+    const { agentSel } = this.state;
+    const agent =
+      agentSel === "claude"
+        ? data.agents.find((a) => a.address === data.assistant?.address)
+        : (data.agents.find((a) => a.address === agentSel) ?? data.agents[0]);
     Object.assign(targets, { agPay: agent?.payments ?? 0, agBlk: agent?.refused ?? 0, agAvg: agent?.average ?? 0 });
     return targets;
   }
@@ -246,8 +252,7 @@ export default class Dashboard extends Component<Record<string, never>, State> {
   /** Signs and sends an owner action. False, with a message shown, if it failed. */
   async act(type: string, params: Record<string, unknown>, done: string): Promise<boolean> {
     const signer = this.signer();
-    // Turning a request down changes nothing on-chain, so needs no signature.
-    if (!signer && type !== "reject-request") {
+    if (!signer && !UNSIGNED.has(type)) {
       this.say("Connect Freighter to sign this.");
       return false;
     }
@@ -281,10 +286,18 @@ export default class Dashboard extends Component<Record<string, never>, State> {
 
   async createMandate(params: Record<string, unknown>) {
     this.setState({ signingC: true });
-    const before = new Set(this.state.data?.mandates.map((mandate) => mandate.id));
-    const created = await this.act("create-mandate", params, "Mandate created. The rule is now on your account.");
+    await this.addMandate("create-mandate", params, "Mandate created. The rule is now on your account.");
     this.setState({ signingC: false });
-    if (!created) return;
+  }
+
+  approveProposal(id: string) {
+    return this.addMandate("approve-proposal", { id }, "Mandate approved. The rule is now on your account.");
+  }
+
+  /** Signs a new mandate, then shows it. */
+  private async addMandate(type: string, params: Record<string, unknown>, done: string) {
+    const before = new Set(this.state.data?.mandates.map((mandate) => mandate.id));
+    if (!(await this.act(type, params, done))) return;
     const added = this.state.data?.mandates.find((mandate) => !before.has(mandate.id))?.id ?? null;
     this.setState({ create: false, cf: emptyForm(), screen: "mandates", tab: "active", sel: added, flashM: added, disp: {} });
     this.timers.flashM = setTimeout(() => this.setState({ flashM: null }), 2_200);

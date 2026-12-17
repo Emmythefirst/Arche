@@ -85,6 +85,40 @@ export interface LiveInfo {
   message: string;
 }
 
+/** An assistant connected through MCP, and the key it spends with. */
+export interface AssistantInfo {
+  address: string;
+  name: string;
+  /** Where an assistant connects. */
+  url: string;
+  connectedAt: string | null;
+  lastUsedAt: string | null;
+  connected: boolean;
+  /** It was connected once, and every connection has since been revoked. */
+  revoked: boolean;
+}
+
+/** A mandate an assistant suggests, waiting for the owner. */
+export interface ProposalInfo {
+  id: string;
+  task: string;
+  proposedBy: string;
+  budget: number;
+  max: number;
+  hours: number;
+  services: string[];
+}
+
+/** What the consent screen is told. */
+export interface Consent {
+  clientName: string;
+  returnsTo: string;
+  owner: string;
+  demo: boolean;
+  /** A SEP-10 challenge for the owner's wallet to sign. */
+  challenge: string;
+}
+
 export interface Snapshot {
   now: number;
   owner: string;
@@ -102,4 +136,6 @@ export interface Snapshot {
   warnings: WarningInfo[];
   requests: RequestInfo[];
   live: LiveInfo;
+  assistant: AssistantInfo | null;
+  proposals: ProposalInfo[];
 }

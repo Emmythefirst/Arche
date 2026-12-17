@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE, Rejected, describeRefusal, keyFromEnv, runFlow, send } from "@arche/core";
-import { BadRequest, prepareAction, rejectRequest } from "@/server/actions";
+import { BadRequest, prepareAction, unsignedAction } from "@/server/actions";
 import type { Action } from "@/server/actions";
 import { demoModeAvailable, deployment } from "@/server/context";
 import { refuseForeignRequest } from "@/server/guard";
@@ -84,8 +84,9 @@ export async function POST(request: Request): Promise<Response> {
     if (typeof body.id === "string") return await continueAction(body.id, body.signedXdr);
 
     const params = (body.params ?? {}) as Record<string, unknown>;
-    if (body.type === "reject-request") {
-      rejectRequest(params, current);
+    const unsigned = unsignedAction(body.type, params, current);
+    if (unsigned) {
+      unsigned();
       return Response.json({ done: true });
     }
     const demo = body.signer === "demo";

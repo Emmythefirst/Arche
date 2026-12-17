@@ -11,8 +11,10 @@ import { requestState } from "@arche/backend/requests";
 import { agentStats } from "@arche/backend/stats";
 import type { ApprovalRequest } from "@arche/backend/store";
 import { findWarnings } from "@arche/backend/warnings";
-import type { RequestInfo, Snapshot } from "@/lib/snapshot";
+import { mcpResource } from "@arche/backend/mcp/http";
+import type { AssistantInfo, RequestInfo, Snapshot } from "@/lib/snapshot";
 import { addressFromEnv, agentName, demoModeAvailable, refreshPayments, registry, store } from "./context";
+import { assistantKey, assistantName, oauthStore, publicUrl } from "./oauth";
 import { liveInfo } from "./live";
 
 const dollars = (units: bigint) => Number(units) / 10_000_000;
@@ -102,8 +104,9 @@ export async function snapshot(current: Deployment): Promise<Snapshot> {
     };
   });
 
-  // Our own agent is always listed; others once they have a mandate.
-  const addresses = new Set([addressFromEnv("AGENT_SECRET"), ...overview.agents.map((agent) => agent.address)]);
+  // Our own agent and the assistant are always listed; others once they have a mandate.
+  const assistant = assistantKey()?.publicKey();
+  const addresses = new Set([addressFromEnv("AGENT_SECRET"), ...overview.agents.map((agent) => agent.address), assistant]);
   const agents = [...addresses].flatMap((address) => {
     if (!address) return [];
     const ids = new Set(views.filter((view) => view.rule.terms?.agent === address).map((view) => view.rule.ruleId));
@@ -113,7 +116,12 @@ export async function snapshot(current: Deployment): Promise<Snapshot> {
       {
         address,
         name,
-        role: name === "Atlas" ? "Research agent · our scripted demo agent" : "An agent you gave a mandate",
+        role:
+          address === assistant
+            ? "Assistant connected through MCP"
+            : name === "Atlas"
+              ? "Research agent · our scripted demo agent"
+              : "An agent you gave a mandate",
         frozen: overview.agents.find((agent) => agent.address === address)?.frozen ?? false,
         payments: stats.payments,
         refused: stats.refused,
@@ -177,6 +185,35 @@ export async function snapshot(current: Deployment): Promise<Snapshot> {
     })),
     requests: requests.slice(0, 20).map((request) => requestInfo(request, views, receipts, now)),
     live: liveInfo(),
+    assistant: assistant ? assistantInfo(assistant) : null,
+    proposals: store()
+      .proposals(account)
+      .filter((proposal) => proposal.status === "pending")
+      .map((proposal) => ({
+        id: proposal.id,
+        task: proposal.task,
+        proposedBy: proposal.proposedBy,
+        budget: dollars(proposal.budget),
+        max: dollars(proposal.maxPayment),
+        hours: proposal.durationLedgers / 720,
+        services: proposal.recipients,
+      })),
+  };
+}
+
+function assistantInfo(address: string): AssistantInfo {
+  const grants = oauthStore().grants();
+  const live = grants.filter((grant) => !grant.revokedAt);
+  const latest = live[0] ?? grants[0];
+  const used = grants.flatMap((grant) => grant.lastUsedAt ?? []).sort();
+  return {
+    address,
+    name: assistantName(),
+    url: mcpResource(publicUrl()),
+    connectedAt: latest?.createdAt ?? null,
+    lastUsedAt: used.at(-1) ?? null,
+    connected: live.length > 0,
+    revoked: grants.length > 0 && live.length === 0,
   };
 }
 

@@ -52,6 +52,8 @@ const NOTHING: Snapshot = {
   receipts: [],
   warnings: [],
   requests: [],
+  assistant: null,
+  proposals: [],
   live: { running: false, step: 0, total: 0, message: "" },
 };
 
@@ -354,46 +356,63 @@ export function buildView(app: Dashboard) {
     } else set({ drag: false, slidePx: 0 });
   };
 
-  // Agents.
-  const agent = agentOf(S.agentSel ?? "") ?? data.agents[0];
+  // Agents. The assistant has its own tab whether or not one has connected.
+  const link = data.assistant;
   const assistant = S.agentSel === "claude";
+  const agent = assistant ? agentOf(link?.address ?? "") : (agentOf(S.agentSel ?? "") ?? data.agents[0]);
+  const linkName = link?.name ?? "Claude";
   const agentTabs = [
-    ...data.agents.map((a) => ({
-      id: a.address,
-      name: a.name,
-      cls: !assistant && a.address === agent?.address ? "on" : "",
-      pick: () => set({ agentSel: a.address, disp: {} }),
-    })),
-    { id: "claude", name: "Claude", cls: assistant ? "on" : "", pick: () => set({ agentSel: "claude", disp: {} }) },
+    ...data.agents
+      .filter((a) => a.address !== link?.address)
+      .map((a) => ({
+        id: a.address,
+        name: a.name,
+        cls: !assistant && a.address === agent?.address ? "on" : "",
+        pick: () => set({ agentSel: a.address, disp: {} }),
+      })),
+    { id: "claude", name: linkName, cls: assistant ? "on" : "", pick: () => set({ agentSel: "claude", disp: {} }) },
   ];
-  const frozen = !assistant && !!agent?.frozen;
-  const shownName = assistant ? "Claude" : (agent?.name ?? "Agent");
+  const frozen = !!agent?.frozen;
+  const shownName = assistant ? linkName : (agent?.name ?? "Agent");
+  const idle = assistant && !link?.connected;
+  const hasConn = assistant && !!link && (link.connected || link.revoked);
   const ag = {
     name: shownName,
-    role: assistant ? "Assistant connected through MCP · preview" : (agent?.role ?? ""),
-    badge: assistant ? "Not connected" : frozen ? "Frozen" : "Active",
-    badgeCls: assistant ? "badge b-n" : frozen ? "badge b-warn" : "badge b-ok",
-    pay: assistant ? 0 : Math.round(drawn("agPay")),
-    blk: assistant ? 0 : Math.round(drawn("agBlk")),
-    avgT: money(assistant ? 0 : drawn("agAvg")),
-    recog: assistant || agent?.recognized == null ? "–" : `${agent.recognized}%`,
-    note: assistant ? "Nothing yet: no assistant has connected." : "From this account’s receipts on testnet.",
-    freezeHelp: assistant
-      ? "An assistant will get its own key, which you can freeze like any agent."
-      : frozen
-        ? "Frozen. Its mandates cannot pay until you unfreeze."
-        : "Stops this agent now. Its mandates keep their budgets and deadlines.",
+    role: assistant ? "Assistant connected through MCP" : (agent?.role ?? ""),
+    badge: frozen ? "Frozen" : idle ? "Not connected" : "Active",
+    badgeCls: frozen ? "badge b-warn" : idle ? "badge b-n" : "badge b-ok",
+    pay: Math.round(drawn("agPay")),
+    blk: Math.round(drawn("agBlk")),
+    avgT: money(drawn("agAvg")),
+    recog: agent?.recognized == null ? "–" : `${agent.recognized}%`,
+    note:
+      assistant && !agent?.payments && !agent?.refused
+        ? "Nothing yet: it has not tried to pay."
+        : "From this account’s receipts on testnet.",
+    freezeHelp: frozen
+      ? "Frozen. Its mandates cannot pay until you unfreeze."
+      : "Stops this agent now. Its mandates keep their budgets and deadlines.",
     freezeLabel: frozen ? `Unfreeze ${shownName}` : `Freeze ${shownName}`,
     freezeCls: frozen ? "btn btn-s" : "btn btn-do",
-    key: assistant ? "None yet" : short(agent?.address ?? ""),
-    hasConn: false,
-    noConn: true,
-    connNote: assistant
-      ? "Connecting an assistant through MCP is still in development."
-      : `${shownName} is the scripted demo agent. No assistant is connected to it.`,
+    key: agent ? short(agent.address) : "None yet",
+    hasConn,
+    noConn: !hasConn,
+    connNote: !assistant
+      ? `${shownName} is not an assistant. None is connected to it.`
+      : link
+        ? `No assistant is connected. Add this MCP server to yours: ${link.url}`
+        : "No assistant key is set up. Run `pnpm setup:testnet`.",
   };
   const agentRules = new Set(data.mandates.filter((m) => m.agent === agent?.address).map((m) => m.id));
-  const agWarns = assistant ? [] : warnings.filter((w) => agentRules.has(w.mandateId!)).map(warningView);
+  const agWarns = warnings.filter((w) => agentRules.has(w.mandateId!)).map(warningView);
+  const scope = data.mandates
+    .filter((m) => m.agent === link?.address && m.status === "active" && m.kind === "mandate")
+    .map((m) => m.name);
+  const connText = link?.revoked
+    ? "Revoked"
+    : `Connected ${link?.connectedAt ? when(link.connectedAt, data.now) : ""} · ${
+        link?.lastUsedAt ? `last used ${when(link.lastUsedAt, data.now)}` : "not used yet"
+      } · scope: ${scope.join(", ") || "no running mandate"}`;
 
   // Dry run, against real mandates: an approval allows only its one payment.
   const mandatesOnly = data.mandates.filter((m) => m.kind === "mandate");
@@ -614,7 +633,7 @@ export function buildView(app: Dashboard) {
     signerProblem: S.signerProblem,
 
     nActive: active.length,
-    nDrafts: 0,
+    nDrafts: data.proposals.length,
     nEnded: ended.length,
     nPending: pending.length,
     hasPending: pending.length > 0,
@@ -685,8 +704,15 @@ export function buildView(app: Dashboard) {
     tabEnded: () => set({ tab: "ended", confirmEnd: null, disp: {} }),
     showDrafts: S.tab === "drafts",
     showList: S.tab !== "drafts",
-    draftList: [] as { id: string; name: string; agent: string; sentence: string; approve: () => void; reject: () => void }[],
-    noDrafts: true,
+    draftList: data.proposals.map((draft) => ({
+      id: draft.id,
+      name: draft.task,
+      agent: draft.proposedBy,
+      sentence: `${draft.proposedBy} can spend up to ${dollars(draft.budget)} on this task, ${dollars(draft.max)} at a time, for ${durationText(draft.hours)}, at ${draft.services.map(serviceName).join(", ")}. Anything else needs your approval.`,
+      approve: () => void app.approveProposal(draft.id),
+      reject: () => void app.act("reject-proposal", { id: draft.id }, "Draft rejected. Nothing was created."),
+    })),
+    noDrafts: data.proposals.length === 0,
     listRows,
     noList: listRows.length === 0,
     hasSel: !!selected,
@@ -774,7 +800,7 @@ export function buildView(app: Dashboard) {
     agWarns,
     noAgWarns: agWarns.length === 0,
     toggleFreeze: () => {
-      if (assistant || !agent) return app.say("No assistant is connected yet.");
+      if (!agent) return app.say("No assistant key is set up yet.");
       const freeze = !agent.frozen;
       void app.act(
         "freeze",
@@ -782,11 +808,15 @@ export function buildView(app: Dashboard) {
         freeze ? `${agent.name} is frozen. Its next payment will be refused.` : `${agent.name} is unfrozen.`,
       );
     },
-    connText: "",
-    revoked: false,
-    revokeLabel: "Revoke",
-    revokeStyle: "",
-    toggleRevoke: () => {},
+    connName: linkName,
+    connText,
+    revoked: !!link?.revoked,
+    revokeLabel: link?.revoked ? "Reconnect" : "Revoke",
+    revokeStyle: link?.revoked ? "color:var(--ink2);border-color:#CDD4C9" : "",
+    toggleRevoke: () => {
+      if (link?.revoked) return app.say(`Ask ${linkName} to connect again to restore access.`);
+      void app.act("revoke-assistant", {}, `${linkName}’s connection was revoked.`);
+    },
 
     // Dry run.
     dryM: dryMandate?.id ?? "",
@@ -827,14 +857,16 @@ export function buildView(app: Dashboard) {
     setCfName: (event: { target: { value: string } }) => form({ name: event.target.value }),
     cfAgent,
     setCfAgent: (event: { target: { value: string } }) => form({ agent: event.target.value }),
-    cfAgents: [
-      ...data.agents.map((a) => ({
-        id: a.address,
-        name: a.name === "Atlas" ? "Atlas · research agent" : a.name,
-        disabled: false,
-      })),
-      { id: "claude", name: "Claude · assistant (preview, not connected)", disabled: true },
-    ],
+    cfAgents: data.agents.map((a) => ({
+      id: a.address,
+      name:
+        a.address === link?.address
+          ? `${a.name} · assistant${link.connected ? "" : " (not connected)"}`
+          : a.name === "Atlas"
+            ? "Atlas · research agent"
+            : a.name,
+      disabled: false,
+    })),
     cfBudget: cf.budget,
     cfBudgetT: dollars(cf.budget),
     setCfBudget: (event: { target: { value: string } }) => form({ budget: Number.parseFloat(event.target.value) }),

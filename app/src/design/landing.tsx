@@ -1475,8 +1475,8 @@ export default class Landing extends Component<Record<string, never>, any> {
                 }}
               >
                 <div>
-                  <span className="badge b-warn" style={{ marginBottom: "20px" }}>
-                    Preview · assistant connection in development
+                  <span className="badge b-ok" style={{ marginBottom: "20px" }}>
+                    Works with Claude Code
                   </span>
                   <h2
                     style={{
@@ -2123,8 +2123,8 @@ export default class Landing extends Component<Record<string, never>, any> {
                 <details>
                   <summary>Which assistants can connect?</summary>
                   <p>
-                    Assistant connection through MCP and OAuth is a preview we are still proving end to end. Until it passes, the
-                    demo agent runs the same flow from a script.
+                    Clients that speak MCP over HTTP with OAuth. We have tested Claude Code. It can pay inside mandates you give
+                    it, ask you to approve a payment and propose mandates. It never gets your key.
                   </p>
                 </details>
               </div>
