@@ -22,10 +22,42 @@ test("retries a dropped or refused-as-busy request to a testnet server", async (
   assert.equal(calls.count, 3);
 });
 
-test("gives up after four tries", async () => {
-  const { calls, fetch } = flaky(dropped, dropped, dropped, dropped, dropped);
+test("gives up after six tries", async () => {
+  const { calls, fetch } = flaky(dropped, dropped, dropped, dropped, dropped, dropped, dropped);
   await assert.rejects(fetch(RPC_URL), dropped);
-  assert.equal(calls.count, 4);
+  assert.equal(calls.count, 6);
+});
+
+/** Never answers until its signal gives up on it. */
+const silent: typeof fetch = (_input, init) =>
+  new Promise((_resolve, reject) => init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason)));
+
+test("sends again a request that gets no reply, unless the caller gave up", async () => {
+  let calls = 0;
+  const answersSecondTime = retrying(
+    (input, init) => (calls++ === 0 ? silent(input, init) : Promise.resolve(new Response("ok"))),
+    async () => {},
+    20,
+  );
+  // A timer keeps the test alive: the abort timers do not.
+  const alive = setTimeout(() => {}, 2_000);
+  assert.equal((await answersSecondTime(RPC_URL)).status, 200);
+  assert.equal(calls, 2);
+
+  calls = 1;
+  const caller = new AbortController();
+  const waiting = retrying(
+    (input, init) => {
+      calls++;
+      return silent(input, init);
+    },
+    async () => {},
+    5_000,
+  )(RPC_URL, { signal: caller.signal });
+  caller.abort();
+  await assert.rejects(waiting);
+  assert.equal(calls, 2);
+  clearTimeout(alive);
 });
 
 test("hands back an ordinary error response without retrying", async () => {

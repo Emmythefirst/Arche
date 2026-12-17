@@ -15,18 +15,27 @@ const RETRIED_HOSTS = new Set([RPC_URL, HORIZON_URL, FRIENDBOT_URL].map((url) =>
 const BUSY = new Set([429, 502, 503, 504]);
 /** Statuses a `Response` may not carry a body with. */
 const BODILESS = new Set([204, 205, 304]);
-const TRIES = 4;
+const TRIES = 6;
+/** A request with no reply after this long is given up and sent again. */
+const ATTEMPT_MS = 30_000;
 
-export function retrying(transport: typeof fetch, pause: (attempt: number) => Promise<unknown>): typeof fetch {
+export function retrying(
+  transport: typeof fetch,
+  pause: (attempt: number) => Promise<unknown>,
+  attemptMs = ATTEMPT_MS,
+): typeof fetch {
   return async (input, init) => {
     const { hostname } = new URL(input instanceof Request ? input.url : input);
     if (!RETRIED_HOSTS.has(hostname)) return transport(input, init);
 
+    const caller = init?.signal ?? (input instanceof Request ? input.signal : undefined);
     for (let attempt = 1; ; attempt++) {
       const last = attempt === TRIES;
+      const limit = AbortSignal.timeout(attemptMs);
+      const signal = caller ? AbortSignal.any([caller, limit]) : limit;
       try {
         // A Request's body can be read once, so each try gets its own copy.
-        const response = await transport(input instanceof Request ? input.clone() : input, init);
+        const response = await transport(input instanceof Request ? input.clone() : input, { ...init, signal });
         // The whole reply is read here, so that one cut off halfway is retried.
         // The Stellar SDK swallows that error and then crashes on the gap.
         const body = await response.arrayBuffer();
@@ -36,7 +45,7 @@ export function retrying(transport: typeof fetch, pause: (attempt: number) => Pr
           return new Response(BODILESS.has(status) ? null : body, { status, statusText, headers });
         }
       } catch (error) {
-        if (last || init?.signal?.aborted) throw error;
+        if (last || caller?.aborted) throw error;
       }
       await pause(attempt);
     }
