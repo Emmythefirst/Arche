@@ -10,6 +10,7 @@ import { BASE_FEE, Keypair, NotFoundError, Operation, TransactionBuilder, Asset 
 import type { Horizon } from "@stellar/stellar-sdk";
 import { upsertEnv } from "./lib/env-file.ts";
 import { saveRegistry } from "../backend/src/registry.ts";
+import { SHOPS } from "../agent/src/shops.ts";
 import { FRIENDBOT_URL, NETWORK_PASSPHRASE, USDC, horizon } from "@arche/core";
 
 const ENV_PATH = new URL("../.env", import.meta.url);
@@ -24,9 +25,7 @@ const KEY_NAMES = [
   "OWNER_SECRET",
   "AGENT_SECRET",
   "FACILITATOR_SECRET",
-  "MERCHANT_SECRET",
-  "REPORTS_MERCHANT_SECRET",
-  "UNLISTED_MERCHANT_SECRET",
+  ...SHOPS.map((shop) => shop.key),
 ] as const;
 
 function loadKeys(): Record<(typeof KEY_NAMES)[number], Keypair> {
@@ -118,7 +117,7 @@ async function ensureUsdc(owner: Keypair, account: Horizon.AccountResponse): Pro
 
 const keys = loadKeys();
 const owner = keys.OWNER_SECRET;
-const merchants = [keys.MERCHANT_SECRET, keys.REPORTS_MERCHANT_SECRET, keys.UNLISTED_MERCHANT_SECRET];
+const merchants = SHOPS.map((shop) => keys[shop.key]);
 
 const ownerAccount = await ensureFunded(owner.publicKey());
 await ensureFunded(keys.AGENT_SECRET.publicKey());
@@ -126,11 +125,8 @@ await ensureFunded(keys.FACILITATOR_SECRET.publicKey());
 for (const merchant of merchants) await ensureTrustline(merchant, await ensureFunded(merchant.publicKey()));
 await ensureUsdc(owner, ownerAccount);
 
-// Our own list of the merchants we know. The unlisted shop is left off it.
-saveRegistry([
-  { address: keys.MERCHANT_SECRET.publicKey(), name: "DePIN Data (test shop)", trust: "verified" },
-  { address: keys.REPORTS_MERCHANT_SECRET.publicKey(), name: "Chain Reports (test shop)", trust: "new" },
-]);
+// Our own list of the services we know, and how far.
+saveRegistry(SHOPS.map(({ key, name, trust, sells }) => ({ address: keys[key].publicKey(), name, trust, sells })));
 
 const final = await horizon.loadAccount(owner.publicKey());
 console.log(`Owner: ${owner.publicKey()} (${usdcBalance(final)} USDC)`);

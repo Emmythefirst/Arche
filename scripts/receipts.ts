@@ -15,7 +15,9 @@ try {
   const receipts = buildReceipts(store, loadRegistry(), deployment.contracts.account.id);
   for (const receipt of receipts) {
     const link = receipt.txHash ? `\n      https://stellar.expert/explorer/testnet/tx/${receipt.txHash}` : "";
-    console.log(`${receipt.at.slice(0, 19)}  ${receipt.text}${link}`);
+    const under = receipt.mandate.name ?? `rule ${receipt.mandate.ruleId}`;
+    const why = receipt.reason ? ` ${receipt.reason}` : "";
+    console.log(`${receipt.at.slice(0, 19)}  [${receipt.status}] ${receipt.text}${why} (${under})${link}`);
   }
   console.log(`\n${receipts.length} receipts for ${deployment.contracts.account.id}`);
 } finally {

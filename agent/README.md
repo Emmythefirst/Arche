@@ -1,1 +1,9 @@
-The demo agent and the shops it buys from. `src/agent.ts` is a script, not an AI: it buys a list of things, retries an incomplete answer and reports refusals. `src/shops.ts` lists our test services, served by `src/merchant.ts`. Run it with `pnpm demo`.
+The demo agent's task and the services it buys from.
+
+| File | What it does |
+|---|---|
+| `src/story.ts` | The task: what the agent buys, in order. Used by `pnpm demo` and the app's live demo |
+| `src/shops.ts` | Our five test services |
+| `src/merchant.ts`, `src/shop-server.ts` | Serve them as x402 endpoints |
+
+The agent is a script, not an AI.

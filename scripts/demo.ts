@@ -1,48 +1,44 @@
 /**
- * The story on testnet: the owner gives an agent a research mandate, the agent
- * spends inside it, is blocked outside it, gets one payment approved, and the
- * owner ends the mandate. Each step is asserted, so a wrong outcome fails.
+ * The story on testnet: the owner gives the agent a research mandate, the agent
+ * spends inside it, is refused outside it, gets one payment approved, and the
+ * owner stops it and ends the mandate. Each step is asserted, so a wrong
+ * outcome fails.
  *
- * The owner's decisions are scripted here; the app will ask a person. Uses our
- * own facilitator unless X402_FACILITATOR_URL names a hosted one.
+ * The owner's decisions are scripted here; the app asks a person. Uses our own
+ * facilitator unless X402_FACILITATOR_URL names a hosted one.
  */
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import type { Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import {
   createApproval,
   createMandate,
   endMandate,
   freezeFlow,
-  pauseFlow,
-  runFlow,
   keyFromEnv,
-  payUrl,
+  pauseFlow,
   requireDeployment,
-  ruleSigner,
+  runFlow,
   toStroops,
   topUp,
   writeDeployment,
 } from "@arche/core";
 import type { PaymentResult } from "@arche/core";
-import { runAgent } from "../agent/src/agent.ts";
-import type { Attempt } from "../agent/src/agent.ts";
-import { createMerchant, hostedFacilitator } from "../agent/src/merchant.ts";
-import { shopRoutes } from "../agent/src/shops.ts";
+import { hostedFacilitator } from "../agent/src/merchant.ts";
+import { startShops } from "../agent/src/shop-server.ts";
+import { PRODUCTS, SHOPS } from "../agent/src/shops.ts";
+import { DEMO_MANDATE, STORY } from "../agent/src/story.ts";
 import { createFacilitator } from "../backend/src/facilitator.ts";
+import { usd } from "../backend/src/format.ts";
 import { indexPayments } from "../backend/src/indexer.ts";
-import { buildReceipts, toAttempt } from "../backend/src/receipts.ts";
+import { purchase } from "../backend/src/purchase.ts";
+import { buildReceipts } from "../backend/src/receipts.ts";
 import { loadRegistry } from "../backend/src/registry.ts";
 import { openStore } from "../backend/src/store.ts";
 
 const owner = keyFromEnv("OWNER_SECRET");
 const agent = keyFromEnv("AGENT_SECRET");
-const shops = {
-  data: keyFromEnv("MERCHANT_SECRET").publicKey(),
-  reports: keyFromEnv("REPORTS_MERCHANT_SECRET").publicKey(),
-  unlisted: keyFromEnv("UNLISTED_MERCHANT_SECRET").publicKey(),
-};
+const addresses = Object.fromEntries(
+  SHOPS.map((shop) => [shop.id, keyFromEnv(shop.key).publicKey()]),
+) as Parameters<typeof startShops>[0];
 const deployment = requireDeployment();
 const account = deployment.contracts.account.id;
 const store = openStore();
@@ -54,109 +50,93 @@ const newFacilitator = () =>
     ? hostedFacilitator(hostedUrl, process.env.X402_FACILITATOR_API_KEY)
     : createFacilitator(keyFromEnv("FACILITATOR_SECRET").secret(), deployment.contracts.spendingLimitPolicy.id);
 
-const servers: Server[] = [];
+const servers: Awaited<ReturnType<typeof startShops>>[] = [];
 async function serveShops(): Promise<string> {
-  const server = createMerchant(shops.data, newFacilitator(), shopRoutes(shops)).listen(0);
-  servers.push(server);
-  await once(server, "listening");
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const shops = await startShops(addresses, newFacilitator());
+  servers.push(shops);
+  return shops.url;
 }
 
-const usdc = (amount: bigint) => `${(Number(amount) / 1e7).toFixed(2)} USDC`;
 const say = (message: string) => console.log(`\n${message}`);
+type Paid = Extract<PaymentResult, { status: "paid" }>;
+type Blocked = Extract<PaymentResult, { status: "blocked" }>;
 
-function describe({ url, result }: Attempt) {
-  const path = new URL(url).pathname;
-  if (result.status === "paid") console.log(`  ${path}: paid ${usdc(result.quote.amount)}  ${result.transaction}`);
-  else if (result.status === "blocked") console.log(`  ${path}: BLOCKED, ${usdc(result.quote.amount)}: ${result.reason}`);
-  else if (result.status === "failed") console.log(`  ${path}: failed: ${result.reason}`);
-  else console.log(`  ${path}: free`);
-}
-
-const statuses = (attempts: Attempt[], url: string) =>
-  attempts.filter((attempt) => attempt.url === url).map((attempt) => attempt.result.status);
-
-function paidTransaction(result: PaymentResult): string {
-  assert.equal(result.status, "paid");
-  return (result as Extract<PaymentResult, { status: "paid" }>).transaction;
-}
+/** Everything the agent tried, to hold the receipts against. */
+const tried: string[] = [];
 
 try {
-  await topUp(deployment, owner, toStroops("5"));
+  await topUp(deployment, owner, toStroops("10"));
   const url = await serveShops();
 
-  say('Owner: "Research DePIN projects. 1 USDC, at most 0.50 a payment, these two shops, one day."');
-  const mandate = await createMandate(
-    deployment,
-    {
-      name: "research-depin",
-      agentPublicKey: agent.rawPublicKey(),
-      budget: toStroops("1"),
-      maxPayment: toStroops("0.5"),
-      recipients: [shops.data, shops.reports],
-      durationLedgers: 17_280,
-    },
-    owner,
-  );
-  console.log(`  mandate "research-depin" is rule ${mandate.ruleId}: ${mandate.tx}`);
+  say(`Owner: "${DEMO_MANDATE.task}. $5, at most $1 a payment, these four services, one day."`);
+  const recipients = DEMO_MANDATE.shops.map((id) => addresses[id]);
+  const terms = {
+    name: "research-depin",
+    agentPublicKey: agent.rawPublicKey(),
+    budget: toStroops(DEMO_MANDATE.budget),
+    maxPayment: toStroops(DEMO_MANDATE.maxPayment),
+    recipients,
+    durationLedgers: DEMO_MANDATE.durationLedgers,
+  };
+  const mandate = await createMandate(deployment, terms, owner);
+  console.log(`  mandate is rule ${mandate.ruleId}: ${mandate.tx}`);
   store.recordRule({
     account,
     ruleId: mandate.ruleId,
     kind: "mandate",
-    name: "research-depin",
-    task: "Research DePIN projects",
+    name: terms.name,
+    task: DEMO_MANDATE.task,
     parentRuleId: null,
     createdTx: mandate.tx,
+    createdAt: new Date().toISOString(),
     terms: {
       agent: agent.publicKey(),
-      budget: String(toStroops("1")),
-      maxPayment: String(toStroops("0.5")),
-      recipients: [shops.data, shops.reports],
+      budget: String(terms.budget),
+      maxPayment: String(terms.maxPayment),
+      recipients,
       validUntil: mandate.validUntil,
     },
   });
 
-  // Every attempt is recorded, the refused ones included.
-  const tried: string[] = [];
-  const buy = async (target: string, ruleId = mandate.ruleId) => {
-    const result = await payUrl(target, ruleSigner(deployment, agent, ruleId), agent);
-    const attempt = toAttempt(account, ruleId, target, result);
-    if (attempt) store.recordAttempt(attempt);
+  const buy = async (path: string, ruleId = mandate.ruleId, approved = false) => {
+    const target = url + path;
+    const result = await purchase({ deployment, store, agent, url: target, ruleId, approved });
+    if (result.status === "paid") console.log(`  ${path}: paid ${usd(result.quote.amount)}  ${result.transaction}`);
+    else if (result.status === "blocked") console.log(`  ${path}: BLOCKED ${usd(result.quote.amount)}: ${result.reason}`);
+    else console.log(`  ${path}: ${result.status}`);
     if (result.status !== "free") tried.push(`${result.status} ${target} ${result.quote?.amount}`);
     return result;
   };
+  const blockedWith = async (path: string, code: number) => {
+    const result = await buy(path);
+    assert.equal(result.status, "blocked");
+    assert.equal((result as Blocked).code, code);
+  };
 
   say("Agent starts the task:");
-  const paths = ["/search", "/profile", "/deep-report", "/tips", "/live-feed"];
-  const attempts = await runAgent(paths.map((path) => url + path), buy, describe);
-  assert.deepEqual(statuses(attempts, `${url}/search`), ["paid"]);
-  assert.deepEqual(statuses(attempts, `${url}/profile`), ["paid"]);
-  assert.deepEqual(statuses(attempts, `${url}/deep-report`), ["blocked"]);
-  assert.deepEqual(statuses(attempts, `${url}/tips`), ["blocked"]);
-  assert.deepEqual(statuses(attempts, `${url}/live-feed`), ["paid", "paid", "paid"]);
+  let last: { path: string; result: Paid } | undefined;
+  for (const step of STORY) {
+    const result = await buy(step.path);
+    assert.equal(result.status, step.expect, step.path);
+    if (result.status === "paid") last = { path: step.path, result };
+  }
 
   say("Someone resends the agent's last payment to a server that has never seen it:");
-  const last = attempts.findLast((attempt) => attempt.result.status === "paid")!;
-  const { paymentHeader } = last.result as Extract<PaymentResult, { status: "paid" }>;
+  // At once: a signature lasts about a minute, and an expired one would be
+  // refused for that reason instead.
   console.log("  (the x402 library logs the refusal on the next line)");
-  const replay = await fetch((await serveShops()) + new URL(last.url).pathname, { headers: paymentHeader });
+  const replay = await fetch((await serveShops()) + last!.path, { headers: last!.result.paymentHeader });
   assert.equal(replay.status, 402);
-  assert.doesNotMatch(await replay.text(), /results/);
+  assert.doesNotMatch(await replay.text(), /test data/);
   console.log("  refused, nothing delivered");
 
-  const refusal = (path: string) => {
-    const { result } = attempts.find((attempt) => attempt.url === url + path)!;
-    assert.equal(result.status, "blocked");
-    return result as Extract<PaymentResult, { status: "blocked" }>;
-  };
-  assert.equal(refusal("/tips").code, 4105);
-  const { quote, code } = refusal("/deep-report");
-  assert.equal(code, 4005);
-
-  say(`Owner approves ${usdc(quote.amount)} to the report shop, once (scripted):`);
+  const asked = store.requests(account).filter((request) => request.ruleId === mandate.ruleId);
+  const history = asked.find((request) => request.url.endsWith(PRODUCTS.history.path))!;
+  say(`Owner approves ${usd(history.amount)} for the full history, once (scripted):`);
+  store.moveRequest(history.id, "pending", "approving", new Date().toISOString());
   const approval = await createApproval(
     deployment,
-    { agentPublicKey: agent.rawPublicKey(), recipient: quote.recipient, amount: quote.amount, durationLedgers: 120 },
+    { agentPublicKey: agent.rawPublicKey(), recipient: history.recipient, amount: history.amount, durationLedgers: 180 },
     owner,
   );
   console.log(`  approval is rule ${approval.ruleId}: ${approval.tx}`);
@@ -168,59 +148,52 @@ try {
     task: null,
     parentRuleId: mandate.ruleId,
     createdTx: approval.tx,
+    createdAt: new Date().toISOString(),
     terms: {
       agent: agent.publicKey(),
-      budget: String(quote.amount),
-      maxPayment: String(quote.amount),
-      recipients: [quote.recipient],
+      budget: String(history.amount),
+      maxPayment: String(history.amount),
+      recipients: [history.recipient],
       validUntil: approval.validUntil,
     },
   });
-  const approved = await buy(quote.url, approval.ruleId);
-  describe({ url: quote.url, result: approved });
-  const approvedTransaction = paidTransaction(approved);
+  const approvedPayment = (await buy(PRODUCTS.history.path, approval.ruleId, true)) as Paid;
+  assert.equal(approvedPayment.status, "paid");
+  store.moveRequest(history.id, "approving", "approved", new Date().toISOString());
+  store.setRequestOutcome(history.id, approval.ruleId, approvedPayment.transaction);
 
   say("Agent tries to use the same approval again:");
-  const again = await buy(quote.url, approval.ruleId);
-  describe({ url: quote.url, result: again });
-  assert.equal(again.status, "blocked");
+  assert.equal((await buy(PRODUCTS.history.path, approval.ruleId, true)).status, "blocked");
 
   const owned = owner.publicKey();
-  const blockedWith = async (code: number) => {
-    const result = await buy(`${url}/search`);
-    describe({ url: `${url}/search`, result });
-    assert.equal(result.status, "blocked");
-    assert.equal((result as Extract<PaymentResult, { status: "blocked" }>).code, code);
-  };
-
   say("Owner presses pause: everything stops, in one transaction.");
   const paused = await runFlow(pauseFlow(deployment, true, owned), owner);
-  await blockedWith(5001);
+  await blockedWith(PRODUCTS.uptime.path, 5001);
   await runFlow(pauseFlow(deployment, false, owned), owner);
 
   say("Owner freezes this agent only:");
   const frozen = await runFlow(freezeFlow(deployment, agent.rawPublicKey(), true, owned), owner);
-  await blockedWith(5002);
+  await blockedWith(PRODUCTS.uptime.path, 5002);
   await runFlow(freezeFlow(deployment, agent.rawPublicKey(), false, owned), owner);
 
-  say("Owner ends the mandate:");
+  say("Owner marks the task done:");
   const ended = await endMandate(deployment, mandate.ruleId, owner);
+  store.close(account, mandate.ruleId, "done");
   console.log(`  ended: ${ended.hash}`);
-  const late = await buy(`${url}/search`);
-  describe({ url: `${url}/search`, result: late });
-  assert.equal(late.status, "blocked");
+  await blockedWith(PRODUCTS.uptime.path, 3000);
 
   say("Receipts, read back from the chain and from what the agent reported:");
   await indexPayments(deployment, store);
-  const mine = buildReceipts(store, loadRegistry(), account).filter(
+  const mine = buildReceipts(store, loadRegistry(), account, () => "Atlas").filter(
     (receipt) => receipt.mandate.ruleId === mandate.ruleId,
   );
-  for (const receipt of mine) console.log(`  ${receipt.text}`);
+  for (const receipt of mine) console.log(`  ${receipt.text}${receipt.reason ? ` ${receipt.reason}` : ""}`);
 
   // One receipt for each thing the agent tried, saying the same about it.
   assert.deepEqual(mine.map((receipt) => `${receipt.status} ${receipt.resource} ${receipt.amount}`).sort(), tried.sort());
   assert.equal(mine.filter((receipt) => receipt.mandate.approved).length, 2, "the approved payment and its retry");
 
+  const paid = STORY.flatMap((step) => (step.expect === "paid" ? [step.path] : []));
   writeDeployment({
     ...deployment,
     evidence: {
@@ -228,11 +201,13 @@ try {
       demo: {
         facilitator: hostedUrl ?? "arche (in process)",
         mandateCreated: mandate.tx,
-        payments: attempts.flatMap(({ url, result }) =>
-          result.status === "paid" ? [{ path: new URL(url).pathname, transaction: result.transaction }] : [],
+        payments: mine.flatMap((receipt) =>
+          receipt.status === "paid" && paid.includes(new URL(receipt.resource!).pathname)
+            ? [{ path: new URL(receipt.resource!).pathname, transaction: receipt.txHash }]
+            : [],
         ),
         approvalCreated: approval.tx,
-        approvedPayment: approvedTransaction,
+        approvedPayment: approvedPayment.transaction,
         paused: paused.hash,
         agentFrozen: frozen.hash,
         mandateEnded: ended.hash,

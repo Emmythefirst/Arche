@@ -2,6 +2,9 @@
   "name": "@arche/agent",
   "private": true,
   "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
   "dependencies": {
     "@arche/core": "workspace:*",
     "@x402/core": "~2.34.0",

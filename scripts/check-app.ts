@@ -13,8 +13,13 @@ import {
   requireDeployment,
   ruleSigner,
   toStroops,
+  topUp,
   transfer,
 } from "@arche/core";
+import { startShops } from "../agent/src/shop-server.ts";
+import { PRODUCTS, SHOPS } from "../agent/src/shops.ts";
+import { createFacilitator } from "../backend/src/facilitator.ts";
+import { purchase } from "../backend/src/purchase.ts";
 import { openStore } from "../backend/src/store.ts";
 
 const APP = process.env.ARCHE_APP_URL ?? "http://127.0.0.1:3000";
@@ -109,6 +114,42 @@ assert.equal(await refusal(rule.ruleId), 5002);
 await withWallet("freeze", { agent: agent.publicKey(), frozen: false });
 assert.equal(await refusal(rule.ruleId), null);
 step("freeze agent refuses the next payment; unfreeze allows it again");
+
+// A refused payment, approved through the app, then made by the app's own agent.
+await topUp(deployment, owner, toStroops("5"));
+const addresses = Object.fromEntries(SHOPS.map((shop) => [shop.id, keyFromEnv(shop.key).publicKey()]));
+const shops = await startShops(
+  addresses as Parameters<typeof startShops>[0],
+  createFacilitator(keyFromEnv("FACILITATOR_SECRET").secret(), deployment.contracts.spendingLimitPolicy.id),
+);
+const records = openStore();
+try {
+  const url = shops.url + PRODUCTS.history.path;
+  const blocked = await purchase({ deployment, store: records, agent, url, ruleId: rule.ruleId });
+  assert.equal(blocked.status, "blocked");
+  const request = records.requests(account).find((candidate) => candidate.ruleId === rule.ruleId);
+  assert.ok(request, "the refusal must be filed for the owner");
+
+  await withWallet("approve-request", { id: request.id });
+  const approved = records.request(request.id)!;
+  assert.equal(approved.status, "approved");
+  assert.ok(approved.txHash, "the app's agent must have made the approved payment");
+  const again = await post({ type: "approve-request", params: { id: request.id }, signer: "demo" });
+  assert.equal(again.status, 400);
+  const page = await (await fetch(`${APP}/api/requests/${request.id}`)).json();
+  assert.equal(page.request.state, "approved");
+  step(`approved ${request.url.split("/").at(-1)} once through the link's action; paid ${approved.txHash}; no second time`);
+} finally {
+  records.disconnect();
+  shops.close();
+}
+
+const state = await (await fetch(`${APP}/api/state`)).json();
+assert.equal(state.account, account);
+assert.equal(state.agents[0].name, "Atlas");
+assert.ok(state.mandates.some((mandate: { id: number }) => mandate.id === rule.ruleId));
+assert.ok(state.receipts.length > 0);
+step("the screens' snapshot shows the account, its mandate and receipts");
 
 // What the server must not do.
 const pause = { type: "pause", params: { paused: true } };
