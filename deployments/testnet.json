@@ -1,0 +1,79 @@
+{
+  "network": "testnet",
+  "usdc": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "contracts": {
+    "ed25519Verifier": {
+      "id": "CCMU4DCKVSN7N65BH6EA2HNB7ADFBXZDKXWXFSVHBFM2CZANKO45DRTE",
+      "wasmHash": "811beabdb601af6ebbd9abc20f6eef4bc376aa653b35d162237cbaaaace508a2",
+      "tx": "483e665eb07a939df7256c2280707cdb250a9aa56c1d15719396f80465fbb30e"
+    },
+    "spendingLimitPolicy": {
+      "id": "CAY6KRXZVPSDV6MVOZNFDZZFT4OQDO6JNWIXHNBEGZZDAZINJHPRVZSR",
+      "wasmHash": "430bc1043349e5028aa89ba3e32fb90d1cdafe291f7836f0894cd56f3d627037",
+      "tx": "bf103827c96a748657380e4afb9a6ab939a94f3dea10e3f7cd58aa6eb53824c4"
+    },
+    "account": {
+      "id": "CD656AECP56HEQD6WZR3AULDGQREOS4SH37RRSGGGUZZIHV66LARNIAE",
+      "wasmHash": "b1e0cc89a123bdb5b63c37441a1bd0363680e46000e81756a40f930c6ea9750e",
+      "tx": "f5a7639202ea86fb0fb7a8c06614bae1a44ab3064cf389205709d5e42049d8f6",
+      "owner": "GCOZWMXQHHRWCH7GMBRACJN6QBM2JSX75AIOXEAFYQTEK3T5PR55DFWG",
+      "agent": "GCYPDIKPDFDGDMDHJSC3LMFUSUAQGGQ5NLVAANOJDLDVJ46LLA2BPUDB",
+      "fundingTx": "bcdf14a9ca6f1b95b18ebca49221f5c892194eb9bff372957fcfa2942c606b3b"
+    }
+  },
+  "gate1": {
+    "rules": {
+      "account": "CD656AECP56HEQD6WZR3AULDGQREOS4SH37RRSGGGUZZIHV66LARNIAE",
+      "ranAt": "2026-12-17T12:30:28.771Z",
+      "payment": "63ebf227a373737afaddaf29025fefa872eb21c40a62efad6c188c3983ec1be7",
+      "overLimitFailedOnLedger": "d48b52f8592674995ff68cc9291d7fa61c59ff5ba591ef3b8300db28d0922d84",
+      "rulesAdded": [
+        {
+          "id": 2,
+          "tx": "690522b40d366c9983666b0407ad183d10be34ea77b9b33a34fe41f2df0ddcb3",
+          "validUntil": 6314679
+        },
+        {
+          "id": 3,
+          "tx": "ce9cea064d7e68e42216f99ebace586e08114ed37bd905a0ff6e8e49f71d30eb",
+          "validUntil": 6314681
+        },
+        {
+          "id": 4,
+          "tx": "9ae1a74e175f3a544bfeeec93d97c3b4c4e5412313cd64f4f1bc790c4ca9d4cf",
+          "validUntil": 6314683
+        },
+        {
+          "id": 5,
+          "tx": "978020fa029daaafbe9cfc80328ea624841440b0f5cafadbce826cf4b8f39149",
+          "validUntil": 6314685
+        },
+        {
+          "id": 6,
+          "tx": "35a9abbca687735dcf6acd05dccd06cd9f07812e332bb4d1aa4ae1d23ba79dda",
+          "validUntil": 6314686
+        },
+        {
+          "id": 7,
+          "tx": "1dc4ff7f7f6ed20abbf7cad27efc83217d53ec3b19d73c5969e1c70bb53cf007",
+          "validUntil": 6314687
+        },
+        {
+          "id": 8,
+          "tx": "98bd2491e1ee434f58fe7ea9aacdddb8d90d524e86a1233a076765dad4b8f15e",
+          "validUntil": 6314689
+        },
+        {
+          "id": 9,
+          "tx": "b5ceb9484a10f17786fe915b071b3f49d507fee1ab7fa20de229b4e3c1fcb853",
+          "validUntil": 6314691
+        }
+      ],
+      "twoRulesPaid": {
+        "2": "f7261cf3980368c8810d4ba4783c362e3b01d9c26dc6964cf37b8122499676e5",
+        "3": "a0945d82a37136cacc0397a98858fd80d14b32f047aaa008bb88f3ff899664ca"
+      },
+      "ruleRemoved": "821b23ef6a972da7e7539a03ef00c04c59f95a04c07e530ec19e3e3344e0630c"
+    }
+  }
+}
