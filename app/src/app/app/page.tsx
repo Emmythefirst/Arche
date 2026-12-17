@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Dashboard from "@/design/dashboard";
+import Dashboard from "@/design/dashboard/dashboard";
 
 export const metadata: Metadata = { title: "Arche app" };
 

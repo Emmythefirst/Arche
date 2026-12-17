@@ -8,6 +8,7 @@
     "start": "next start --hostname 127.0.0.1"
   },
   "dependencies": {
+    "@arche/agent": "workspace:*",
     "@arche/backend": "workspace:*",
     "@arche/core": "workspace:*",
     "@stellar/freighter-api": "^6.0.1",

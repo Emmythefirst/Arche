@@ -5,35 +5,33 @@ import { indexPayments } from "@arche/backend/indexer";
 import { loadRegistry } from "@arche/backend/registry";
 import { openStore } from "@arche/backend/store";
 import type { Store } from "@arche/backend/store";
+import { shortAddress } from "@arche/backend/format";
 
 // Kept on globalThis so that reloading in development does not reopen them.
 const shared = globalThis as unknown as { arche?: { store: Store; indexedAt: number; indexing?: Promise<void> } };
+const state = () => (shared.arche ??= { store: openStore(), indexedAt: 0 });
 
-export function store(): Store {
-  shared.arche ??= { store: openStore(), indexedAt: 0 };
-  return shared.arche.store;
-}
+export const store = (): Store => state().store;
+export const registry = () => loadRegistry();
 
 export function deployment(): Deployment | undefined {
   return readDeployment();
 }
 
-export const registry = () => loadRegistry();
-
 /** Reads new payments from testnet, at most once every few seconds. */
 export async function refreshPayments(current: Deployment): Promise<void> {
-  const state = (shared.arche ??= { store: openStore(), indexedAt: 0 });
-  if (Date.now() - state.indexedAt < 8_000) return state.indexing;
-  state.indexedAt = Date.now();
-  state.indexing = indexPayments(current, state.store).then(
+  const shared = state();
+  if (Date.now() - shared.indexedAt < 6_000) return shared.indexing;
+  shared.indexedAt = Date.now();
+  shared.indexing = indexPayments(current, shared.store).then(
     () => undefined,
     (error: unknown) => {
-      // Stale receipts are better than no page. The next request tries again.
+      // Stale receipts are better than none. The next request tries again.
       console.error("Could not read new payments:", error);
-      state.indexedAt = 0;
+      shared.indexedAt = 0;
     },
   );
-  return state.indexing;
+  return shared.indexing;
 }
 
 /** The address in `name`'s key in .env, when there is one. */
@@ -43,6 +41,12 @@ export function addressFromEnv(name: "AGENT_SECRET" | "OWNER_SECRET"): string | 
   } catch {
     return undefined;
   }
+}
+
+/** Our scripted agent is "Atlas"; any other key is shown by its address. */
+export function agentName(publicKey: string | null): string {
+  if (publicKey && publicKey === addressFromEnv("AGENT_SECRET")) return "Atlas";
+  return publicKey ? `Agent ${shortAddress(publicKey)}` : "The agent";
 }
 
 /**

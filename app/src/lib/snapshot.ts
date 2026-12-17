@@ -1,0 +1,105 @@
+/** What the screens are told. Money is in dollars, for display only. */
+
+export type MandateStatus = "active" | "expired" | "used" | "done" | "ended";
+export type Trust = "verified" | "new" | "unknown";
+
+export interface MandateInfo {
+  id: number;
+  /** An approval is a one-off rule for a single payment. */
+  kind: "mandate" | "approval";
+  name: string;
+  agent: string;
+  budget: number;
+  spent: number;
+  max: number;
+  secondsLeft: number | null;
+  status: MandateStatus;
+  services: string[];
+}
+
+export interface ReceiptInfo {
+  id: string;
+  at: string;
+  /** The mandate it counts under; for an approved payment, the one that refused it. */
+  mandateId: number | null;
+  mandateName: string;
+  service: string;
+  trust: Trust;
+  amount: number;
+  status: "paid" | "blocked";
+  text: string;
+  reason: string;
+  txHash: string | null;
+  /** True when a request for approval was filed for it. */
+  asked: boolean;
+}
+
+export interface AgentInfo {
+  address: string;
+  name: string;
+  role: string;
+  frozen: boolean;
+  payments: number;
+  refused: number;
+  average: number;
+  recognized: number | null;
+}
+
+export interface ServiceInfo {
+  address: string;
+  name: string;
+  trust: Trust;
+  sells: string;
+}
+
+export interface WarningInfo {
+  id: string;
+  mandateId: number | null;
+  kind: string;
+  body: string;
+  nums: string;
+}
+
+export interface RequestInfo {
+  id: string;
+  state: "pending" | "approving" | "approved" | "rejected" | "expired";
+  agentName: string;
+  service: string;
+  trust: Trust;
+  amount: number;
+  buying: string;
+  reason: string;
+  mandateName: string;
+  maxPayment: number;
+  budgetLeft: number;
+  createdAt: string;
+  decidedAt: string | null;
+  expiresAt: string;
+  txHash: string | null;
+}
+
+export interface LiveInfo {
+  running: boolean;
+  step: number;
+  total: number;
+  message: string;
+}
+
+export interface Snapshot {
+  now: number;
+  owner: string;
+  ownerName: string;
+  account: string;
+  demo: boolean;
+  balance: number;
+  paused: boolean;
+  unrecorded: number;
+  nairaRate: number | null;
+  agents: AgentInfo[];
+  services: ServiceInfo[];
+  mandates: MandateInfo[];
+  receipts: ReceiptInfo[];
+  warnings: WarningInfo[];
+  requests: RequestInfo[];
+  live: LiveInfo;
+}

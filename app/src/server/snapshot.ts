@@ -1,0 +1,182 @@
+import "server-only";
+/** Everything the screens show, read from the chain and the database. */
+import { usdcHeld } from "@arche/core";
+import type { Deployment } from "@arche/core";
+import { nairaRate } from "@arche/backend/fx";
+import { readOverview } from "@arche/backend/overview";
+import type { MandateView } from "@arche/backend/overview";
+import { buildReceipts } from "@arche/backend/receipts";
+import type { Receipt } from "@arche/backend/receipts";
+import { requestState } from "@arche/backend/requests";
+import { agentStats } from "@arche/backend/stats";
+import type { ApprovalRequest } from "@arche/backend/store";
+import { findWarnings } from "@arche/backend/warnings";
+import type { RequestInfo, Snapshot } from "@/lib/snapshot";
+import { addressFromEnv, agentName, demoModeAvailable, refreshPayments, registry, store } from "./context";
+import { liveInfo } from "./live";
+
+const dollars = (units: bigint) => Number(units) / 10_000_000;
+
+function nameOfMandate(view: MandateView, known: MandateView[]): string {
+  const { rule } = view;
+  if (rule.kind === "mandate") return rule.task ?? rule.name;
+  const merchant = registry().get(rule.terms?.recipients[0] ?? "")?.name ?? "one service";
+  const parent = known.find((other) => other.rule.ruleId === rule.parentRuleId);
+  return `One-off: ${merchant}${parent ? "" : " (approved)"}`;
+}
+
+function requestInfo(
+  request: ApprovalRequest,
+  mandates: MandateView[],
+  receipts: Receipt[],
+  now: number,
+): RequestInfo {
+  const merchant = registry().get(request.recipient);
+  const mandate = mandates.find((view) => view.rule.ruleId === request.ruleId);
+  const terms = mandate?.rule.terms;
+  const agent = agentName(terms?.agent ?? null);
+  const refusal = receipts.find(
+    (receipt) =>
+      receipt.status === "blocked" &&
+      receipt.mandate.ruleId === request.ruleId &&
+      receipt.merchant.address === request.recipient &&
+      receipt.amount === request.amount,
+  );
+  const budget = BigInt(terms?.budget ?? 0);
+  const spent = mandate?.spent ?? 0n;
+  return {
+    id: request.id,
+    state: requestState(request, now),
+    agentName: agent,
+    service: merchant?.name ?? "an unrecognized seller",
+    trust: merchant?.trust ?? "unknown",
+    amount: dollars(request.amount),
+    buying: request.description ?? "not described by the seller",
+    reason: refusal?.reason ?? "A limit on the mandate refused it.",
+    mandateName: mandate ? nameOfMandate(mandate, mandates) : `rule ${request.ruleId}`,
+    maxPayment: dollars(BigInt(terms?.maxPayment ?? 0)),
+    budgetLeft: dollars(budget > spent ? budget - spent : 0n),
+    createdAt: request.createdAt,
+    decidedAt: request.decidedAt,
+    expiresAt: request.expiresAt,
+    txHash: request.txHash,
+  };
+}
+
+export async function snapshot(current: Deployment): Promise<Snapshot> {
+  const { id: account, owner } = current.contracts.account;
+  const now = Date.now();
+  await refreshPayments(current);
+  const [overview, held, rate] = await Promise.all([
+    readOverview(current, store()),
+    usdcHeld(current, account, owner),
+    nairaRate(),
+  ]);
+  const merchants = registry();
+  // A payment the chain has not shown yet is usually just seconds old: it is left
+  // out until it is confirmed rather than shown as though something went wrong.
+  const receipts = buildReceipts(store(), merchants, account, agentName).filter(
+    (receipt) => receipt.status !== "unconfirmed" || now - Date.parse(receipt.at) > 2 * 60_000,
+  );
+  const requests = store().requests(account);
+  const views = overview.mandates;
+  const agentOf = (ruleId: number | null) => {
+    const view = views.find((candidate) => candidate.rule.ruleId === ruleId);
+    return agentName(view?.rule.terms?.agent ?? null);
+  };
+
+  const mandates = views.map((view) => {
+    const terms = view.rule.terms;
+    const budget = dollars(BigInt(terms?.budget ?? 0));
+    return {
+      id: view.rule.ruleId,
+      kind: view.rule.kind,
+      name: nameOfMandate(view, views),
+      agent: terms?.agent ?? "",
+      budget,
+      spent: dollars(view.spent),
+      max: dollars(BigInt(terms?.maxPayment ?? 0)),
+      secondsLeft: view.secondsLeft,
+      status: view.status,
+      services: terms?.recipients ?? [],
+    };
+  });
+
+  // Our own agent is always listed; others once they have a mandate.
+  const addresses = new Set([addressFromEnv("AGENT_SECRET"), ...overview.agents.map((agent) => agent.address)]);
+  const agents = [...addresses].flatMap((address) => {
+    if (!address) return [];
+    const ids = new Set(views.filter((view) => view.rule.terms?.agent === address).map((view) => view.rule.ruleId));
+    const stats = agentStats(receipts.filter((receipt) => ids.has(receipt.mandate.ruleId!)));
+    const name = agentName(address);
+    return [
+      {
+        address,
+        name,
+        role: name === "Atlas" ? "Research agent · our scripted demo agent" : "An agent you gave a mandate",
+        frozen: overview.agents.find((agent) => agent.address === address)?.frozen ?? false,
+        payments: stats.payments,
+        refused: stats.refused,
+        average: dollars(stats.average),
+        recognized: stats.recognized,
+      },
+    ];
+  });
+
+  const watched = views
+    .filter((view) => view.status === "active" && view.rule.kind === "mandate" && view.rule.terms)
+    .map((view) => ({
+      ruleId: view.rule.ruleId,
+      task: view.rule.task ?? view.rule.name,
+      agent: agentName(view.rule.terms!.agent),
+      budget: BigInt(view.rule.terms!.budget),
+      spent: view.spent,
+      createdAt: view.rule.createdAt,
+      secondsLeft: view.secondsLeft,
+    }));
+
+  const asked = new Set(requests.map((request) => `${request.ruleId}|${request.recipient}|${request.amount}`));
+  const shown = receipts.slice(-200).reverse();
+
+  return {
+    now,
+    owner,
+    ownerName: process.env.ARCHE_OWNER_NAME ?? "",
+    account,
+    demo: demoModeAvailable(current),
+    balance: dollars(held),
+    paused: overview.paused,
+    unrecorded: overview.unrecorded,
+    nairaRate: rate,
+    agents,
+    services: [...merchants.values()].map(({ address, name, trust, sells }) => ({ address, name, trust, sells })),
+    mandates,
+    receipts: shown.map((receipt, index) => ({
+      id: receipt.txHash ?? `${receipt.at}-${index}`,
+      at: receipt.at,
+      mandateId: receipt.mandate.ruleId,
+      mandateName: receipt.mandate.name ?? `rule ${receipt.mandate.ruleId}`,
+      service: receipt.merchant.name === "unrecognized" ? "Unrecognized seller" : receipt.merchant.name,
+      trust: receipt.merchant.trust,
+      amount: dollars(receipt.amount ?? 0n),
+      status: receipt.status === "paid" ? ("paid" as const) : ("blocked" as const),
+      text: receipt.text,
+      reason: receipt.reason ?? "",
+      txHash: receipt.txHash,
+      asked: receipt.status === "blocked" && asked.has(`${receipt.mandate.ruleId}|${receipt.merchant.address}|${receipt.amount}`),
+    })),
+    // Only about mandates still running: a finished one needs no heads-up.
+    warnings: findWarnings(
+      receipts.filter((receipt) => mandates.some((m) => m.status === "active" && m.id === receipt.mandate.ruleId)),
+      watched,
+      agentOf,
+      now,
+    ).map(({ ruleId, ...warning }) => ({
+      ...warning,
+      mandateId: ruleId,
+    })),
+    requests: requests.slice(0, 20).map((request) => requestInfo(request, views, receipts, now)),
+    live: liveInfo(),
+  };
+}
+
