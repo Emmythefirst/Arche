@@ -2,7 +2,7 @@
 
 **Money authorized for a purpose.** Arche lets the owner of an AI agent authorize it to spend for one specific task (a budget, a per-payment maximum, allowed merchants and an expiry), then see and understand what it did. Built on Stellar testnet for Stellar Hacks: Full Orbit.
 
-**Status: working on testnet.** The owner creates, pauses and ends mandates from the app, a scripted agent pays x402 endpoints under one inside limits the contracts enforce, and a refused payment can be approved once through a one-time link. Connecting a real assistant (MCP) is not built yet.
+**Status: working on testnet.** The owner creates, pauses and ends mandates from the app, a scripted agent pays x402 endpoints under one inside limits the contracts enforce, and a refused payment can be approved once through a one-time link. A real assistant (Claude Code) can connect through MCP with OAuth and spend only inside mandates given to it.
 
 ## How to run
 
@@ -28,7 +28,7 @@ pnpm test && pnpm typecheck
 
 ```sh
 pnpm setup:testnet && pnpm deploy:testnet --fresh
-pnpm app              # http://127.0.0.1:3000
+pnpm app              # http://localhost:3000
 ```
 
 | Page | What it is |
@@ -36,12 +36,42 @@ pnpm app              # http://127.0.0.1:3000
 | `/` | Landing page. Its examples are illustrations, not live data |
 | `/app` | The owner's screens: overview, mandates, activity, approvals, agents, dry run |
 | `/approve/<token>` | The one-time link for a refused payment, made for a phone |
+| `/connect` | Where the owner lets an assistant in, or does not |
+| `/mcp` | The MCP server an assistant talks to |
 
 Press **Watch Atlas work live** on the overview. Our scripted agent buys from five test services inside a mandate, is refused twice, and asks for one payment to be approved. Every step is a real payment or refusal on testnet (about two minutes).
 
 **Signing.** The owner is an ordinary Stellar account. Connect Freighter (on testnet) with that account to sign yourself. For anyone without it, **demo mode** (`ARCHE_DEMO_MODE=1`, on by default in `.env.example`) signs on the server with the testnet key, and says so on screen. The server listens on this machine only and refuses requests from other websites.
 
 The screens follow our design. `pnpm check:app` (with the app running) drives its actions and checks each on testnet.
+
+## Connect an assistant (MCP)
+
+With the app running (`pnpm app`), in any folder:
+
+```sh
+claude mcp add --transport http arche http://localhost:3000/mcp
+claude mcp login arche      # or /mcp inside Claude Code
+```
+
+The browser opens a consent page. Allow it, then in the app create a mandate and pick the assistant as its agent, and ask the assistant something like *"Use Arche: what can you buy, and get me the uptime signals."* Use `localhost`, not `127.0.0.1`: tokens are issued for that exact address (`ARCHE_PUBLIC_URL` changes it).
+
+| Tool | What it does |
+|---|---|
+| `list_services` | The paid services, prices and whether they are recognized |
+| `list_mandates` | The assistant's running mandates and what is left |
+| `pay` | Pays a listed service inside a mandate. A refusal says why and, if you could overrule it, returns a one-time approval link |
+| `request_approval` | Asks you to allow one refused payment |
+| `propose_mandate` | Drafts a mandate. It allows nothing until you approve it under **Mandates → Drafts** |
+| `get_receipts` | Its own payments and refusals |
+
+- The assistant has **its own key** (`ASSISTANT_SECRET`), never the owner's. The contracts hold it to its mandates even if the MCP server misbehaves. Freeze and pause stop it whatever its token says.
+- **OAuth** follows the MCP authorization specification: protected resource and server metadata, dynamic client registration, PKCE, resource indicators, issuer in the response, 15 minute access tokens, rotating refresh tokens. Only hashes of codes and tokens are stored. The owner signs in by signing a SEP-10 challenge with their wallet, or through demo mode.
+- **Revoke** (Agents tab) ends every connection; the next call is refused.
+- Services can only be ones in `list_services`, so the server never fetches an address the assistant made up. What a seller returns is cut to 4,000 characters and labelled untrusted.
+- Everything connected shares one assistant key and therefore its mandates.
+
+A [log of a full run with Claude Code](docs/gate2-test-log.txt) shows it paying inside a mandate, being refused outside it, proposing a mandate, and being cut off.
 
 ## How a mandate is enforced
 
@@ -121,6 +151,8 @@ Other refusals (above the max, unlisted recipient, expired, wrong key, paused, f
 - The contracts, payments and limits above are real testnet transactions.
 - The five paid services are our own test endpoints and return made-up data. Their names are sample names, not real companies or partners. The agent is a script, not an AI.
 - The list of recognized services is kept by us (`deployments/merchants.json`).
+- **Demo mode is a convenience, not a boundary.** The server signs owner actions for whatever can reach it on this machine. An assistant's MCP tools cannot do that, but an assistant that also has a shell here could call the app, or read `.env`. For real separation, make your wallet the owner (`pnpm deploy:testnet --fresh --owner G...`) and turn demo mode off.
+- The assistant connection is tested with Claude Code. Other MCP clients may work; we have not tried them.
 - We run our own x402 facilitator. Stock facilitators reject a smart account payment that carries a spending limit, so a third-party merchant using one would refuse an Arche account. See [DECISIONS.md](DECISIONS.md).
 - A mandate's recipients are fixed: to change them, end it and create another. Muxed (`M...`) destinations are refused.
 - Creating a mandate costs the owner about 0.3 to 0.5 testnet XLM in fees and storage rent (approvals cost less). One mandate can make at most 815 payments.
@@ -133,7 +165,7 @@ Other refusals (above the max, unlisted recipient, expired, wrong key, paused, f
 |---|---|
 | `contracts/` | Soroban account, verifier and policies (Rust) |
 | `core/` | Smart account signing, mandates, approvals, x402 payments |
-| `backend/` | x402 facilitator, indexer, receipts, approval requests, warnings, dry run, service list |
+| `backend/` | x402 facilitator, indexer, receipts, approval requests, warnings, dry run, service list, MCP server and its authorization server |
 | `app/` | Landing page, owner app (PWA) and approval link |
 | `agent/` | The demo agent's task and the test services |
 | `deployments/` | Testnet contract IDs and transaction hashes |

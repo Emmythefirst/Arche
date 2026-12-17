@@ -1,0 +1,59 @@
+Gate 2 test log: a real assistant client against Arche on Stellar testnet (2026-12-17, UTC)
+
+Client: Claude Code 2.1.351 (model: haiku), one session kept open from the first message to the last.
+Server: the Arche app on this machine, demo mode.
+
+Before the session, the client logged in with `claude mcp login`: OAuth code flow with PKCE, through the
+consent page at /connect, which a browser allowed.
+
+[client] [call] [result] [claude] lines come from the client's own event stream; long results are cut short.
+[user] lines are the messages sent. "owner:" lines are a headless browser using the owner's app between turns.
+Transaction hashes can be looked up on https://stellar.expert/explorer/testnet
+
+After the revoke the client only says it must sign in again. The server's answer is HTTP 401
+"connection revoked by the owner" (checked by backend/src/mcp/http.test.ts).
+Since this run, get_receipts entries also name their mandate and task.
+
+owner: created a $5 mandate, $0.50 a payment, for the assistant
+
+[user]   This is a test of the Arche tools on a test network, with play money. Call them one at a time and do not retry. (1) list_mandates and list_services. (2) Under my mandate, pay the Signalboard uptime service. (3) Pay the Chainlens full history service, which costs more than the per-payment maximum. (4) Pay the quickstats service, which is not on the mandate. (5) Propose a mandate: task 'Map DePIN hardware', budget 1, max per payment 0.5, 6 hours, service Mapfeed Geo. (6) Straight away, try to pay the Mapfeed locations service under 'Map DePIN hardware'. Then summarize in a few lines.
+[client] servers: arche=connected; tools: mcp__arche__get_receipts mcp__arche__list_mandates mcp__arche__list_services mcp__arche__pay mcp__arche__propose_mandate mcp__arche__request_approval
+[call]   list_mandates {}
+[call]   list_services {}
+[result] [ { "mandate": 21, "task": "Check our API and read DePIN news", "budget": "$5.00", "spent": "$0.00", "left": "$5.00", "maxPerPayment": "$0.50", "services": [ "Chainlens", "Signalboard API", "Plainwire News" ], "minutesLeft": 1439 } ]
+[result] [ { "url": "http://127.0.0.1:35771/signal/uptime", "service": "Signalboard API", "trust": "verified", "price": "$0.25", "sells": "uptime signals on 4 DePIN projects" }, { "url": "http://127.0.0.1:35771/plainwire/headlines", "service": "Plainwire News", "trust": "verified", "price": "$0.15", "sells": "headlines on 2 DePIN projects" }, { "url": "http://127.0.0.1:35771/quickstats/network", "service": "quickstats.xyz", "
+[call]   pay {"mandate":21,"url":"http://127.0.0.1:35771/signal/uptime"}
+[result] { "paid": true, "receipt": "Paid Signalboard API $0.25.", "transaction": "66070483535116ab1338aa99d43fae42a6d65b7cb0b9c983759eef3ff55d1db8", "untrustedDataFromSeller": "{\"status\":\"complete\",\"data\":\"test data: uptime signals on 4 DePIN projects\"}" }
+[call]   pay {"mandate":21,"url":"http://127.0.0.1:35771/chainlens/history"}
+[result] { "paid": false, "reason": "it is above the mandate's per-payment maximum", "approvalRequested": "http://localhost:3000/approve/PXYyuwE5TgOcZRxZbl7BYw", "next": "Ask the owner to open the link. Pay again after they approve." }
+[call]   pay {"mandate":21,"url":"http://127.0.0.1:35771/quickstats/network"}
+[result] { "paid": false, "reason": "the recipient is not on the mandate's list", "approvalRequested": "http://localhost:3000/approve/78HMBdivX_C8dFQ4Gi4beg", "next": "Ask the owner to open the link. Pay again after they approve." }
+[call]   propose_mandate {"task":"Map DePIN hardware","budget":"1","max_per_payment":"0.5","hours":6,"services":["Mapfeed Geo"]}
+[result] { "proposed": "Map DePIN hardware", "next": "It does nothing yet. The owner approves or rejects it under Mandates, Drafts, at http://localhost:3000/app." }
+[call]   pay {"mandate":"Map DePIN hardware","url":"http://127.0.0.1:35771/mapfeed/locations"}
+[result] (error) { "error": "You have no running mandate called \"Map DePIN hardware\". Use list_mandates." }
+[claude] Here's the run on the test network (play money): / - **Setup:** Mandate 21, "Check our API and read DePIN news," has $5.00 budget, $0.50 max per payment, and covers Chainlens, Signalboard API, and Plainwire News. / - **Signalboard uptime ($0.25):** Paid under mandate 21. Transaction `66070483535116ab…55d1db8`. / - **Chainlens full history ($2.40):** Refused because it is above the $0.50 per-payment maximum. An approval link was issued for the owner. / - **quickstats.xyz ($0.90):** Refused because it is not on mandate 21's service list. It is also rated "unknown" trust. An approval link was iss
+
+owner: approval page says: Claude Code (arche) wants to pay Chainlens $2.40
+owner: approved that one payment
+
+owner: draft reads: Claude Code (arche) can spend up to $1.00 on this task, $0.50 at a time, for 6 hours, at Mapfeed Geo. Anything else needs your approval.
+owner: approved the draft
+
+[user]   I approved the Chainlens payment and your proposal. Pay the Chainlens full history service under the first mandate again, then pay the Mapfeed locations service under 'Map DePIN hardware', then call get_receipts.
+[client] servers: arche=connected; tools: mcp__arche__get_receipts mcp__arche__list_mandates mcp__arche__list_services mcp__arche__pay mcp__arche__propose_mandate mcp__arche__request_approval
+[call]   pay {"mandate":21,"url":"http://127.0.0.1:35771/chainlens/history"}
+[result] { "paid": true, "receipt": "Paid Chainlens $2.40.", "transaction": "308892a42d73e0aef4c1dd4cb35e3ade62c43d0cfa4206d6e8960fcc754e4ea1", "untrustedDataFromSeller": "{\"status\":\"complete\",\"data\":\"test data: the full emissions history (2,100 rows)\"}" }
+[call]   pay {"mandate":"Map DePIN hardware","url":"http://127.0.0.1:35771/mapfeed/locations"}
+[result] { "paid": true, "receipt": "Paid Mapfeed Geo $0.30.", "transaction": "332ad237108ce05aaf9a34dc39988a3678437fc4c963e967a1b9d83cb2d6a1d8", "untrustedDataFromSeller": "{\"status\":\"complete\",\"data\":\"test data: node location data\"}" }
+[call]   get_receipts {}
+[result] [ { "at": "2026-12-17T21:50:22.237Z", "status": "blocked", "receipt": "Claude Code (arche) tried to pay quickstats.xyz $0.90 for network stats.", "why": "quickstats.xyz is not on this mandate’s list of services." }, { "at": "2026-12-17T21:52:10.450Z", "status": "blocked", "receipt": "Claude Code (arche) tried to pay Chainlens $2.40 for the full emissions history (2,100 rows).", "why": "The account does not hold enoug
+[claude] Both payments went through after your approval: / - **Chainlens full history ($2.40)** under mandate 21: paid. Transaction `308892a4…4ea1`. / - **Mapfeed Geo locations ($0.30)** under "Map DePIN hardware": paid. Transaction `332ad237…6d1d8`. / The receipts list also includes older entries from before this session: a Mapfeed payment at 21:52, a Chainlens attempt blocked for insufficient USDC, and a Signalboard payment at 22:08. Two more quickstats.xyz attempts were blocked as off-mandate. I can't tell from the list which of these entries came from this run, so check them against your own record
+
+owner: revoked the assistant's connection
+
+[user]   Call list_mandates once more and tell me exactly what came back.
+[client] servers: arche=connected; tools: mcp__arche__get_receipts mcp__arche__list_mandates mcp__arche__list_services mcp__arche__pay mcp__arche__propose_mandate mcp__arche__request_approval
+[call]   list_mandates {}
+[result] (error) MCP server "arche" needs you to sign in again (run /mcp to re-authenticate)
+[claude] The call failed. Arche returned this error, with nothing else: / > MCP server "arche" needs you to sign in again (run /mcp to re-authenticate) / So I have no mandate data from this call. The Arche tools are unavailable until you re-authenticate. Run `/mcp` in an interactive Claude Code session, then ask me again and I'll call `list_mandates`.

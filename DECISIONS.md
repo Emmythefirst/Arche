@@ -130,3 +130,21 @@ The landing page, app screens and approval link are a port of the supplied desig
 A refusal for an unlisted recipient, the per-payment max or the budget files a request; a pause, freeze or ended mandate does not. The link holds an unguessable token, lapses after 15 minutes, and is taken with a single conditional database update, so it works once; the one-time policy makes the payment work once on-chain. Our own agent makes the approved payment at once. Rejecting needs no signature, since nothing on-chain changes.
 
 The x402 client's default cap of $1 per payment is switched off: amounts are limited by the contracts.
+
+## 2026-12-17: Gate 2 passed, so the assistant connection stays
+
+A real client (Claude Code 2.1.351) connected by OAuth, paid a test endpoint inside a mandate, was refused outside it, proposed a mandate that could not be used until the owner approved it, and was cut off in the same session when the owner revoked it.
+
+## 2026-12-17: the MCP server and authorization server live in the app
+
+One process and one database, so revoking takes effect on the next call and there is nothing extra to run. The MCP side is stateless (`@modelcontextprotocol/server`, which serves the current and the 2025 protocol versions). We use 2.5.0: 2.6.0 was published hours before we would have installed it.
+
+The SDK has no authorization server, so ours is written to the specification (`backend/src/oauth/`) and tested. It supports dynamic client registration, which the current specification keeps only for compatibility, because Claude Code registers that way; Client ID Metadata Documents are not supported.
+
+## 2026-12-17: one key for connected assistants
+
+Every connected client spends with `ASSISTANT_SECRET`, so they share its mandates, and revoking ends them all. A key per connection would separate them; it was not needed for one owner and one assistant. The server holds this key. In demo mode the same process also holds the owner key, which the MCP code is never given.
+
+## 2026-12-17: assistants pay only listed services
+
+`pay` accepts only the URLs from `list_services`. Fetching any address an assistant names would let it (or text it has read) reach things on the server's network.
