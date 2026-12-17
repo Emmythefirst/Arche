@@ -20,6 +20,7 @@ run pnpm install --frozen-lockfile
 run pnpm setup:testnet
 run pnpm deploy:testnet --fresh
 run pnpm demo
+run pnpm receipts
 run pnpm check:mandates
 run pnpm check:approvals
 run pnpm test
