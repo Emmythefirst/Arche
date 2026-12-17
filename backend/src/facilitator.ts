@@ -4,35 +4,53 @@
  * The stock Stellar scheme (@x402/stellar 2.34.0) rejects a payment whose
  * simulation emits any contract event other than the token transfer. A smart
  * account with a spending limit always emits one, `spending_limit_enforced`.
- * This facilitator ignores events from policy contracts it was told to trust,
- * and leaves every other check as it was.
+ * This facilitator ignores that one event, from the one policy contract it is
+ * given, about the paying account. Every other check is the library's: the
+ * asset, recipient and amount of both the call and its transfer event, the
+ * payer's signature, and that the transaction succeeded on the ledger.
  *
  * It also raises the fee ceiling: a smart account payment costs several times
  * the stock 50,000 stroops, because the account verifies a signature and runs
  * its policies on-chain.
+ *
+ * And it refuses an authorization it is already settling or has settled. The
+ * ledger rejects a reused authorization by itself; this catches it sooner,
+ * before a second copy sent at the same moment costs a fee.
  */
-import { Address, xdr } from "@stellar/stellar-sdk";
+import { Address, Transaction, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { FacilitatorClient } from "@x402/core/server";
 import { x402Facilitator } from "@x402/core/facilitator";
 import { createEd25519Signer } from "@x402/stellar";
 import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
-import { X402_NETWORK } from "@arche/core";
+import { NETWORK_PASSPHRASE, X402_NETWORK } from "@arche/core";
 
-/** 0.1 XLM. A payment under one policy measured about 222,000 stroops. */
+/** 0.1 XLM. A payment under three policies needs a few hundred thousand stroops. */
 const MAX_FEE_STROOPS = 1_000_000;
 
-type EventCheck = (events: xdr.DiagnosticEvent[], ...rest: unknown[]) => unknown;
+export const REPLAYED = "invalid_exact_stellar_payload_replayed";
 
-/** True for a trusted policy's own notice. Anything that looks like a transfer is kept. */
-export function isPolicyNotice({ event }: xdr.DiagnosticEvent, policies: ReadonlySet<string>): boolean {
+type EventCheck = (events: xdr.DiagnosticEvent[], payer: string, ...rest: unknown[]) => unknown;
+
+/** True only for the spending limit policy saying it let `payer` spend. */
+export function isSpendingLimitNotice(
+  { event }: xdr.DiagnosticEvent,
+  spendingLimitPolicy: string,
+  payer: string,
+): boolean {
   if (event.type.name !== "contract" || !event.contractId) return false;
   const emitter = Address.fromScAddress(xdr.ScAddress.scAddressTypeContract(event.contractId)).toString();
-  const topic = event.body.v0.topics[0];
-  const isTransfer = topic?.type === "scvSymbol" && topic.sym.toString() === "transfer";
-  return policies.has(emitter) && !isTransfer;
+  const [name, account, ...others] = event.body.v0.topics;
+  return (
+    emitter === spendingLimitPolicy &&
+    name?.type === "scvSymbol" &&
+    name.sym.toString() === "spending_limit_enforced" &&
+    account !== undefined &&
+    scValToNative(account) === payer &&
+    others.length === 0
+  );
 }
 
-export function createScheme(feeSecret: string, trustedPolicies: ReadonlySet<string>): ExactStellarScheme {
+export function createScheme(feeSecret: string, spendingLimitPolicy: string): ExactStellarScheme {
   const scheme = new ExactStellarScheme([createEd25519Signer(feeSecret, X402_NETWORK)], {
     maxTransactionFeeStroops: MAX_FEE_STROOPS,
   });
@@ -41,21 +59,76 @@ export function createScheme(feeSecret: string, trustedPolicies: ReadonlySet<str
   const internals = scheme as unknown as { validateSimulationEvents?: EventCheck };
   const stockCheck = internals.validateSimulationEvents?.bind(scheme);
   if (!stockCheck) throw new Error("@x402/stellar changed: review backend/src/facilitator.ts");
-  internals.validateSimulationEvents = (events, ...rest) =>
+  internals.validateSimulationEvents = (events, payer, ...rest) =>
     stockCheck(
-      events.filter((event) => !isPolicyNotice(event, trustedPolicies)),
+      events.filter((event) => !isSpendingLimitNotice(event, spendingLimitPolicy, payer)),
+      payer,
       ...rest,
     );
 
   return scheme;
 }
 
-/** The facilitator as the resource server expects it, running in the same process. */
-export function createFacilitator(feeSecret: string, trustedPolicies: ReadonlySet<string>): FacilitatorClient {
-  const facilitator = new x402Facilitator().register(X402_NETWORK, createScheme(feeSecret, trustedPolicies));
+/** `address:nonce` of every authorization in the payment. A nonce is single use. */
+function authorizations(payload: Parameters<FacilitatorClient["settle"]>[0]): string[] {
+  const { transaction } = payload.payload as { transaction?: unknown };
+  if (typeof transaction !== "string") return [];
+  try {
+    const [operation] = new Transaction(transaction, NETWORK_PASSPHRASE).operations;
+    if (operation?.type !== "invokeHostFunction") return [];
+    return (operation.auth ?? []).flatMap(({ credentials }) => {
+      const signed =
+        credentials.type === "sorobanCredentialsAddress"
+          ? credentials.address
+          : credentials.type === "sorobanCredentialsAddressV2"
+            ? credentials.addressV2
+            : undefined;
+      return signed ? [`${Address.fromScAddress(signed.address)}:${signed.nonce}`] : [];
+    });
+  } catch {
+    // Unreadable payloads are left for the scheme to reject.
+    return [];
+  }
+}
+
+export function rejectReplays(facilitator: FacilitatorClient): FacilitatorClient {
+  const claimed = new Set<string>();
+
   return {
+    getSupported: () => facilitator.getSupported(),
+
+    async verify(payload, requirements) {
+      if (authorizations(payload).some((key) => claimed.has(key))) {
+        return { isValid: false, invalidReason: REPLAYED };
+      }
+      return facilitator.verify(payload, requirements);
+    },
+
+    async settle(payload, requirements) {
+      const keys = authorizations(payload);
+      if (keys.some((key) => claimed.has(key))) {
+        return { success: false, errorReason: REPLAYED, transaction: "", network: requirements.network };
+      }
+      // Claimed before the first await, so a second copy cannot slip in.
+      for (const key of keys) claimed.add(key);
+      let succeeded = false;
+      try {
+        const result = await facilitator.settle(payload, requirements);
+        succeeded = result.success;
+        return result;
+      } finally {
+        if (!succeeded) for (const key of keys) claimed.delete(key);
+      }
+    },
+  };
+}
+
+/** The facilitator as the resource server expects it, running in the same process. */
+export function createFacilitator(feeSecret: string, spendingLimitPolicy: string): FacilitatorClient {
+  const facilitator = new x402Facilitator().register(X402_NETWORK, createScheme(feeSecret, spendingLimitPolicy));
+  return rejectReplays({
     verify: (payload, requirements) => facilitator.verify(payload, requirements),
     settle: (payload, requirements) => facilitator.settle(payload, requirements),
     getSupported: async () => facilitator.getSupported() as Awaited<ReturnType<FacilitatorClient["getSupported"]>>,
-  };
+  });
 }
