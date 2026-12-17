@@ -21,6 +21,7 @@ import {
   invoke,
   keyFromEnv,
   readDeployment,
+  rpcServer,
   toStroops,
   transfer,
   writeDeployment,
@@ -54,6 +55,8 @@ const oneTimePaymentPolicy = await deployCrate("arche_one_time_payment_policy");
 // The owner is an ordinary account: the .env key, or the wallet given with --owner.
 const flag = process.argv.indexOf("--owner");
 const ownerAddress = flag === -1 ? owner.publicKey() : StrKey.encodeEd25519PublicKey(StrKey.decodeEd25519PublicKey(process.argv[flag + 1]!));
+// Nothing can have happened to the account before this, so reading payments starts here.
+const { sequence: ledger } = await rpcServer.getLatestLedger();
 const account = await deployCrate("arche_account", [delegatedSigner(ownerAddress)]);
 
 const funding = await invoke(transfer(USDC_CONTRACT, owner.publicKey(), account.id, ACCOUNT_FUNDING), {
@@ -70,7 +73,7 @@ writeDeployment({
     txMaxPolicy,
     recipientAllowlistPolicy,
     oneTimePaymentPolicy,
-    account: { ...account, owner: ownerAddress, fundingTx: funding.hash },
+    account: { ...account, owner: ownerAddress, fundingTx: funding.hash, ledger },
   },
 });
 console.log("Recorded in deployments/testnet.json");

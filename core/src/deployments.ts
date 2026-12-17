@@ -19,7 +19,8 @@ export interface Deployment {
     txMaxPolicy: Contract;
     recipientAllowlistPolicy: Contract;
     oneTimePaymentPolicy: Contract;
-    account: Contract & { owner: string; fundingTx: string };
+    /** `ledger` is one from just before it was deployed; older records lack it. */
+    account: Contract & { owner: string; fundingTx: string; ledger?: number };
   };
   /** Transaction hashes and results recorded by the check scripts. */
   evidence?: {

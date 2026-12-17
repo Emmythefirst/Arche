@@ -83,7 +83,9 @@ export async function indexPayments(deployment: Deployment, store: Store): Promi
   const { sequence: latest } = await rpcServer.getLatestLedger();
   const { oldestLedger } = await rpcServer.getHealth();
   // A few ledgers past the oldest, which can move on before the request lands.
-  const from = Math.max((store.cursor(account) ?? 0) + 1, oldestLedger + 10);
+  // There is nothing to find before the account was deployed.
+  const deployed = deployment.contracts.account.ledger ?? 0;
+  const from = Math.max((store.cursor(account) ?? 0) + 1, oldestLedger + 10, deployed);
 
   // Recording a payment twice does nothing, so a window can be read again.
   await inWindows(from, latest, async (startLedger, endLedger) => {
