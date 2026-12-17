@@ -82,3 +82,15 @@ Contracts extend their records' storage lease to 30 days when they read them, at
 ## 2026-12-17: facilitator narrowed, and replay guard
 
 This replaces the description of what our facilitator ignores, above. It ignores exactly one event: `spending_limit_enforced`, from the one spending limit policy address it is given, about the paying account. Asset, sender, recipient, amount, payer signature and ledger success are checked by the library as before. It also refuses an authorization it is already settling or has settled; the ledger refuses reuse on its own (`Error(Auth, ExistingValue)`), the guard stops a simultaneous second copy from costing a fee. The guard is in memory.
+
+## 2026-12-17: an approval is a one-off rule with its own policy
+
+Approved payments need to happen exactly once. A one-off mandate (small budget, short expiry) does not give that: the budget can be split into several payments. `one-time-payment-policy` (ours) holds a recipient and an exact amount, refuses anything else, and marks itself used in the same transaction as the payment, so a second copy fails. It requires the rule to expire. The per-payment max policy is left as it was.
+
+Consequences: an approval does not count against the mandate's budget; it names a recipient and amount, not a URL; if the price changes, a new approval is needed; ending a mandate does not remove its approvals, so the backend (and the global pause) must. Creating one prepays its rule's storage rent: without that the approved payment cost 1,061,298 stroops, above the facilitator's ceiling; with it, 18,705.
+
+The one-time link and passkey confirmation in front of this are build step 7.
+
+## 2026-12-17: one payment function, which dry-runs first
+
+`payUrl` (`core/src/pay.ts`) takes the service's quote, simulates that exact payment, and only then signs and sends it. The x402 client on its own hides why a payment was refused. The reason given is that of the **first** policy that fails; a payment can break several limits. It also reads at most 64 KiB of what a service returns. The demo agent, and later the backend and the MCP server, use it.

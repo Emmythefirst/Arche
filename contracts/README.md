@@ -9,7 +9,8 @@ Soroban contracts, built on [OpenZeppelin stellar-contracts](https://github.com/
 | `spending-limit-policy` | A mandate's budget | OpenZeppelin's logic, from their example |
 | `tx-max-policy` | A mandate's per-payment maximum | Ours, unaudited |
 | `recipient-allowlist-policy` | A mandate's allowed recipients | Ours, unaudited |
-| `policy-common` | The signed-transfer check both of our policies start from | Ours, unaudited |
+| `one-time-payment-policy` | An approval: one exact payment, once | Ours, unaudited |
+| `policy-common` | The signed-transfer check our policies start from | Ours, unaudited |
 | `mandate-tests` | A whole mandate on a test ledger, with real signatures | Tests only |
 
 ```sh
