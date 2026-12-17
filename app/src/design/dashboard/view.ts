@@ -1,0 +1,900 @@
+/**
+ * What the screens show, worked out from the dashboard's state. The names are
+ * the ones the design's markup reads; the logic follows the design's, with the
+ * account's own data in place of its samples.
+ */
+import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
+import { dryRun } from "@arche/backend/dry-run";
+import type { ReceiptInfo, Snapshot, Trust } from "@/lib/snapshot";
+import { DURATIONS } from "./dashboard";
+import type Dashboard from "./dashboard";
+import type { Screen, State } from "./dashboard";
+
+export type View = ReturnType<typeof buildView>;
+
+const TRUST: Record<Trust, [string, string]> = {
+  verified: ["badge b-ok", "Verified"],
+  new: ["badge b-info", "New"],
+  unknown: ["badge b-n", "Unrecognized"],
+};
+const RULE_LABELS = [
+  "Checking that spending is switched on",
+  "Checking that the mandate is active",
+  "Checking the list of services",
+  "Checking the per-payment max",
+  "Checking the budget",
+];
+const SCREENS: Record<Screen, string> = {
+  overview: "Overview",
+  mandates: "Mandates",
+  activity: "Activity",
+  approvals: "Approvals",
+  agents: "Agents",
+  dryrun: "Dry run",
+};
+const EXPLORER = "https://stellar.expert/explorer/testnet";
+const APPROVAL_SECONDS = 15 * 60;
+
+/** Shown while the first snapshot is on its way. */
+const NOTHING: Snapshot = {
+  now: 0,
+  owner: "",
+  ownerName: "",
+  account: "",
+  demo: false,
+  balance: 0,
+  paused: false,
+  unrecorded: 0,
+  nairaRate: null,
+  agents: [],
+  services: [],
+  mandates: [],
+  receipts: [],
+  warnings: [],
+  requests: [],
+  live: { running: false, step: 0, total: 0, message: "" },
+};
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const short = (value: string, head = 4, tail = 4) => (value ? `${value.slice(0, head)}…${value.slice(-tail)}` : "");
+const clock = (at: string) => {
+  const date = new Date(at);
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** "14:02" today, "Yesterday", or the date. */
+function when(at: string, now: number): string {
+  const day = (time: number) => new Date(time).toDateString();
+  if (day(Date.parse(at)) === day(now)) return clock(at);
+  if (day(Date.parse(at)) === day(now - 86_400_000)) return "Yesterday";
+  return new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+/** "18h 24m left", "5d 22h left" or "Ended". */
+function left(seconds: number | null): string {
+  if (seconds === null || seconds <= 0) return "Ended";
+  const hours = seconds / 3600;
+  if (hours >= 48) return `${Math.floor(hours / 24)}d ${Math.round(hours % 24)}h left`;
+  const whole = Math.floor(hours);
+  return `${whole}h ${Math.round((hours - whole) * 60)}m left`;
+}
+
+const durationText = (hours: number) =>
+  hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} ${hours === 1 ? "hour" : "hours"}`;
+
+export function buildView(app: Dashboard) {
+  const S: State = app.state;
+  const set = <K extends keyof State>(change: Pick<State, K>) => app.setState(change);
+  const data = S.data ?? NOTHING;
+  const now = data.now || Date.now();
+  const rate = data.nairaRate;
+  const naira = S.cur === "ngn" && rate !== null;
+
+  /** An amount in dollars, shown in the chosen currency. */
+  const money = (value: number) => (naira ? `₦${Math.round(value * rate!).toLocaleString("en-US")}` : `$${value.toFixed(2)}`);
+  const dollars = (value: number) => `$${value.toFixed(2)}`;
+  const drawn = (key: string) => S.disp[key] ?? 0;
+
+  const agentOf = (address: string) => data.agents.find((agent) => agent.address === address);
+  const agentName = (address: string) => agentOf(address)?.name ?? short(address);
+  const serviceOf = (address: string) => data.services.find((service) => service.address === address);
+  const serviceName = (address: string) => serviceOf(address)?.name ?? short(address);
+  const mandateById = (id: number | null) => data.mandates.find((mandate) => mandate.id === id);
+  type Mandate = Snapshot["mandates"][number];
+
+  const badge = (mandate: Mandate): [string, string] => {
+    if (mandate.status === "done") return ["badge b-n", "Done"];
+    if (mandate.status === "used") return ["badge b-n", "Used"];
+    if (mandate.status === "expired") return ["badge b-n", "Expired"];
+    if (mandate.status === "ended") return ["badge b-n", "Ended"];
+    if (data.paused) return ["badge b-warn", "Paused"];
+    if (agentOf(mandate.agent)?.frozen) return ["badge b-warn", "Frozen"];
+    return ["badge b-ok", "Active"];
+  };
+  const percent = (mandate: Mandate) => (mandate.budget ? Math.min(100, (drawn(`m${mandate.id}`) / mandate.budget) * 100) : 0);
+
+  const active = data.mandates.filter((mandate) => mandate.status === "active");
+  const ended = data.mandates.filter((mandate) => mandate.status !== "active");
+  const pending = data.requests.filter((request) => request.state === "pending");
+
+  const receiptView = (receipt: ReceiptInfo) => {
+    const blocked = receipt.status === "blocked";
+    const [trustCls, trust] = TRUST[receipt.trust];
+    const open = S.openR === receipt.id;
+    return {
+      id: receipt.id,
+      title: receipt.service,
+      short: receipt.text,
+      text: receipt.text,
+      rule: receipt.reason,
+      t: when(receipt.at, now),
+      isPaid: !blocked,
+      isBlk: blocked,
+      icBg: blocked ? "#FFE8E6" : "var(--s100)",
+      amtT: money(receipt.amount),
+      amtColor: blocked ? "var(--sub)" : "var(--ink2)",
+      badge: blocked ? "Blocked" : "Paid",
+      badgeCls: blocked ? "badge b-bad" : "badge b-ok",
+      verb: blocked ? "Blocked" : "Paid",
+      mand: receipt.mandateName,
+      trust,
+      trustCls,
+      tx: receipt.txHash ? short(receipt.txHash) : "",
+      txUrl: receipt.txHash ? `${EXPLORER}/tx/${receipt.txHash}` : "",
+      hasTx: receipt.txHash !== null,
+      asked: receipt.asked,
+      cls: S.flashId === receipt.id ? (S.flashKind === "blk" ? "shakerow" : "newrow") : "",
+      rows: open ? "1fr" : "0fr",
+      op: open ? 1 : 0,
+      rot: open ? 90 : 0,
+      open: false,
+      toggle: () => set({ openR: open ? null : receipt.id }),
+    };
+  };
+
+  // Overview.
+  const passes = active.map((mandate) => {
+    const [badgeCls, label] = badge(mandate);
+    return {
+      id: mandate.id,
+      name: mandate.name,
+      agent: agentName(mandate.agent),
+      spentT: money(drawn(`m${mandate.id}`)),
+      budgetT: money(mandate.budget),
+      pct: percent(mandate),
+      maxT: money(mandate.max),
+      nMerch: plural(mandate.services.length, "service"),
+      left: left(mandate.secondsLeft),
+      badge: label,
+      badgeCls,
+      aria: `Open ${mandate.name}`,
+      cls: S.flashM === mandate.id ? "pcard newrow" : "pcard",
+      open: () => set({ screen: "mandates", tab: "active", sel: mandate.id, confirmEnd: null, disp: {} }),
+    };
+  });
+
+  const warnings = data.warnings.filter((warning) => !S.dismissed.includes(warning.id));
+  const warningView = (warning: (typeof warnings)[number]) => ({
+    ...warning,
+    aria: `Dismiss warning: ${warning.kind}`,
+    dismiss: () => app.dismiss(warning.id),
+  });
+
+  // The last fourteen attempts on running mandates, oldest first.
+  const runningIds = new Set(active.map((mandate) => mandate.id));
+  const attempts = data.receipts
+    .filter((r) => runningIds.has(r.mandateId!))
+    .slice(0, 14)
+    .reverse();
+  const largest = Math.max(1, ...attempts.map((r) => r.amount));
+  const bars = attempts.map((r) => ({
+    id: r.id,
+    h: Math.max(8, (r.amount / largest) * 100),
+    bg: r.status === "paid" ? "var(--s500)" : "#F8D1CD",
+    bt: r.status === "paid" ? "0" : "2px solid #B42318",
+    title: `${r.status === "paid" ? "Paid" : "Blocked"} ${dollars(r.amount)}`,
+  }));
+
+  const waiting = pending[0];
+  const hour = new Date(now).getHours();
+  const greeting = `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}${data.ownerName ? `, ${data.ownerName}` : ""}`;
+
+  // Mandates.
+  const listed = S.tab === "active" ? active : ended;
+  const selected = listed.find((mandate) => mandate.id === S.sel) ?? listed[0];
+  const listRows = listed.map((mandate) => {
+    const [badgeCls, label] = badge(mandate);
+    const on = selected?.id === mandate.id;
+    return {
+      id: mandate.id,
+      name: mandate.name,
+      agent: agentName(mandate.agent),
+      spentT: money(drawn(`m${mandate.id}`)),
+      budgetT: money(mandate.budget),
+      pct: percent(mandate),
+      left: left(mandate.secondsLeft),
+      badge: label,
+      badgeCls,
+      cls: (on ? "pcard on" : "pcard") + (S.flashM === mandate.id ? " newrow" : ""),
+      on,
+      pick: () => set({ sel: mandate.id, confirmEnd: null, disp: {} }),
+    };
+  });
+  const endings = { done: "Marked done", ended: "Ended early", expired: "Deadline passed", used: "Used once" } as const;
+  const sel = selected
+    ? {
+        name: selected.name,
+        agent: `${agentName(selected.agent)}${agentName(selected.agent) === "Atlas" ? " · research agent" : ""}`,
+        badge: badge(selected)[1],
+        badgeCls: badge(selected)[0],
+        left: left(selected.secondsLeft),
+        spentT: money(drawn(`m${selected.id}`)),
+        budgetT: money(selected.budget),
+        remainT: money(Math.max(0, selected.budget - drawn(`m${selected.id}`))),
+        pct: percent(selected),
+        maxT: money(selected.max),
+        endsText:
+          selected.status === "active"
+            ? `In ${left(selected.secondsLeft).replace(" left", "")}, or when you say done`
+            : endings[selected.status],
+        canAct: selected.status === "active",
+      }
+    : {
+        name: "",
+        agent: "",
+        badge: "",
+        badgeCls: "",
+        left: "",
+        spentT: "",
+        budgetT: "",
+        remainT: "",
+        pct: 0,
+        maxT: "",
+        endsText: "",
+        canAct: false,
+      };
+  const selRcpts = selected
+    ? data.receipts
+        .filter((r) => r.mandateId === selected.id)
+        .slice(0, 4)
+        .map(receiptView)
+    : [];
+  const selMerch = (selected?.services ?? []).map((address) => {
+    const service = serviceOf(address);
+    const [cls, trust] = TRUST[service?.trust ?? "unknown"];
+    return { id: address, n: serviceName(address), d: service?.sells ?? "Not on our list", trust, cls };
+  });
+  const confirming = !!(S.confirmEnd && selected && S.confirmEnd.id === selected.id);
+
+  // Activity.
+  const byMandate = S.mfilter === "all" ? data.receipts : data.receipts.filter((r) => String(r.mandateId) === S.mfilter);
+  const shown = S.filter === "all" ? byMandate : byMandate.filter((r) => r.status === S.filter);
+  const rows = shown.slice(0, 100).map((receipt) => ({ ...receiptView(receipt), open: S.openR === receipt.id }));
+
+  // Approvals: the one just decided, else one waiting, else the last one decided.
+  const request = data.requests.find((r) => r.id === S.focus) ?? pending[0] ?? data.requests[0];
+  const state = S.signingA ? "approving" : (request?.state ?? "expired");
+  const secondsToAnswer = request ? Math.max(0, Math.round((Date.parse(request.expiresAt) - Date.now()) / 1000)) : 0;
+  const maxSlide = 260;
+  const approve = () => request && void app.approve(request.id);
+  const path = request ? `/approve/${request.id}` : "/approve";
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const apr = {
+    title: request ? `${request.agentName} wants to pay ${request.service}` : "",
+    amountT: money(request?.amount ?? 0),
+    asked: request ? `Asked at ${clock(request.createdAt)} while working on ${request.mandateName}.` : "",
+    service: request?.service ?? "",
+    trust: TRUST[request?.trust ?? "unknown"][1],
+    trustCls: TRUST[request?.trust ?? "unknown"][0],
+    buying: request?.buying ?? "",
+    reason: request?.reason ?? "",
+    budgetLeft: money(request?.budgetLeft ?? 0),
+    ifApproved: request
+      ? `Arche adds a one-off rule: ${request.service} only, exactly ${money(request.amount)}, once, for 15 minutes. Then the request link is used up. Your original mandate is unchanged.`
+      : "",
+    slideHelp: S.wallet
+      ? "Slide to approve, then confirm in your wallet, or press Enter on the handle."
+      : "Slide to approve, or press Enter on the handle.",
+    slideLabel: request ? `Approve payment of ${money(request.amount)} to ${request.service}. Slide right or press Enter.` : "",
+    signing: S.wallet ? "Waiting for your signature and adding the one-off rule…" : "Signing and adding the one-off rule…",
+    done: request
+      ? request.txHash
+        ? `${request.agentName} paid ${request.service} ${money(request.amount)}. The link is now used and cannot be replayed.`
+        : `You approved ${money(request.amount)} to ${request.service}, once. ${request.agentName} can now make that payment.`
+      : "",
+    txUrl: request?.txHash ? `${EXPLORER}/tx/${request.txHash}` : "",
+    tx: request?.txHash ? short(request.txHash) : "",
+    closed:
+      state === "rejected"
+        ? `${request?.agentName} was told no. Nothing was paid and the mandate is unchanged.`
+        : "Nobody answered in time. Nothing was paid; the agent can ask again.",
+    link: request ? `${origin.replace(/^https?:\/\//, "")}${path}` : "",
+    path,
+  };
+  const badges = {
+    pending: ["badge b-warn", "Needs approval"],
+    approving: ["badge b-n", "Signing"],
+    approved: ["badge b-ok", "Approved"],
+    rejected: ["badge b-n", "Rejected"],
+    expired: ["badge b-n", "Expired"],
+  } as const;
+  const earlier = data.requests
+    .filter((other) => other.id !== request?.id && other.state !== "pending")
+    .slice(0, 6)
+    .map((other) => ({
+      id: other.id,
+      title: `${other.agentName} · ${other.service} ·`,
+      amountT: money(other.amount),
+      note:
+        other.state === "expired"
+          ? `Expired ${when(other.expiresAt, now)}. Nobody answered.`
+          : `${badges[other.state][1]} ${when(other.decidedAt ?? other.createdAt, now)}.${other.state === "approved" ? " Used once." : ""}`,
+      badge: badges[other.state][1],
+      badgeCls: badges[other.state][0],
+    }));
+
+  const slideDown = (event: PointerEvent<HTMLButtonElement>) => {
+    const thumb = event.currentTarget;
+    thumb.setPointerCapture?.(event.pointerId);
+    const track = thumb.parentElement!.getBoundingClientRect();
+    app.slideRange = track.width - thumb.offsetWidth - 8;
+    app.slideStart = event.clientX - S.slidePx;
+    set({ drag: true });
+  };
+  const slideMove = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!app.state.drag) return;
+    set({ slidePx: Math.max(0, Math.min(app.slideRange, event.clientX - app.slideStart)) });
+  };
+  const slideUp = () => {
+    if (!app.state.drag) return;
+    if (app.state.slidePx >= (app.slideRange || maxSlide) * 0.9) {
+      set({ drag: false, slidePx: app.slideRange });
+      approve();
+    } else set({ drag: false, slidePx: 0 });
+  };
+
+  // Agents.
+  const agent = agentOf(S.agentSel ?? "") ?? data.agents[0];
+  const assistant = S.agentSel === "claude";
+  const agentTabs = [
+    ...data.agents.map((a) => ({
+      id: a.address,
+      name: a.name,
+      cls: !assistant && a.address === agent?.address ? "on" : "",
+      pick: () => set({ agentSel: a.address, disp: {} }),
+    })),
+    { id: "claude", name: "Claude", cls: assistant ? "on" : "", pick: () => set({ agentSel: "claude", disp: {} }) },
+  ];
+  const frozen = !assistant && !!agent?.frozen;
+  const shownName = assistant ? "Claude" : (agent?.name ?? "Agent");
+  const ag = {
+    name: shownName,
+    role: assistant ? "Assistant connected through MCP · preview" : (agent?.role ?? ""),
+    badge: assistant ? "Not connected" : frozen ? "Frozen" : "Active",
+    badgeCls: assistant ? "badge b-n" : frozen ? "badge b-warn" : "badge b-ok",
+    pay: assistant ? 0 : Math.round(drawn("agPay")),
+    blk: assistant ? 0 : Math.round(drawn("agBlk")),
+    avgT: money(assistant ? 0 : drawn("agAvg")),
+    recog: assistant || agent?.recognized == null ? "–" : `${agent.recognized}%`,
+    note: assistant ? "Nothing yet: no assistant has connected." : "From this account’s receipts on testnet.",
+    freezeHelp: assistant
+      ? "An assistant will get its own key, which you can freeze like any agent."
+      : frozen
+        ? "Frozen. Its mandates cannot pay until you unfreeze."
+        : "Stops this agent now. Its mandates keep their budgets and deadlines.",
+    freezeLabel: frozen ? `Unfreeze ${shownName}` : `Freeze ${shownName}`,
+    freezeCls: frozen ? "btn btn-s" : "btn btn-do",
+    key: assistant ? "None yet" : short(agent?.address ?? ""),
+    hasConn: false,
+    noConn: true,
+    connNote: assistant
+      ? "Connecting an assistant through MCP is still in development."
+      : `${shownName} is the scripted demo agent. No assistant is connected to it.`,
+  };
+  const agentRules = new Set(data.mandates.filter((m) => m.agent === agent?.address).map((m) => m.id));
+  const agWarns = assistant ? [] : warnings.filter((w) => agentRules.has(w.mandateId!)).map(warningView);
+
+  // Dry run, against real mandates: an approval allows only its one payment.
+  const mandatesOnly = data.mandates.filter((m) => m.kind === "mandate");
+  const runningOnly = mandatesOnly.filter((m) => m.status === "active");
+  const dryList = runningOnly.length ? runningOnly : mandatesOnly;
+  const dryMandate = dryList.find((m) => m.id === S.dry.m) ?? dryList[0];
+  const dryService = data.services.find((s) => s.address === S.dry.s) ?? data.services[0];
+  const typed = Number.parseFloat(S.dry.amt);
+  const amountOk = Number.isFinite(typed) && typed > 0;
+  const units = (value: number) => BigInt(Math.round(value * 1e7));
+  const check = dryRun({
+    paused: data.paused,
+    frozen: !!agentOf(dryMandate?.agent ?? "")?.frozen,
+    agent: agentName(dryMandate?.agent ?? ""),
+    active: dryMandate?.status === "active",
+    timeLeft: left(dryMandate?.secondsLeft ?? null),
+    listed: !!dryMandate?.services.includes(dryService?.address ?? ""),
+    service: dryService?.name ?? "This service",
+    amount: amountOk ? units(typed) : null,
+    maxPayment: units(dryMandate?.max ?? 0),
+    budget: units(dryMandate?.budget ?? 0),
+    spent: units(dryMandate?.spent ?? 0),
+  });
+  const dryDone = S.dryStep >= 5;
+  const notes = {
+    allowed: {
+      verdict: "Allowed",
+      cls: "badge b-ok",
+      noteHead: "What the receipt will say",
+      noteBg: "var(--s50)",
+      noteInk: "var(--s800)",
+      note: `${agentName(dryMandate?.agent ?? "")} paid ${dryService?.name} ${dollars(amountOk ? typed : 0)} for ${dryService?.sells.toLowerCase()}.`,
+    },
+    "no-amount": {
+      verdict: "Enter an amount",
+      cls: "badge b-n",
+      noteHead: "Waiting for an amount",
+      noteBg: "var(--surf2)",
+      noteInk: "var(--ink2)",
+      note: "Type how much the agent wants to pay.",
+    },
+    blocked: {
+      verdict: "Blocked",
+      cls: "badge b-bad",
+      noteHead: "What happens next",
+      noteBg: "#FFE8E6",
+      noteInk: "#B42318",
+      note: "The contract refuses it and there is nothing to approve. The attempt is saved as a blocked receipt.",
+    },
+    approval: {
+      verdict: "Needs your approval",
+      cls: "badge b-warn",
+      noteHead: "What happens next",
+      noteBg: "#FFF1D6",
+      noteInk: "#8A4B00",
+      note: "The contract refuses it. Arche files a request with a one-time link. Approving adds a one-off rule for exactly this payment.",
+    },
+  }[check.verdict];
+  const dryRules = check.rules.map((rule, i) => {
+    const step = S.dryStep > i ? "done" : S.dryStep === i ? "run" : "wait";
+    const bad = !rule.ok && (amountOk || i < 2);
+    return {
+      id: i,
+      markOn: step === "done",
+      spin: step === "run",
+      mark: bad ? "✕" : "✓",
+      text:
+        step === "done"
+          ? bad
+            ? rule.badText + (i === check.firstBad ? ". This rule decides." : "")
+            : rule.okText
+          : RULE_LABELS[i],
+      color: step === "done" ? (bad ? "#B42318" : "var(--ink)") : "var(--sub)",
+      weight: step === "done" && bad && i === check.firstBad ? 500 : 400,
+      op: step === "wait" ? 0.45 : 1,
+    };
+  });
+  const retry = (change: Partial<State["dry"]>) => () => {
+    set({ dry: { ...S.dry, ...change } });
+    app.runDry();
+  };
+
+  // New mandate.
+  const cf = S.cf;
+  const offered = data.services.filter((service) => service.trust !== "unknown");
+  const chosen = cf.services ?? offered.slice(0, 2).map((service) => service.address);
+  const cfAgent = cf.agent || data.agents[0]?.address || "";
+  const cfMax = Math.min(cf.max, cf.budget);
+  const cfProblem = !cf.name.trim()
+    ? "Name the task so you can find it later."
+    : chosen.length === 0
+      ? "Pick at least one service."
+      : "";
+  const form = (change: Partial<State["cf"]>) => set({ cf: { ...cf, ...change } });
+  const doCreate = () => {
+    if (cfProblem || S.signingC) return;
+    void app.createMandate({
+      task: cf.name.trim(),
+      agent: cfAgent,
+      budget: cf.budget.toFixed(2),
+      maxPayment: cfMax.toFixed(2),
+      durationLedgers: DURATIONS[cf.dur as keyof typeof DURATIONS],
+      recipients: chosen,
+    });
+  };
+  const durationClass = (hours: number) => (cf.dur === hours ? "on" : "");
+  const sentence = `${agentName(cfAgent) || "The agent"} can spend up to ${dollars(cf.budget)} on this task, ${dollars(cfMax)} at a time, for ${durationText(cf.dur)}, at ${chosen.length ? chosen.map(serviceName).join(", ") : "no services yet"}. Anything else needs your approval.`;
+
+  // The live demo.
+  const { live } = data;
+  const finished = live.total > 0 && live.step >= live.total;
+  const liveName = data.agents[0]?.name ?? "Atlas";
+  const demoFrozen = !!data.agents[0]?.frozen;
+  const liveBtnLabel = live.running
+    ? "Pause the demo"
+    : live.step === 0
+      ? "Watch Atlas work live"
+      : finished
+        ? "Replay the demo"
+        : "Resume the demo";
+  const toggleLive = () => void app.live(live.running ? "stop" : "start");
+
+  // Quick actions.
+  const togglePause = () =>
+    data.paused ? void app.act("pause", { paused: false }, "Spending resumed.") : set({ confirmPause: true });
+  const commands = [
+    ...(Object.keys(SCREENS) as Screen[]).map((screen) => ({
+      label: `Go to ${SCREENS[screen]}`,
+      hint: "Screen",
+      run: () => app.go(screen),
+    })),
+    { label: "New mandate", hint: "Action", run: () => set({ create: true }) },
+    {
+      label: live.running ? "Pause the live demo" : "Watch Atlas work live",
+      hint: "Action",
+      run: () => {
+        app.go("overview");
+        toggleLive();
+      },
+    },
+    { label: data.paused ? "Resume spending" : "Pause everything", hint: "Action", run: togglePause },
+    {
+      label: `Show amounts in ${S.cur === "usd" ? "naira" : "dollars"}`,
+      hint: "Action",
+      run: () => set({ cur: S.cur === "usd" ? "ngn" : "usd", disp: {} }),
+    },
+  ];
+  const query = S.cmdQ.trim().toLowerCase();
+  const found = commands.filter((command) => !query || command.label.toLowerCase().includes(query));
+  const picked = Math.max(0, Math.min(S.cmdI, found.length - 1));
+  const cmdKey = (event: KeyboardEvent) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      set({ cmdI: Math.min(found.length - 1, picked + 1) });
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      set({ cmdI: Math.max(0, picked - 1) });
+    } else if (event.key === "Enter" && found[picked]) {
+      event.preventDefault();
+      set({ cmd: false });
+      found[picked]!.run();
+    }
+  };
+
+  const on = (screen: Screen) => (S.screen === screen ? "on" : "");
+  const current = (screen: Screen) => (S.screen === screen ? ("page" as const) : ("false" as const));
+  const index = Object.keys(SCREENS).indexOf(S.screen);
+  const runningAgents = new Set(active.map((m) => m.agent)).size;
+
+  return {
+    // Frame.
+    onOv: on("overview"),
+    onMan: on("mandates"),
+    onAct: on("activity"),
+    onApp: on("approvals"),
+    onAg: on("agents"),
+    onDry: on("dryrun"),
+    curOv: current("overview"),
+    curMan: current("mandates"),
+    curAct: current("activity"),
+    curApp: current("approvals"),
+    curAg: current("agents"),
+    curDry: current("dryrun"),
+    goOv: () => app.go("overview"),
+    goMan: () => app.go("mandates"),
+    goAct: () => app.go("activity"),
+    goApp: () => app.go("approvals"),
+    goAg: () => app.go("agents"),
+    goDry: () => app.go("dryrun"),
+    navY: index * 38,
+    isOv: S.screen === "overview",
+    isMan: S.screen === "mandates",
+    isAct: S.screen === "activity",
+    isApp: S.screen === "approvals",
+    isAg: S.screen === "agents",
+    isDry: S.screen === "dryrun",
+    screenTitle: SCREENS[S.screen],
+    notice: S.error || (S.data ? "" : "Reading your account from testnet…"),
+    rateNote:
+      S.cur === "ngn"
+        ? rate === null
+          ? "The naira rate is unavailable, so amounts stay in dollars."
+          : "Naira at an indicative rate by ExchangeRate-API."
+        : "",
+
+    // Who owns and who signs.
+    accountTitle: data.ownerName ? `${data.ownerName}’s account` : "Your account",
+    accountKey: short(data.account),
+    signerText: S.wallet
+      ? S.wallet === data.owner || !data.owner
+        ? `Signing with wallet ${short(S.wallet)}.`
+        : `Wallet ${short(S.wallet)} does not own this account.`
+      : data.demo
+        ? "Demo mode signs for you."
+        : "Connect your wallet to make changes.",
+    signerActionLabel: S.wallet ? "Disconnect" : "Connect Freighter",
+    signerAction: S.wallet ? app.disconnect : () => void app.connect(),
+    signerProblem: S.signerProblem,
+
+    nActive: active.length,
+    nDrafts: 0,
+    nEnded: ended.length,
+    nPending: pending.length,
+    hasPending: pending.length > 0,
+    balanceT: money(drawn("bal")),
+    paused: data.paused,
+    usdOn: S.cur === "usd" ? "on" : "",
+    ngnOn: S.cur === "ngn" ? "on" : "",
+    usdAria: S.cur === "usd",
+    ngnAria: S.cur === "ngn",
+    setUsd: () => set({ cur: "usd", disp: {} }),
+    setNgn: () => set({ cur: "ngn", disp: {} }),
+
+    // Pause.
+    confirmPause: S.confirmPause,
+    askPause: togglePause,
+    cancelPause: () => set({ confirmPause: false }),
+    stop: (event: MouseEvent) => event.stopPropagation(),
+    doPause: () => {
+      set({ confirmPause: false });
+      void app.act("pause", { paused: true }, "Everything is paused. No agent can pay.");
+    },
+    doResume: () => void app.act("pause", { paused: false }, "Spending resumed."),
+
+    // Overview.
+    greeting,
+    ovLine: `${plural(active.length, "mandate")} ${active.length === 1 ? "is" : "are"} running${pending.length ? `. ${pending.length === 1 ? "One request needs" : `${pending.length} requests need`} you.` : ". Nothing needs you right now."}`,
+    waitingTitle: waiting ? `${waiting.agentName} is waiting on you` : "",
+    waitingLine: waiting ? `It asked to pay ${waiting.service} ${money(waiting.amount)}. ${waiting.reason}` : "",
+    spentActiveT: money(active.reduce((sum, m) => sum + drawn(`m${m.id}`), 0)),
+    budgetActiveT: money(active.reduce((sum, m) => sum + m.budget, 0)),
+    nAgents: plural(runningAgents, "agent"),
+    nBlockedT: Math.round(drawn("blk")),
+    nPaidActive: attempts.filter((r) => r.status === "paid").length,
+    bars,
+    passes,
+    noPasses: S.data !== null && passes.length === 0,
+    warns: warnings.map(warningView),
+    noWarns: warnings.length === 0,
+    recent: data.receipts.slice(0, 5).map(receiptView),
+    noRecent: S.data !== null && data.receipts.length === 0,
+
+    // Live demo.
+    liveDotCls: live.running ? "live-dot" : "live-dot idle",
+    liveTitle: live.running ? `Live · ${liveName} is working` : `${liveName} · research agent`,
+    liveMsg:
+      live.message ||
+      (live.step === 0
+        ? "Atlas is idle. Start the demo and watch the contract decide each payment."
+        : finished
+          ? "Demo finished."
+          : "Paused."),
+    liveSub: data.paused
+      ? "Spending is paused, so any attempt is refused."
+      : demoFrozen
+        ? "Atlas is frozen, so any attempt is refused."
+        : `Step ${Math.min(live.step + (live.running ? 1 : 0), live.total)} of ${live.total} · the rules run on-chain, not in this page`,
+    liveBtnLabel,
+    liveBtn: toggleLive,
+    liveCanReset: live.step > 0 && !live.running,
+    liveReset: () => void app.live("reset"),
+
+    // Mandates.
+    tabActiveCls: S.tab === "active" ? "on" : "",
+    tabDraftCls: S.tab === "drafts" ? "on" : "",
+    tabEndedCls: S.tab === "ended" ? "on" : "",
+    tabActive: () => set({ tab: "active", confirmEnd: null, disp: {} }),
+    tabDraft: () => set({ tab: "drafts" }),
+    tabEnded: () => set({ tab: "ended", confirmEnd: null, disp: {} }),
+    showDrafts: S.tab === "drafts",
+    showList: S.tab !== "drafts",
+    draftList: [] as { id: string; name: string; agent: string; sentence: string; approve: () => void; reject: () => void }[],
+    noDrafts: true,
+    listRows,
+    noList: listRows.length === 0,
+    hasSel: !!selected,
+    sel,
+    selRcpts,
+    noSelRcpts: selRcpts.length === 0,
+    selMerch,
+    confirming,
+    notConfirming: !confirming,
+    askDone: () => selected && set({ confirmEnd: { id: selected.id, kind: "done" } }),
+    askEnd: () => selected && set({ confirmEnd: { id: selected.id, kind: "end" } }),
+    confirmText:
+      S.confirmEnd?.kind === "done"
+        ? "Mark this task as done? Arche removes the rule from your account and nothing more can be paid."
+        : "End this mandate now? The rule is removed and the unspent budget stays with you.",
+    confirmLabel: S.confirmEnd?.kind === "done" ? "Mark as done" : "End mandate",
+    confirmCancel: () => set({ confirmEnd: null }),
+    confirmGo: () => {
+      const choice = S.confirmEnd;
+      if (!choice) return;
+      set({ confirmEnd: null });
+      void app.act(
+        "end-mandate",
+        { ruleId: choice.id, as: choice.kind === "done" ? "done" : "ended" },
+        choice.kind === "done" ? "Marked done. The rule was removed." : "Mandate ended. Nothing more can be paid.",
+      );
+    },
+
+    // Activity.
+    fAllCls: S.filter === "all" ? "on" : "",
+    fPaidCls: S.filter === "paid" ? "on" : "",
+    fBlkCls: S.filter === "blocked" ? "on" : "",
+    fAll: () => set({ filter: "all" }),
+    fPaid: () => set({ filter: "paid" }),
+    fBlk: () => set({ filter: "blocked" }),
+    cAll: byMandate.length,
+    cPaid: byMandate.filter((r) => r.status === "paid").length,
+    cBlk: byMandate.filter((r) => r.status === "blocked").length,
+    mfilter: S.mfilter,
+    setMF: (event: { target: { value: string } }) => set({ mfilter: event.target.value }),
+    mandateOpts: data.mandates.map((m) => ({ id: m.id, name: m.name })),
+    rows,
+    noRows: rows.length === 0,
+
+    // Approvals.
+    aprNone: !request,
+    aprSome: !!request,
+    apr,
+    aprPending: state === "pending",
+    aprSigning: state === "approving",
+    aprApproved: state === "approved",
+    aprRejected: state === "rejected" || state === "expired",
+    aprBadge: badges[state][1],
+    aprBadgeCls: badges[state][0],
+    countdown:
+      state !== "pending" ? "Request closed" : `Expires in ${Math.floor(secondsToAnswer / 60)}:${pad(secondsToAnswer % 60)}`,
+    secsPct: state === "pending" ? Math.min(100, (secondsToAnswer / APPROVAL_SECONDS) * 100) : 0,
+    slidePx: S.slidePx,
+    slideFill: S.slidePx + 52,
+    slideTr: S.drag ? "none" : "transform 260ms var(--ease), width 260ms var(--ease)",
+    lblOpacity: Math.max(0, 1 - S.slidePx / 120),
+    slideDown,
+    slideMove,
+    slideUp,
+    slideKey: (event: KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        approve();
+      }
+    },
+    doReject: () => {
+      if (!request) return;
+      set({ focus: request.id });
+      void app.act("reject-request", { id: request.id }, `Rejected. ${request.agentName} was told no.`);
+    },
+    copyLink: () => {
+      void navigator.clipboard.writeText(`${origin}${path}`).then(() => app.say("Link copied. It works once."));
+    },
+    earlier,
+    noEarlier: earlier.length === 0,
+
+    // Agents.
+    agentTabs,
+    ag,
+    agWarns,
+    noAgWarns: agWarns.length === 0,
+    toggleFreeze: () => {
+      if (assistant || !agent) return app.say("No assistant is connected yet.");
+      const freeze = !agent.frozen;
+      void app.act(
+        "freeze",
+        { agent: agent.address, frozen: freeze },
+        freeze ? `${agent.name} is frozen. Its next payment will be refused.` : `${agent.name} is unfrozen.`,
+      );
+    },
+    connText: "",
+    revoked: false,
+    revokeLabel: "Revoke",
+    revokeStyle: "",
+    toggleRevoke: () => {},
+
+    // Dry run.
+    dryM: dryMandate?.id ?? "",
+    dryS: dryService?.address ?? "",
+    dryAmt: S.dry.amt,
+    dryMandates: dryList.map((m) => ({ id: m.id, name: m.name })),
+    dryServices: data.services.map((s) => ({ id: s.address, name: s.name })),
+    setDryM: (event: { target: { value: string } }) => retry({ m: Number(event.target.value) })(),
+    setDryS: (event: { target: { value: string } }) => retry({ s: event.target.value })(),
+    setDryAmt: (event: { target: { value: string } }) => retry({ amt: event.target.value })(),
+    amt025: retry({ amt: "0.25" }),
+    amt040: retry({ amt: "0.40" }),
+    amt100: retry({ amt: "1.00" }),
+    amt240: retry({ amt: "2.40" }),
+    amt600: retry({ amt: "6.00" }),
+    dryReplay: () => app.runDry(),
+    dry: {
+      who: agentName(dryMandate?.agent ?? "") || "The agent",
+      svc: dryService?.name ?? "a service",
+      amtT: dollars(amountOk ? typed : 0),
+      verdict: dryDone ? notes.verdict : "Checking…",
+      badgeCls: (dryDone ? notes.cls : "badge b-n") + (dryDone ? " stampin" : ""),
+      rules: dryRules,
+      note: notes.note,
+      noteHead: notes.noteHead,
+      noteBg: notes.noteBg,
+      noteInk: notes.noteInk,
+      noteOp: dryDone ? 1 : 0,
+      noteY: dryDone ? 0 : 8,
+    },
+
+    // New mandate.
+    create: S.create,
+    openCreate: () => set({ create: true }),
+    closeCreate: () => set({ create: false }),
+    signingC: S.signingC,
+    cfName: cf.name,
+    setCfName: (event: { target: { value: string } }) => form({ name: event.target.value }),
+    cfAgent,
+    setCfAgent: (event: { target: { value: string } }) => form({ agent: event.target.value }),
+    cfAgents: [
+      ...data.agents.map((a) => ({
+        id: a.address,
+        name: a.name === "Atlas" ? "Atlas · research agent" : a.name,
+        disabled: false,
+      })),
+      { id: "claude", name: "Claude · assistant (preview, not connected)", disabled: true },
+    ],
+    cfBudget: cf.budget,
+    cfBudgetT: dollars(cf.budget),
+    setCfBudget: (event: { target: { value: string } }) => form({ budget: Number.parseFloat(event.target.value) }),
+    cfMax,
+    cfMaxT: dollars(cfMax),
+    setCfMax: (event: { target: { value: string } }) => form({ max: Number.parseFloat(event.target.value) }),
+    d1Cls: durationClass(1),
+    d6Cls: durationClass(6),
+    d24Cls: durationClass(24),
+    d168Cls: durationClass(168),
+    setD1: () => form({ dur: 1 }),
+    setD6: () => form({ dur: 6 }),
+    setD24: () => form({ dur: 24 }),
+    setD168: () => form({ dur: 168 }),
+    cfMerch: offered.map((service) => {
+      const picked = chosen.includes(service.address);
+      return {
+        id: service.address,
+        n: service.name,
+        on: picked,
+        cls: picked ? "chip on" : "chip",
+        toggle: () => form({ services: picked ? chosen.filter((a) => a !== service.address) : [...chosen, service.address] }),
+      };
+    }),
+    cfTitle: cf.name.trim() ? cf.name : "Your task name",
+    cfAgentName: agentName(cfAgent),
+    cfZero: "$0.00",
+    cfLeft: cf.dur >= 48 ? `${Math.round(cf.dur / 24)}d left` : `${cf.dur}h 00m left`,
+    cfNMerch: chosen.length,
+    cfSentence: sentence,
+    cfError: !!cfProblem,
+    cfErrorText: cfProblem,
+    cfDisabled: !!cfProblem || S.signingC,
+    cfBtn: S.signingC ? "Adding the rule on testnet…" : "Create mandate",
+    doCreate,
+    signHint: S.wallet ? "You confirm twice in your wallet. Testnet only." : "Demo mode signs this for you. Testnet only.",
+
+    // Quick actions and toast.
+    cmd: S.cmd,
+    cmdQ: S.cmdQ,
+    setCmdQ: (event: { target: { value: string } }) => set({ cmdQ: event.target.value, cmdI: 0 }),
+    cmdKey,
+    cmdItems: found.map((command, n) => ({
+      id: command.label,
+      label: command.label,
+      hint: command.hint,
+      cls: n === picked ? "cmdi on" : "cmdi",
+      pick: () => {
+        set({ cmd: false });
+        command.run();
+      },
+      hover: () => set({ cmdI: n }),
+    })),
+    cmdNone: found.length === 0,
+    openCmd: () => {
+      set({ cmd: true, cmdQ: "", cmdI: 0 });
+      app.focusCommand();
+    },
+    closeCmd: () => set({ cmd: false }),
+    toast: S.toast,
+    hasToast: !!S.toast,
+  };
+}
