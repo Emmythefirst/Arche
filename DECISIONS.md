@@ -116,3 +116,17 @@ Removing rules to stop an agent takes one transaction per rule, and Stellar allo
 The account's owner signer is `Delegated(G...)`. An `External` ed25519 owner must sign the account's own digest, which Freighter cannot produce; a delegated owner approves with `require_auth`, covered by an ordinary transaction signature. Checked on testnet. Owner actions are written once as flows that yield transactions to sign (`core/src/owner.ts`): scripts sign them with a key, the app will hand them to a wallet.
 
 The app will offer Freighter, plus a clearly labelled demo mode that signs on the server with the testnet key, for anyone without the extension. Passkeys were not chosen: support for our account version was unconfirmed.
+
+## 2026-12-17: the app follows the owner's design
+
+The landing page, app screens and approval link are a port of the supplied design, matched pixel for pixel before any data was connected, then wired. Wording was changed only where it described something that is not true (passkeys, rule removal for pause and freeze, approvals as a budget, one signature per mandate). The five test services take the design's names and prices; they are ours.
+
+## 2026-12-17: screens poll one snapshot
+
+`/api/state` returns everything the screens show, read from the chain and the database, and the app polls it. One shape to type and test; no websockets to run. The live demo agent runs inside the app server.
+
+## 2026-12-17: approval requests
+
+A refusal for an unlisted recipient, the per-payment max or the budget files a request; a pause, freeze or ended mandate does not. The link holds an unguessable token, lapses after 15 minutes, and is taken with a single conditional database update, so it works once; the one-time policy makes the payment work once on-chain. Our own agent makes the approved payment at once. Rejecting needs no signature, since nothing on-chain changes.
+
+The x402 client's default cap of $1 per payment is switched off: amounts are limited by the contracts.

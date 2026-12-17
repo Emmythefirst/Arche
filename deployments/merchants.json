@@ -1,12 +1,32 @@
 [
   {
     "address": "GDODEJDOOZ4B72PDEL6A3W4GSZ6NHGCSLSXEHZ3KQGDHFC7MYJKIUMM3",
-    "name": "DePIN Data (test shop)",
-    "trust": "verified"
+    "name": "Chainlens",
+    "trust": "verified",
+    "sells": "Token emissions data"
   },
   {
-    "address": "GAZUZVL2FF3NE7OKIYJM5E3QG7S3FYTXYRR3SNFABV5AVOKBZ2NCXUNC",
-    "name": "Chain Reports (test shop)",
-    "trust": "new"
+    "address": "GCZU2DTIYCRXFAEE7PNBJVRCRWRZN5UYODLZJ5H5SJWFF4X3RVWEXLD3",
+    "name": "Signalboard API",
+    "trust": "verified",
+    "sells": "Uptime signals"
+  },
+  {
+    "address": "GDNEW2TZ3AGSCPZQJKZ6JTO5LHODJKGCQUOLUJMKEJRXDIOHQN5SYRWK",
+    "name": "Plainwire News",
+    "trust": "verified",
+    "sells": "Headlines"
+  },
+  {
+    "address": "GBTNIVWAEOIVEKWOW6SWAL6U2SJDN4V44D7IXQRCQKV2BA53DHTFDOZA",
+    "name": "Mapfeed Geo",
+    "trust": "new",
+    "sells": "Node location data"
+  },
+  {
+    "address": "GADBTFWLK7YXMM7Y2N7ZFCIES4CIUKJZ26ZBI7ECK4GGI3R2RN4SED7C",
+    "name": "quickstats.xyz",
+    "trust": "unknown",
+    "sells": "Unlisted stats service"
   }
 ]

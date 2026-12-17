@@ -3,95 +3,99 @@
   "usdc": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
   "contracts": {
     "ed25519Verifier": {
-      "id": "CABMAJUHVMVDULZELQCQWQNWDSFIKOJUJ5WHRJBVFF3TCW34MTNOP5NR",
+      "id": "CB5L6PPHQREWMALPT4KVECE43IBXLWIZYEHJSVPLNAWROMU6R4VABD3N",
       "wasmHash": "811beabdb601af6ebbd9abc20f6eef4bc376aa653b35d162237cbaaaace508a2",
-      "tx": "b305b7de8a746989c4b94bf4efb8cec31c54e80617dc09facd80908719186d4d"
+      "tx": "6d6b9e5022d88a9f677403cd35bb86ee271958f75c5040048b05c71e8d77591f"
     },
     "spendingLimitPolicy": {
-      "id": "CC2BROJLY7IBFJJICK45A3I7ZRQYQC6SSSZWBIUTKD7KITU5PLNQKPQM",
+      "id": "CB6MSUTXNEYGCLHKVM3EU6CHXRRDLZIUPWFSVMR6DDXUIC2ABPGMLGWT",
       "wasmHash": "430bc1043349e5028aa89ba3e32fb90d1cdafe291f7836f0894cd56f3d627037",
-      "tx": "bcfb1f394077dff6d8112b29bc86d80bc5e7a86ba90e3e973a00c59d1d7386de"
+      "tx": "96684efb067259af47a900492856ec4c1dada13cb3c264d935e09ea638d0dd51"
     },
     "txMaxPolicy": {
-      "id": "CCPSZCIVQSYJXEOXZT7JQ4FLZIREXGZCXA2HVKH6TTWCBMS5WKZWH25M",
+      "id": "CDFW5SUOLF5KJ22D77ESAIQ2PZJBBBHQENE7BPRUMK3JRVRY67KOURTH",
       "wasmHash": "0b8218de8ed32770148ffa106b920a285f1a18afc5869ade4cf366066cee5fd3",
-      "tx": "2ba2d8c65993941f75f997719c19b7f8905b2c7608016f670c3dbc578071c32c"
+      "tx": "81cc225df447bf59b7b488809989dc0ae8bc1fe3c24cbf84dfee2169a89bfc79"
     },
     "recipientAllowlistPolicy": {
-      "id": "CAPY3DTFBWRGFQMXRWMFJQW3DX6K7S6YNO2CC6H7FBS5JUFCNGWVQSZZ",
+      "id": "CA7OIIOQQBAG74RGPXHFJS725YVC6HHN6BCJFXUA524ISA2HUVBYEBQI",
       "wasmHash": "2c0ce3a69541539575ced52594a0105bb004218d3dc4e9929cece05ee8abceb3",
-      "tx": "519768f04896c8f03ea761a2b5bb7cc6a5fcf429a7bd1f23f85b7151a68f1ed7"
+      "tx": "2248020e619e65e4cef8390bbd3e1f34a066048eb0c7bb9514d60add4084410b"
     },
     "oneTimePaymentPolicy": {
-      "id": "CCKKGIWZW4633UQEYUG7ZWZSZTRAMQR5EY37HSLUK3YHYY3F7UNDB3PR",
+      "id": "CCEK2XJHOAUP5TPQK3G6GSOPEYZOEA34RA5VQ4NTXOQUAX6YW3YTU6NF",
       "wasmHash": "57f7c2ae68da454a9e135f9b8ae763aec832feb68802ded2f8fc30b2d85ee411",
-      "tx": "4b5879e0862eacf9c67bc12b5401a3e81f1927a07af7b96ec67936b06ca2e0f7"
+      "tx": "1d0ae8bbaef4725422a5017db34e7364f4d19c5a42c338a50b682459dcbd634d"
     },
     "account": {
-      "id": "CC76GRKOY6W55AVGLLFMCCTJJZNQXRC4GPF44D2VAA6P2TSE7ZI7IWLD",
+      "id": "CBKNHNQCKLYKTYV2BZTR6JZI2DNHR3SLNPU5WL4ZA7K5PZBZOKTTCYR4",
       "wasmHash": "421d2e6d64a06324b9b78813bbf6dbc59a5692252aa4ba5d651f52a33c09a8a8",
-      "tx": "c2e1e5caf22a66d1a9576f97a24c931aa6d04fe0834d081d5ad699b600e30eae",
+      "tx": "a75bd17446556434613b3534d7199c7f7c1e63431e06f1265ed200d68faa3420",
       "owner": "GCOZWMXQHHRWCH7GMBRACJN6QBM2JSX75AIOXEAFYQTEK3T5PR55DFWG",
-      "fundingTx": "aacadcbdc358ce82fa79e46ec0adad4e8c20009ea7b5843d042c93acf3680f5e"
+      "fundingTx": "38ded5d8506857fdd76d354488a4d382d3a304455c8a1c23dca261f538fe1bab"
     }
   },
   "evidence": {
-    "demo": {
-      "facilitator": "arche (in process)",
-      "mandateCreated": "b70ea72888b03e6bc289ab8f5af6992cb6e32fb65c75632e215e99682a0aefd0",
-      "payments": [
-        {
-          "path": "/search",
-          "transaction": "16bfbb95897ce20baf6c257a4e9dfebbc8f2f8d25cfb5b51a3b25148b66884f5"
-        },
-        {
-          "path": "/profile",
-          "transaction": "2267d149075ee28a6ab04157f68edbd58f496e5d523aa0662d34c012501f4366"
-        },
-        {
-          "path": "/live-feed",
-          "transaction": "239b2d15d96248290ea439a8fd977b57de2f6985e78f237e5d4a997a38bc96b5"
-        },
-        {
-          "path": "/live-feed",
-          "transaction": "5463dc5e60684b3f32040c66c26ea8bb90fcd04f3488157e4f398bd7f91cfa02"
-        },
-        {
-          "path": "/live-feed",
-          "transaction": "9130afe28199edb3d6d526127f329c4708b1e7d040065f5ae202e5d4cb54bc12"
-        }
-      ],
-      "approvalCreated": "4ddcb9a4e9951488220b68b3f88e06b37a0350efd82135708fe299ac66cd50a6",
-      "approvedPayment": "644cd62aca50955fcc9851eb504c5908cab1a1e8b3dca1748f3cb156d21ae12f",
-      "paused": "f91e917d4507895d5887f1a9cb6a0c31faca55a9a2d4dc6e762c81dc70a84f22",
-      "agentFrozen": "ea29465af44f70a25941c52173bf6e8044e2ba9eccb37b3624b8fcfd4644a970",
-      "mandateEnded": "c13e4b09af9b7564f41d6f8e390b3d7e47f936d2c33ef4230bff1a1f90e2b691"
-    },
     "mandates": {
-      "account": "CC76GRKOY6W55AVGLLFMCCTJJZNQXRC4GPF44D2VAA6P2TSE7ZI7IWLD",
-      "ranAt": "2026-12-17T18:08:05.471Z",
-      "insidePayment": "d466352cc0383d5c8cdd7d438975aec9e3bcb5e2961b3bd09a727b24fdf9f567",
-      "exactMaxPayment": "0716280a1c8261c18d9c5f3658199e13928541d1c5cd8e2d56afca6a1b05896c",
-      "exactBudgetPayment": "ca9c032fd8e64c586c9d30032775ffedf12dc91b85dc84d80f664ff154f8c64d",
-      "independentPayment": "3211e8b36f92a5a03e7b47edc5f9d9f43a421072ed4354999ee92885a60bf227",
+      "account": "CBKNHNQCKLYKTYV2BZTR6JZI2DNHR3SLNPU5WL4ZA7K5PZBZOKTTCYR4",
+      "ranAt": "2026-12-17T19:33:31.638Z",
+      "insidePayment": "e79bd2821374f5a4d8766cb428af6e207499875e0114d31f524071eb85237af6",
+      "exactMaxPayment": "8f83b1662e20e116e7f79a9cb1da6f548f36009106a93b8b3d552f56a1db53cc",
+      "exactBudgetPayment": "0785969e385d6212d13786e61dfa6bae087e7602c6520173aa816e50cc6f59f5",
+      "independentPayment": "124d00c261bdcc40a18c21d7a4d3b6d360af03a537a87f5cc9ef7162d7943314",
       "sameLedger": {
-        "ledger": 6301470,
-        "applied": "d7c53cea2d7c9b4b3fc37a8f953818232bedb13cb780d2a094a12ed591f6d2ed",
-        "failed": "9e3ee39c8aa6e70c0128e9ce2988df57a86422012bcfd6803462000bf19c85d0"
+        "ledger": 6302506,
+        "applied": "8dadbb5f173ae82f088dd666441f68e844d45448858f3aafc93bf733b19c09be",
+        "failed": "4d4c12ae2a7ee10ea50ebc73b9a58c4bd573ffd63c52a685639a91acaa29f4de"
       },
       "rollover": {
         "periodLedgers": 12,
-        "spent": "899729dfe232446407464897f83b319a5d6e53ff0090879fc45e2aa5ac00e91d",
-        "afterRollover": "16ccf2b84fdb5a42e619c5f618e7073c854e327d10d88e3261324992e77e94e1"
+        "spent": "c369f603264f8dbb00c7b0803e8377b413555dee269c384d86c1f8f593b8091b",
+        "afterRollover": "0cb471d4081f601221c2a62e4f1e8c03cefedb4ee24accd1ac76d3c10a3b83dc"
       },
-      "paused": "4c215ba9f3442b182c2a487d3a7e2511936e13437a8db32d2a5976c89710e978",
-      "frozen": "b25687d6582ca72c0da493a2a81b1c87366808c60a4f7a7d34268d94c299cc63",
-      "mandateEnded": "dccf328f323c66b2fe0f9ed9cdaf97ccdccba2c475b94aa23c53fe3a98f074cd"
+      "paused": "031c39fdaffe723d192fbfc20624a6e12f76c8bbd04f5b7a5bceb5aa3a224bf8",
+      "frozen": "bc81a9557d912b6103ce142bfc9d1a979b4c602e2fe99050be1eed9bbe6d1c2c",
+      "mandateEnded": "2900da13920caa5a4fcae2729c93e89e4c10029f0b7b99e52c6f2c1740ed42b4"
     },
     "approvals": {
-      "approved": "74cd791f74d75bf4363035b42011b802f59ef37a1fd84d859024029d093f86f5",
-      "paid": "ba5cec543cfbb9d24a612d5d009dc081e55a0b678de27c2274d5f9dd5133334e",
-      "secondCopyFailed": "001f25d44ae37808a5bdd25d8d7818a54a8b11ec3253f39eb3df1293203ac99c"
+      "approved": "567dcfe0629ffdff67197cf63f8c5188a3c6d5903253534cc2457d490b6b4a6a",
+      "paid": "2043699eb7966d2facb4fea50458c0a0da3e8273da3e933259b90d8716dde740",
+      "secondCopyFailed": "b3d010ffeffc6ecc9538d42dfa5b01245476797ec693abfe84f03dad64ea1782"
+    },
+    "demo": {
+      "facilitator": "arche (in process)",
+      "mandateCreated": "44f2a948a433c6f9a30c294869cbfcc88872ad7d3c7f5707d5abaed12852ae24",
+      "payments": [
+        {
+          "path": "/signal/uptime",
+          "transaction": "18ff58234fe5055e7ae2f777292183ff1af281c207e2cb8344d6d1a3160bc424"
+        },
+        {
+          "path": "/plainwire/headlines",
+          "transaction": "a1fc3617617da614d854a0149d0ab366a7186fdf8ee2e4b87d421bec063fb124"
+        },
+        {
+          "path": "/chainlens/emissions",
+          "transaction": "3badd6aea61d9bc58c08a3aae7a1d768a7d0f62eaeef71b53ba6a0294eb33452"
+        },
+        {
+          "path": "/mapfeed/locations",
+          "transaction": "72a709feb235e60c240c2e191e418ded26c9a9be7a65ba7bbc33d50cc16337ee"
+        },
+        {
+          "path": "/chainlens/emissions",
+          "transaction": "6139df0dae34716fb38ae0bef663b4fe93e3c2a7dd7a75f373823f9dc9ab7c47"
+        },
+        {
+          "path": "/chainlens/emissions",
+          "transaction": "cef904a51c4d09f1be5223072759f97f760cf11c28e946528551826da95f9b69"
+        }
+      ],
+      "approvalCreated": "199e1ec5b2b2e4f37091f72403df3ab9de4d5dc4a87b39511a70173a48665061",
+      "approvedPayment": "254d54a92f03a460840296e869b919848f4c9fee24f7266f507b1d7b5542e31a",
+      "paused": "d67a1791b8ce0e58d18902e97f2bb6dc1c1596351efe84c7c2efa651cd91e72e",
+      "agentFrozen": "370cf81a4d77caf391f27622c16816d1757b4f4bfad1f015981fc42fb7a5185a",
+      "mandateEnded": "659a78eb3bfa78aded4eb5ac1da13ccbe5cbe50aa52cecfe8fcd313ed6973c0f"
     }
   }
 }

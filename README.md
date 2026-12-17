@@ -2,7 +2,7 @@
 
 **Money authorized for a purpose.** Arche lets the owner of an AI agent authorize it to spend for one specific task (a budget, a per-payment maximum, allowed merchants and an expiry), then see and understand what it did. Built on Stellar testnet for Stellar Hacks: Full Orbit.
 
-**Status: early build.** On testnet, the owner can create and end mandates, a scripted agent pays x402 endpoints under one inside limits the contracts enforce, and the owner can approve a refused payment once. Every payment and refusal gets a plain-language receipt. There is no app or approval link yet.
+**Status: working on testnet.** The owner creates, pauses and ends mandates from the app, a scripted agent pays x402 endpoints under one inside limits the contracts enforce, and a refused payment can be approved once through a one-time link. Connecting a real assistant (MCP) is not built yet.
 
 ## How to run
 
@@ -12,7 +12,7 @@ Prerequisites: Node 22.18+, pnpm 11, Rust 1.91+ with the `wasm32v1-none` target,
 pnpm install
 pnpm setup:testnet    # creates .env, funds testnet accounts with XLM and USDC
 pnpm deploy:testnet --fresh   # builds and deploys your own contracts and account (first build takes a few minutes)
-pnpm demo             # the story: mandate, payments, a refusal, an approval, the mandate ending
+pnpm demo             # the story in the terminal: mandate, payments, refusals, an approval, pause, done
 pnpm receipts         # reads new payments from testnet and prints every receipt
 pnpm check:mandates   # checks every mandate limit on testnet (a few minutes)
 pnpm check:approvals  # checks that an approval pays exactly once
@@ -22,13 +22,26 @@ pnpm test && pnpm typecheck
 
 `setup:testnet` uses public testnet services only (Friendbot and the testnet exchange). Testnet funds have no value. `deploy:testnet` rewrites `deployments/testnet.json` with your own IDs. The public testnet servers sometimes drop a request; if a script stops on a network error, run it again.
 
-`pnpm demo` starts three test shops in the same process. Two are on the mandate's list and one is not. A scripted agent (not an AI) buys from them, retries a feed that keeps returning nothing, and reports what it was refused.
+`pnpm demo` starts the five test services in the same process. A scripted agent (not an AI) buys from them: four are on the mandate's list and one is not.
 
 ## The app
 
-`pnpm app` starts it on this machine: the landing page at `/`, the owner's screens at `/app` and the one-time approval link at `/approve`.
+```sh
+pnpm setup:testnet && pnpm deploy:testnet --fresh
+pnpm app              # http://127.0.0.1:3000
+```
 
-**The screens are not connected to the backend yet.** They are a faithful build of our design and show its sample data: the names, amounts, warnings and transaction hashes on them are invented and are not on testnet. The server side of owner actions (`/api/actions`: create and end a mandate, pause, freeze, signed by Freighter or in a labelled demo mode) works and is checked by `pnpm check:app`, but no screen calls it yet.
+| Page | What it is |
+|---|---|
+| `/` | Landing page. Its examples are illustrations, not live data |
+| `/app` | The owner's screens: overview, mandates, activity, approvals, agents, dry run |
+| `/approve/<token>` | The one-time link for a refused payment, made for a phone |
+
+Press **Watch Atlas work live** on the overview. Our scripted agent buys from five test services inside a mandate, is refused twice, and asks for one payment to be approved. Every step is a real payment or refusal on testnet (about two minutes).
+
+**Signing.** The owner is an ordinary Stellar account. Connect Freighter (on testnet) with that account to sign yourself. For anyone without it, **demo mode** (`ARCHE_DEMO_MODE=1`, on by default in `.env.example`) signs on the server with the testnet key, and says so on screen. The server listens on this machine only and refuses requests from other websites.
+
+The screens follow our design. `pnpm check:app` (with the app running) drives its actions and checks each on testnet.
 
 ## How a mandate is enforced
 
@@ -55,15 +68,20 @@ The smart account's owner is an ordinary Stellar account (a `Delegated` signer).
 
 ### Approvals
 
-When a mandate refuses a payment, the owner can approve that one payment. It becomes a rule of its own: the agent may pay that recipient that exact amount, once, before it lapses. It does **not** draw on the mandate's budget: the owner is choosing to go beyond the mandate. It is tied to a recipient and an amount, not to a particular URL, because the chain cannot know what a payment is for.
+When a mandate refuses a payment the owner could overrule (unlisted recipient, above the maximum, over budget), a request is filed with a one-time link that lapses after 15 minutes. The owner can approve that one payment. It becomes a rule of its own: the agent may pay that recipient that exact amount, once, before it lapses. It does **not** draw on the mandate's budget: the owner is choosing to go beyond the mandate. It is tied to a recipient and an amount, not to a particular URL, because the chain cannot know what a payment is for.
 
-Anomaly warnings are not built yet. When they are, they will be warnings, never limits.
+### Warnings, dry run and history
+
+- **Warnings** are fixed rules in our backend, no AI: the same purchase repeated, a seller we do not recognize, repeated refusals, spending much faster than usual, and a budget that will not last. They never stop a payment.
+- **Dry run** evaluates a payment against every limit of a mandate, from its state on-chain. It sends nothing. A contract reports only the first limit that fails; the dry run shows them all.
+- **History** per agent is counted from receipts. There are no scores. With demo data it shows how history reads, not real usage.
+- The **naira view** uses an indicative rate from [ExchangeRate-API](https://www.exchangerate-api.com).
 
 ## Receipts
 
-Each payment and each refusal gets one line, for example:
+Each payment and each refusal gets one sentence, with the limit that refused it, for example:
 
-> Blocked: 0.60 USDC to Chain Reports (test shop), described by the seller as “Long report (test data)”, under mandate “research-depin”. Why: it is above the mandate's per-payment maximum.
+> Atlas tried to pay Chainlens $2.40 for the full emissions history (2,100 rows). $2.40 is over the $1.00 per-payment max.
 
 - **A payment is "paid" only if testnet shows it.** The indexer reads the token's transfer events and takes the rule from the transaction's authorization. A payment the agent reports but the chain does not show is "unconfirmed".
 - **Refusals exist only off-chain.** Nothing is submitted, so the record comes from the payment client. A client that does not report leaves no trace of what it was refused.
@@ -74,34 +92,35 @@ Each payment and each refusal gets one line, for example:
 
 | Contract | ID |
 |---|---|
-| Smart account | [`CC76GR…IWLD`](https://stellar.expert/explorer/testnet/contract/CC76GRKOY6W55AVGLLFMCCTJJZNQXRC4GPF44D2VAA6P2TSE7ZI7IWLD) |
-| Spending limit policy | [`CC2BRO…KPQM`](https://stellar.expert/explorer/testnet/contract/CC2BROJLY7IBFJJICK45A3I7ZRQYQC6SSSZWBIUTKD7KITU5PLNQKPQM) |
-| Per-payment max policy | [`CCPSZC…H25M`](https://stellar.expert/explorer/testnet/contract/CCPSZCIVQSYJXEOXZT7JQ4FLZIREXGZCXA2HVKH6TTWCBMS5WKZWH25M) |
-| Recipient allowlist policy | [`CAPY3D…QSZZ`](https://stellar.expert/explorer/testnet/contract/CAPY3DTFBWRGFQMXRWMFJQW3DX6K7S6YNO2CC6H7FBS5JUFCNGWVQSZZ) |
-| One-time payment policy | [`CCKKGI…B3PR`](https://stellar.expert/explorer/testnet/contract/CCKKGIWZW4633UQEYUG7ZWZSZTRAMQR5EY37HSLUK3YHYY3F7UNDB3PR) |
-| ed25519 verifier | [`CABMAJ…P5NR`](https://stellar.expert/explorer/testnet/contract/CABMAJUHVMVDULZELQCQWQNWDSFIKOJUJ5WHRJBVFF3TCW34MTNOP5NR) |
+| Smart account | [`CBKNHN…CYR4`](https://stellar.expert/explorer/testnet/contract/CBKNHNQCKLYKTYV2BZTR6JZI2DNHR3SLNPU5WL4ZA7K5PZBZOKTTCYR4) |
+| Spending limit policy | [`CB6MSU…LGWT`](https://stellar.expert/explorer/testnet/contract/CB6MSUTXNEYGCLHKVM3EU6CHXRRDLZIUPWFSVMR6DDXUIC2ABPGMLGWT) |
+| Per-payment max policy | [`CDFW5S…URTH`](https://stellar.expert/explorer/testnet/contract/CDFW5SUOLF5KJ22D77ESAIQ2PZJBBBHQENE7BPRUMK3JRVRY67KOURTH) |
+| Recipient allowlist policy | [`CA7OII…EBQI`](https://stellar.expert/explorer/testnet/contract/CA7OIIOQQBAG74RGPXHFJS725YVC6HHN6BCJFXUA524ISA2HUVBYEBQI) |
+| One-time payment policy | [`CCEK2X…U6NF`](https://stellar.expert/explorer/testnet/contract/CCEK2XJHOAUP5TPQK3G6GSOPEYZOEA34RA5VQ4NTXOQUAX6YW3YTU6NF) |
+| ed25519 verifier | [`CB5L6P…BD3N`](https://stellar.expert/explorer/testnet/contract/CB5L6PPHQREWMALPT4KVECE43IBXLWIZYEHJSVPLNAWROMU6R4VABD3N) |
 
 | What happened | Transaction |
 |---|---|
-| Demo: owner created the research mandate | [`c10042bc…`](https://stellar.expert/explorer/testnet/tx/c10042bc43f1421cd86710fa0723068ecabbd9e4aa28f0071ca24ce7eb159d34) |
-| Demo: agent paid an x402 endpoint under it | [`b9904252…`](https://stellar.expert/explorer/testnet/tx/b99042528e0c8ee0989996a18c0d24e80bdafe396e35c6195cf246b48952af22) |
-| Demo: owner approved a refused payment | [`4911043c…`](https://stellar.expert/explorer/testnet/tx/4911043cae7efc0a08a0c18edd0e18a4abfbc526c7a345248ae29fdd32d30d95) |
-| Demo: the approved payment | [`f5e726b9…`](https://stellar.expert/explorer/testnet/tx/f5e726b9bba142519234674a2f815e67cb65631d8681ec45a797cdc6d034d3df) |
-| Demo: owner paused all agents | [`5c18fb4d…`](https://stellar.expert/explorer/testnet/tx/5c18fb4d796aa9b2d0f949362be63e9553311b73caf07796db74025643b706d3) |
-| Demo: owner froze one agent | [`cb34f3dd…`](https://stellar.expert/explorer/testnet/tx/cb34f3dd37fd92182d4700fdb6ecbf2ab923f406b1c87aa2e313b05539f42fcf) |
-| Demo: owner ended the mandate | [`ce830784…`](https://stellar.expert/explorer/testnet/tx/ce830784b392d8dac553243292c6f9b698230f988b3b58dd597794e95af0db38) |
-| Payment of exactly the per-payment max | [`0716280a…`](https://stellar.expert/explorer/testnet/tx/0716280a1c8261c18d9c5f3658199e13928541d1c5cd8e2d56afca6a1b05896c) |
-| Two payments in one ledger: one applied | [`d7c53cea…`](https://stellar.expert/explorer/testnet/tx/d7c53cea2d7c9b4b3fc37a8f953818232bedb13cb780d2a094a12ed591f6d2ed) |
-| and the other **failed on the ledger** (over budget) | [`9e3ee39c…`](https://stellar.expert/explorer/testnet/tx/9e3ee39c8aa6e70c0128e9ce2988df57a86422012bcfd6803462000bf19c85d0) |
-| Two copies of an approved payment: one applied | [`ba5cec54…`](https://stellar.expert/explorer/testnet/tx/ba5cec543cfbb9d24a612d5d009dc081e55a0b678de27c2274d5f9dd5133334e) |
-| and the other **failed on the ledger** (already used) | [`001f25d4…`](https://stellar.expert/explorer/testnet/tx/001f25d44ae37808a5bdd25d8d7818a54a8b11ec3253f39eb3df1293203ac99c) |
+| Demo: owner created the research mandate | [`44f2a948…`](https://stellar.expert/explorer/testnet/tx/44f2a948a433c6f9a30c294869cbfcc88872ad7d3c7f5707d5abaed12852ae24) |
+| Demo: agent paid an x402 endpoint under it | [`18ff5823…`](https://stellar.expert/explorer/testnet/tx/18ff58234fe5055e7ae2f777292183ff1af281c207e2cb8344d6d1a3160bc424) |
+| Demo: owner approved a refused payment | [`199e1ec5…`](https://stellar.expert/explorer/testnet/tx/199e1ec5b2b2e4f37091f72403df3ab9de4d5dc4a87b39511a70173a48665061) |
+| Demo: the approved payment | [`254d54a9…`](https://stellar.expert/explorer/testnet/tx/254d54a92f03a460840296e869b919848f4c9fee24f7266f507b1d7b5542e31a) |
+| Demo: owner paused all agents | [`d67a1791…`](https://stellar.expert/explorer/testnet/tx/d67a1791b8ce0e58d18902e97f2bb6dc1c1596351efe84c7c2efa651cd91e72e) |
+| Demo: owner froze one agent | [`370cf81a…`](https://stellar.expert/explorer/testnet/tx/370cf81a4d77caf391f27622c16816d1757b4f4bfad1f015981fc42fb7a5185a) |
+| Demo: owner ended the mandate | [`659a78eb…`](https://stellar.expert/explorer/testnet/tx/659a78eb3bfa78aded4eb5ac1da13ccbe5cbe50aa52cecfe8fcd313ed6973c0f) |
+| Payment of exactly the per-payment max | [`8f83b166…`](https://stellar.expert/explorer/testnet/tx/8f83b1662e20e116e7f79a9cb1da6f548f36009106a93b8b3d552f56a1db53cc) |
+| Two payments in one ledger: one applied | [`8dadbb5f…`](https://stellar.expert/explorer/testnet/tx/8dadbb5f173ae82f088dd666441f68e844d45448858f3aafc93bf733b19c09be) |
+| and the other **failed on the ledger** (over budget) | [`4d4c12ae…`](https://stellar.expert/explorer/testnet/tx/4d4c12ae2a7ee10ea50ebc73b9a58c4bd573ffd63c52a685639a91acaa29f4de) |
+| Two copies of an approved payment: one applied | [`2043699e…`](https://stellar.expert/explorer/testnet/tx/2043699eb7966d2facb4fea50458c0a0da3e8273da3e933259b90d8716dde740) |
+| and the other **failed on the ledger** (already used) | [`b3d010ff…`](https://stellar.expert/explorer/testnet/tx/b3d010ffeffc6ecc9538d42dfa5b01245476797ec693abfe84f03dad64ea1782) |
 
 Other refusals (above the max, unlisted recipient, expired, wrong key, paused, frozen, replay) are rejected before a transaction is applied, so they have no hash. The scripts above reproduce each one with its error code.
 
 ## What is real and what is not
 
 - The contracts, payments and limits above are real testnet transactions.
-- The paid endpoints are our own test shops and return made-up data. The agent is a script, and in the demo the owner's approval is scripted too.
+- The five paid services are our own test endpoints and return made-up data. Their names are sample names, not real companies or partners. The agent is a script, not an AI.
+- The list of recognized services is kept by us (`deployments/merchants.json`).
 - We run our own x402 facilitator. Stock facilitators reject a smart account payment that carries a spending limit, so a third-party merchant using one would refuse an Arche account. See [DECISIONS.md](DECISIONS.md).
 - A mandate's recipients are fixed: to change them, end it and create another. Muxed (`M...`) destinations are refused.
 - Creating a mandate costs the owner about 0.3 to 0.5 testnet XLM in fees and storage rent (approvals cost less). One mandate can make at most 815 payments.
@@ -114,9 +133,9 @@ Other refusals (above the max, unlisted recipient, expired, wrong key, paused, f
 |---|---|
 | `contracts/` | Soroban account, verifier and policies (Rust) |
 | `core/` | Smart account signing, mandates, approvals, x402 payments |
-| `backend/` | x402 facilitator, indexer, receipts, merchant list; later anomaly rules and approval requests |
-| `app/` | Owner web app (PWA), not started |
-| `agent/` | Scripted demo agent and test shops |
+| `backend/` | x402 facilitator, indexer, receipts, approval requests, warnings, dry run, service list |
+| `app/` | Landing page, owner app (PWA) and approval link |
+| `agent/` | The demo agent's task and the test services |
 | `deployments/` | Testnet contract IDs and transaction hashes |
 | `scripts/` | Setup, deploy, demo and on-chain checks |
 
