@@ -5,12 +5,15 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fromRoot } from "@arche/core";
 
+/** "unknown": we know what it calls itself and nothing more. */
 export type Trust = "verified" | "new" | "unknown";
 
 export interface Merchant {
   address: string;
   name: string;
-  trust: Exclude<Trust, "unknown">;
+  trust: Trust;
+  /** What it sells, in a few words. */
+  sells: string;
 }
 
 export type Registry = ReadonlyMap<string, Merchant>;

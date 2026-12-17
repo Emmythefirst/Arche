@@ -11,7 +11,9 @@ type KeyName =
   | "AGENT_SECRET"
   | "FACILITATOR_SECRET"
   | "MERCHANT_SECRET"
-  | "REPORTS_MERCHANT_SECRET"
+  | "SIGNALBOARD_SECRET"
+  | "PLAINWIRE_SECRET"
+  | "MAPFEED_SECRET"
   | "UNLISTED_MERCHANT_SECRET";
 
 /** Loads .env and returns the named key. */

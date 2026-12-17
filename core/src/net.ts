@@ -43,7 +43,12 @@ export function retrying(transport: typeof fetch, pause: (attempt: number) => Pr
   };
 }
 
+const hardened = globalThis as unknown as { archeHardened?: boolean };
+
 export function hardenNetwork(): void {
+  // A bundled server can load this module more than once; wrap fetch only once.
+  if (hardened.archeHardened) return;
+  hardened.archeHardened = true;
   // Node gives each of a host's addresses 250 ms to connect, which is too short
   // on some networks (seen under WSL) and fails requests that curl completes.
   setDefaultAutoSelectFamilyAttemptTimeout(2_000);

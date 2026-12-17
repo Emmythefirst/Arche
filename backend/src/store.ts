@@ -28,6 +28,7 @@ export interface RuleRecord {
   /** For an approval, the mandate that refused the payment. */
   parentRuleId: number | null;
   createdTx: string;
+  createdAt: string;
   /** What was granted, kept so that an ended mandate can still be shown. */
   terms: Terms | null;
 }
@@ -41,6 +42,7 @@ export interface AttemptRecord {
   amount: bigint | null;
   /** The seller's own words. Untrusted. */
   description: string | null;
+  code: number | null;
   reason: string | null;
   txHash: string | null;
   requestHash: string;
@@ -62,20 +64,48 @@ export interface PaymentRecord {
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS rules (
     account TEXT NOT NULL, ruleId INTEGER NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL,
-    task TEXT, parentRuleId INTEGER, createdTx TEXT NOT NULL, terms TEXT, closedAs TEXT,
+    task TEXT, parentRuleId INTEGER, createdTx TEXT NOT NULL, createdAt TEXT NOT NULL, terms TEXT, closedAs TEXT,
     PRIMARY KEY (account, ruleId));
   CREATE TABLE IF NOT EXISTS attempts (
     id INTEGER PRIMARY KEY, account TEXT NOT NULL, ruleId INTEGER NOT NULL, status TEXT NOT NULL,
-    url TEXT NOT NULL, recipient TEXT, amount TEXT, description TEXT, reason TEXT, txHash TEXT,
+    url TEXT NOT NULL, recipient TEXT, amount TEXT, description TEXT, code INTEGER, reason TEXT, txHash TEXT,
     requestHash TEXT NOT NULL, responseHash TEXT, at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS payments (
     account TEXT NOT NULL, txHash TEXT NOT NULL, ruleId INTEGER, recipient TEXT NOT NULL,
     amount TEXT NOT NULL, ledger INTEGER NOT NULL, at TEXT NOT NULL,
     PRIMARY KEY (account, txHash));
   CREATE TABLE IF NOT EXISTS cursors (account TEXT PRIMARY KEY, ledger INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS requests (
+    id TEXT PRIMARY KEY, account TEXT NOT NULL, ruleId INTEGER NOT NULL, recipient TEXT NOT NULL,
+    amount TEXT NOT NULL, url TEXT NOT NULL, description TEXT, code INTEGER NOT NULL, status TEXT NOT NULL,
+    createdAt TEXT NOT NULL, expiresAt TEXT NOT NULL, decidedAt TEXT, approvalRuleId INTEGER, txHash TEXT);
 `;
 
+export type RequestStatus = "pending" | "approving" | "approved" | "rejected";
+
+/** A refused payment the owner may allow once. */
+export interface ApprovalRequest {
+  /** Unguessable: it is the one-time link. */
+  id: string;
+  account: string;
+  /** The mandate that refused. */
+  ruleId: number;
+  recipient: string;
+  amount: bigint;
+  url: string;
+  description: string | null;
+  code: number;
+  status: RequestStatus;
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+  approvalRuleId: number | null;
+  /** The approved payment, once the agent has made it. */
+  txHash: string | null;
+}
+
 type Row = Record<string, unknown>;
+const toRequest = (row: Row) => ({ ...row, amount: BigInt(row.amount as string) }) as unknown as ApprovalRequest;
 
 /** The database the scripts share. Ignored by git. */
 export function openStore(): Store {
@@ -95,8 +125,8 @@ export class Store {
   recordRule(rule: RuleRecord): void {
     this.#db
       .prepare(
-        `INSERT OR REPLACE INTO rules (account, ruleId, kind, name, task, parentRuleId, createdTx, terms)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO rules (account, ruleId, kind, name, task, parentRuleId, createdTx, createdAt, terms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         rule.account,
@@ -106,6 +136,7 @@ export class Store {
         rule.task,
         rule.parentRuleId,
         rule.createdTx,
+        rule.createdAt,
         rule.terms ? JSON.stringify(rule.terms) : null,
       );
   }
@@ -123,8 +154,8 @@ export class Store {
   recordAttempt(attempt: AttemptRecord): void {
     this.#db
       .prepare(
-        `INSERT INTO attempts (account, ruleId, status, url, recipient, amount, description, reason,
-         txHash, requestHash, responseHash, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO attempts (account, ruleId, status, url, recipient, amount, description, code, reason,
+         txHash, requestHash, responseHash, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         attempt.account,
@@ -134,6 +165,7 @@ export class Store {
         attempt.recipient,
         attempt.amount?.toString() ?? null,
         attempt.description,
+        attempt.code,
         attempt.reason,
         attempt.txHash,
         attempt.requestHash,
@@ -177,6 +209,56 @@ export class Store {
     return this.#all("SELECT * FROM payments WHERE account = ? ORDER BY ledger", account).map(
       (row) => ({ ...row, amount: amountOf(row.amount) }) as unknown as PaymentRecord,
     );
+  }
+
+  addRequest(request: ApprovalRequest): void {
+    this.#db
+      .prepare(
+        `INSERT INTO requests (id, account, ruleId, recipient, amount, url, description, code, status,
+         createdAt, expiresAt, decidedAt, approvalRuleId, txHash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        request.id,
+        request.account,
+        request.ruleId,
+        request.recipient,
+        request.amount.toString(),
+        request.url,
+        request.description,
+        request.code,
+        request.status,
+        request.createdAt,
+        request.expiresAt,
+        request.decidedAt,
+        request.approvalRuleId,
+        request.txHash,
+      );
+  }
+
+  requests(account: string): ApprovalRequest[] {
+    return this.#all("SELECT * FROM requests WHERE account = ? ORDER BY createdAt DESC", account).map(toRequest);
+  }
+
+  request(id: string): ApprovalRequest | undefined {
+    const [row] = this.#all("SELECT * FROM requests WHERE id = ?", id);
+    return row ? toRequest(row) : undefined;
+  }
+
+  /**
+   * Moves a request from one state to another only if it is still in the first.
+   * False means someone else got there, which is how a link is used only once.
+   */
+  moveRequest(id: string, from: RequestStatus, to: RequestStatus, at: string): boolean {
+    const result = this.#db
+      .prepare("UPDATE requests SET status = ?, decidedAt = ? WHERE id = ? AND status = ?")
+      .run(to, at, id, from);
+    return result.changes === 1;
+  }
+
+  setRequestOutcome(id: string, approvalRuleId: number | null, txHash: string | null): void {
+    this.#db
+      .prepare("UPDATE requests SET approvalRuleId = COALESCE(?, approvalRuleId), txHash = COALESCE(?, txHash) WHERE id = ?")
+      .run(approvalRuleId, txHash, id);
   }
 
   /** The last ledger whose payments have been read. */

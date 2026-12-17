@@ -60,6 +60,10 @@ async function readCapped(response: Response): Promise<string> {
 /** `feeSource` only serves to simulate; the service's facilitator pays the fee. */
 export async function payUrl(url: string, signer: RuleSigner, feeSource: Keypair): Promise<PaymentResult> {
   const client = new x402Client().register(X402_NETWORK, new ExactStellarScheme(smartAccountPayer(signer)));
+  // By default the library refuses anything over $1. Amounts are limited by the
+  // contracts here, where an approved payment may be larger. It still pays only
+  // in USDC.
+  client.setSpendControls({ maxAmountPerPayment: false });
   const http = new x402HTTPClient(client);
 
   const asked = await fetch(url);

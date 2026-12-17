@@ -11,6 +11,7 @@ const rule: RuleRecord = {
   task: null,
   parentRuleId: null,
   createdTx: "t",
+  createdAt: "2026-12-17T09:00:00Z",
   terms: { agent: "G", budget: "100", maxPayment: "60", recipients: [], validUntil: 500 },
 };
 const live = { validUntil: 500, spent: 40n, used: null };

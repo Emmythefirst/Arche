@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PaymentResult } from "@arche/core";
-import { buildReceipts, formatUsdc, tidy, toAttempt } from "./receipts.ts";
+import { tidy, usd } from "./format.ts";
+import { buildReceipts, toAttempt } from "./receipts.ts";
 import { toRegistry } from "./registry.ts";
 import { Store } from "./store.ts";
 
 const ACCOUNT = "CACCOUNT";
 const SHOP = "GSHOPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const STRANGER = "GADBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASED7";
-const registry = toRegistry([{ address: SHOP, name: "Data Shop", trust: "verified" }]);
+const registry = toRegistry([{ address: SHOP, name: "Data Shop", trust: "verified", sells: "Data" }]);
 const AMOUNT = 1_000_000n;
 
 function setup() {
@@ -21,7 +22,8 @@ function setup() {
     task: "Research",
     parentRuleId: null,
     createdTx: "c",
-    terms: null,
+    createdAt: "2026-12-17T09:00:00Z",
+    terms: { agent: "G", budget: "50000000", maxPayment: "10000000", recipients: [SHOP], validUntil: 9 },
   });
   return store;
 }
@@ -41,7 +43,7 @@ const onChain = (store: Store, over: Partial<Parameters<Store["recordPayment"]>[
     at: "2026-12-17T10:00:00Z",
     ...over,
   });
-const receipts = (store: Store) => buildReceipts(store, registry, ACCOUNT);
+const receipts = (store: Store) => buildReceipts(store, registry, ACCOUNT, () => "Atlas");
 
 test("a confirmed payment says who, how much, what for and under which mandate", () => {
   const store = setup();
@@ -50,10 +52,8 @@ test("a confirmed payment says who, how much, what for and under which mandate",
   const [receipt, ...others] = receipts(store);
 
   assert.equal(others.length, 0);
-  assert.equal(
-    receipt!.text,
-    "Paid 0.10 USDC to Data Shop, described by the seller as “Search”, under mandate “research”.",
-  );
+  assert.equal(receipt!.text, "Atlas paid Data Shop $0.10 for Search.");
+  assert.equal(receipt!.mandate.name, "research");
   assert.equal(receipt!.status, "paid");
   assert.equal(receipt!.resource, "http://shop/search");
   assert.match(receipt!.responseHash!, /^[0-9a-f]{64}$/);
@@ -64,7 +64,7 @@ test("the agent's word alone does not make a payment paid", () => {
   report(store, paid);
 
   assert.equal(receipts(store)[0]!.status, "unconfirmed");
-  assert.match(receipts(store)[0]!.text, /^Unconfirmed: the agent reports paying/);
+  assert.match(receipts(store)[0]!.text, /^Atlas reports paying .* but the chain does not show it\.$/);
 });
 
 test("a report that disagrees with the chain is not used to describe it", () => {
@@ -74,7 +74,7 @@ test("a report that disagrees with the chain is not used to describe it", () => 
   const [receipt] = receipts(store);
 
   assert.equal(receipt!.merchant.trust, "unknown");
-  assert.equal(receipt!.text, "Paid 0.10 USDC to an unrecognized seller (GADB…SED7), under mandate “research”.");
+  assert.equal(receipt!.text, "Atlas paid an unrecognized seller (GADB…SED7) $0.10.");
 });
 
 test("a payment the agent never reported still has a receipt", () => {
@@ -84,27 +84,29 @@ test("a payment the agent never reported still has a receipt", () => {
 
   assert.deepEqual(
     receipts(store).map((receipt) => receipt.text),
-    ["Paid 0.10 USDC to Data Shop, under mandate “research”."],
+    ["Atlas paid Data Shop $0.10."],
   );
 });
 
-test("a refusal says what was tried and why it was refused", () => {
-  const store = setup();
-  report(store, {
-    status: "blocked",
-    quote: { ...quote, recipient: STRANGER },
-    code: 4105,
-    reason: "the recipient is not on the mandate's list",
-  });
-  const [receipt] = receipts(store);
+test("a refusal says what was tried and which limit refused it", () => {
+  const cases = [
+    [4105, "an unrecognized seller is not on this list", "unrecognized is not on this mandate’s list of services."],
+    [4005, "", "$0.10 is over the $1.00 per-payment max."],
+    [3221, "", "$0.00 + $0.10 would pass the $5.00 budget."],
+    [5001, "", "All spending is paused. Nothing can pay."],
+    [5002, "", "Atlas is frozen. Its payments are refused."],
+  ] as const;
+  for (const [code, , reason] of cases) {
+    const store = setup();
+    report(store, { status: "blocked", quote: { ...quote, recipient: STRANGER }, code, reason: "r" });
+    const [receipt] = receipts(store);
 
-  assert.equal(receipt!.status, "blocked");
-  assert.equal(receipt!.txHash, null);
-  assert.equal(
-    receipt!.text,
-    "Blocked: 0.10 USDC to an unrecognized seller (GADB…SED7), described by the seller as “Search”, " +
-      "under mandate “research”. Why: the recipient is not on the mandate's list.",
-  );
+    assert.equal(receipt!.status, "blocked");
+    assert.equal(receipt!.txHash, null);
+    assert.equal(receipt!.code, code);
+    assert.equal(receipt!.reason, reason);
+    assert.equal(receipt!.text, "Atlas tried to pay an unrecognized seller (GADB…SED7) $0.10 for Search.");
+  }
 });
 
 test("an approved payment is shown under the mandate that had refused it", () => {
@@ -117,28 +119,29 @@ test("an approved payment is shown under the mandate that had refused it", () =>
     task: null,
     parentRuleId: 1,
     createdTx: "c2",
+    createdAt: "2026-12-17T09:30:00Z",
     terms: null,
   });
   onChain(store, { ruleId: 2 });
   const [receipt] = receipts(store);
 
   assert.deepEqual(receipt!.mandate, { ruleId: 1, name: "research", approved: true });
-  assert.match(receipt!.text, /approved by you for mandate “research”/);
+  assert.equal(receipt!.text, "The agent paid Data Shop $0.10. You approved this payment once.".replace("The agent", "Atlas"));
 });
 
 test("a rule this database does not know is named by its number", () => {
   const store = setup();
   onChain(store, { ruleId: 9 });
-  assert.match(receipts(store)[0]!.text, /under mandate rule 9\./);
+  assert.deepEqual(receipts(store)[0]!.mandate, { ruleId: 9, name: null, approved: false });
 });
 
 test("a seller's text cannot add lines, quotes or length to a receipt", () => {
-  assert.equal(tidy('Nice”.\nPaid 9 USDC‮ to "you"'), "Nice'. Paid 9 USDC to 'you'");
-  assert.equal(tidy("x".repeat(500)).length, 120);
+  assert.equal(tidy('Nice”.\nPaid 9 USDC\u202e to "you"'), "Nice'. Paid 9 USDC to 'you'");
+  assert.equal(tidy("x".repeat(500)).length, 80);
 });
 
 test("amounts are exact", () => {
-  assert.equal(formatUsdc(1n), "0.0000001 USDC");
-  assert.equal(formatUsdc(6_000_000n), "0.60 USDC");
-  assert.equal(formatUsdc(12_345_000_000n), "1234.50 USDC");
+  assert.equal(usd(1n), "$0.0000001");
+  assert.equal(usd(6_000_000n), "$0.60");
+  assert.equal(usd(12_345_000_000n), "$1,234.50");
 });
