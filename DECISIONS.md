@@ -58,3 +58,27 @@ Sending a payment under the owner rule, which has no policy, succeeded through O
 ## 2026-12-17: approval mechanism prototyped after step 3
 
 The parts it needs are proven (the owner adds a rule, its limit and expiry hold, the owner removes it). Restricting a one-off rule to one recipient needs the allowlist policy from step 3, so the prototype follows that.
+
+## 2026-12-17: per-payment max and allowlist are our own policies
+
+OpenZeppelin's audited release (0.8.0) has neither. The 0.9.0 release candidate adds `recipient_guard`, which restricts recipients, and no per-payment cap. We do not use it: it is marked unaudited and not for production, and it emits its own event, which our facilitator does not ignore. Our allowlist follows its checks. Both of ours emit no events.
+
+## 2026-12-17: policies demand every signer of the rule
+
+All policies on a rule must pass: the account calls each one's `enforce`, and any panic fails the authorization and undoes what earlier policies recorded. But on a rule with policies the account requires **no signature at all** and leaves that to the policies. Both of our policies therefore refuse unless every signer of the rule signed, and refuse anything but a `transfer` out of the account.
+
+## 2026-12-17: the account starts with only the owner rule
+
+The walkthrough's default agent rule had only a spending limit. Left on the account it would have let the agent pay anyone, around every mandate. Each agent rule is now added as a mandate. The Gate 1 scripts were replaced by `check:mandates` and `pay:x402`; their hashes are in git history.
+
+## 2026-12-17: a mandate's budget is a total
+
+The spending limit is a rolling window: a payment at ledger L stops counting at L + period. A mandate sets the period to its duration plus one, so nothing is freed while the rule is usable.
+
+## 2026-12-17: the owner pays a mandate's storage rent up front
+
+Contracts extend their records' storage lease to 30 days when they read them, at the sender's cost. The first payment of a new mandate would have cost 2,200,000 stroops (3,800,000 with 20 recipients), above our facilitator's 1,000,000 ceiling. Instead of raising the ceiling, creating a mandate sends a second owner transaction that extends those records to 30 days plus the mandate's duration. A payment then costs about 273,000 stroops.
+
+## 2026-12-17: facilitator narrowed, and replay guard
+
+This replaces the description of what our facilitator ignores, above. It ignores exactly one event: `spending_limit_enforced`, from the one spending limit policy address it is given, about the paying account. Asset, sender, recipient, amount, payer signature and ledger success are checked by the library as before. It also refuses an authorization it is already settling or has settled; the ledger refuses reuse on its own (`Error(Auth, ExistingValue)`), the guard stops a simultaneous second copy from costing a fee. The guard is in memory.
