@@ -75,6 +75,10 @@ const SCHEMA = `
     amount TEXT NOT NULL, ledger INTEGER NOT NULL, at TEXT NOT NULL,
     PRIMARY KEY (account, txHash));
   CREATE TABLE IF NOT EXISTS cursors (account TEXT PRIMARY KEY, ledger INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS proposals (
+    id TEXT PRIMARY KEY, account TEXT NOT NULL, agent TEXT NOT NULL, proposedBy TEXT NOT NULL, task TEXT NOT NULL,
+    budget TEXT NOT NULL, maxPayment TEXT NOT NULL, durationLedgers INTEGER NOT NULL, recipients TEXT NOT NULL,
+    status TEXT NOT NULL, createdAt TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS requests (
     id TEXT PRIMARY KEY, account TEXT NOT NULL, ruleId INTEGER NOT NULL, recipient TEXT NOT NULL,
     amount TEXT NOT NULL, url TEXT NOT NULL, description TEXT, code INTEGER NOT NULL, status TEXT NOT NULL,
@@ -104,7 +108,31 @@ export interface ApprovalRequest {
   txHash: string | null;
 }
 
+export type ProposalStatus = "pending" | "approving" | "approved" | "rejected";
+
+/** A mandate an assistant suggests. It does nothing until the owner approves it. */
+export interface Proposal {
+  id: string;
+  account: string;
+  agent: string;
+  proposedBy: string;
+  task: string;
+  budget: bigint;
+  maxPayment: bigint;
+  durationLedgers: number;
+  recipients: string[];
+  status: ProposalStatus;
+  createdAt: string;
+}
+
 type Row = Record<string, unknown>;
+const toProposal = (row: Row) =>
+  ({
+    ...row,
+    budget: BigInt(row.budget as string),
+    maxPayment: BigInt(row.maxPayment as string),
+    recipients: JSON.parse(row.recipients as string) as string[],
+  }) as unknown as Proposal;
 const toRequest = (row: Row) => ({ ...row, amount: BigInt(row.amount as string) }) as unknown as ApprovalRequest;
 
 /** The database the scripts share. Ignored by git. */
@@ -259,6 +287,33 @@ export class Store {
     this.#db
       .prepare("UPDATE requests SET approvalRuleId = COALESCE(?, approvalRuleId), txHash = COALESCE(?, txHash) WHERE id = ?")
       .run(approvalRuleId, txHash, id);
+  }
+
+  addProposal(proposal: Proposal): void {
+    this.#db
+      .prepare("INSERT INTO proposals VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(
+        proposal.id,
+        proposal.account,
+        proposal.agent,
+        proposal.proposedBy,
+        proposal.task,
+        proposal.budget.toString(),
+        proposal.maxPayment.toString(),
+        proposal.durationLedgers,
+        JSON.stringify(proposal.recipients),
+        proposal.status,
+        proposal.createdAt,
+      );
+  }
+
+  proposals(account: string): Proposal[] {
+    return this.#all("SELECT * FROM proposals WHERE account = ? ORDER BY createdAt DESC", account).map(toProposal);
+  }
+
+  /** Only one caller can move a proposal on, so it is approved at most once. */
+  moveProposal(id: string, from: ProposalStatus, to: ProposalStatus): boolean {
+    return this.#db.prepare("UPDATE proposals SET status = ? WHERE id = ? AND status = ?").run(to, id, from).changes === 1;
   }
 
   /** The last ledger whose payments have been read. */

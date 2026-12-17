@@ -24,6 +24,8 @@ const SLIPPAGE = 1.05;
 const KEY_NAMES = [
   "OWNER_SECRET",
   "AGENT_SECRET",
+  // The key an assistant connected through MCP spends with, and nothing else.
+  "ASSISTANT_SECRET",
   "FACILITATOR_SECRET",
   ...SHOPS.map((shop) => shop.key),
 ] as const;
@@ -121,6 +123,7 @@ const merchants = SHOPS.map((shop) => keys[shop.key]);
 
 const ownerAccount = await ensureFunded(owner.publicKey());
 await ensureFunded(keys.AGENT_SECRET.publicKey());
+await ensureFunded(keys.ASSISTANT_SECRET.publicKey());
 await ensureFunded(keys.FACILITATOR_SECRET.publicKey());
 for (const merchant of merchants) await ensureTrustline(merchant, await ensureFunded(merchant.publicKey()));
 await ensureUsdc(owner, ownerAccount);

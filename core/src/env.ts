@@ -9,6 +9,7 @@ hardenNetwork();
 type KeyName =
   | "OWNER_SECRET"
   | "AGENT_SECRET"
+  | "ASSISTANT_SECRET"
   | "FACILITATOR_SECRET"
   | "MERCHANT_SECRET"
   | "SIGNALBOARD_SECRET"
