@@ -14,6 +14,9 @@ import {
   createApproval,
   createMandate,
   endMandate,
+  freezeFlow,
+  pauseFlow,
+  runFlow,
   keyFromEnv,
   payUrl,
   requireDeployment,
@@ -161,6 +164,24 @@ try {
   describe({ url: quote.url, result: again });
   assert.equal(again.status, "blocked");
 
+  const owned = owner.publicKey();
+  const blockedWith = async (code: number) => {
+    const result = await buy(`${url}/search`);
+    describe({ url: `${url}/search`, result });
+    assert.equal(result.status, "blocked");
+    assert.equal((result as Extract<PaymentResult, { status: "blocked" }>).code, code);
+  };
+
+  say("Owner presses pause: everything stops, in one transaction.");
+  const paused = await runFlow(pauseFlow(deployment, true, owned), owner);
+  await blockedWith(5001);
+  await runFlow(pauseFlow(deployment, false, owned), owner);
+
+  say("Owner freezes this agent only:");
+  const frozen = await runFlow(freezeFlow(deployment, agent.rawPublicKey(), true, owned), owner);
+  await blockedWith(5002);
+  await runFlow(freezeFlow(deployment, agent.rawPublicKey(), false, owned), owner);
+
   say("Owner ends the mandate:");
   const ended = await endMandate(deployment, mandate.ruleId, owner);
   console.log(`  ended: ${ended.hash}`);
@@ -191,6 +212,8 @@ try {
         ),
         approvalCreated: approval.tx,
         approvedPayment: approvedTransaction,
+        paused: paused.hash,
+        agentFrozen: frozen.hash,
         mandateEnded: ended.hash,
       },
     },

@@ -81,3 +81,20 @@ export function addTokenRule(account: string, rule: NewRule): Invocation {
 export function removeRule(account: string, ruleId: number): Invocation {
   return { contract: account, method: "remove_context_rule", args: [xdr.ScVal.scvU32(ruleId)] };
 }
+
+/** The owner's switches. `freeze` takes the signer exactly as rules hold it. */
+export function pause(account: string): Invocation {
+  return { contract: account, method: "pause", args: [] };
+}
+
+export function unpause(account: string): Invocation {
+  return { contract: account, method: "unpause", args: [] };
+}
+
+export function freeze(account: string, verifier: string, agentPublicKey: Uint8Array): Invocation {
+  return { contract: account, method: "freeze", args: [externalSigner(verifier, agentPublicKey)] };
+}
+
+export function unfreeze(account: string, verifier: string, agentPublicKey: Uint8Array): Invocation {
+  return { contract: account, method: "unfreeze", args: [externalSigner(verifier, agentPublicKey)] };
+}

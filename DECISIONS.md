@@ -106,3 +106,13 @@ The request hash is of `GET <url>`; the response hash is of at most the first 64
 ## 2026-12-17: retries for the public testnet servers
 
 Requests to the three Stellar testnet hosts are retried when they fail, are refused as busy, or their reply is cut off or empty. The SDK's HTTP library swallows an error while reading a reply and then crashes on the missing data. Everything we send those hosts is safe to send twice. Shops and facilitators are never retried.
+
+## 2026-12-17: pause and freeze are in the account contract
+
+Removing rules to stop an agent takes one transaction per rule, and Stellar allows one contract call per transaction. The account now has two switches, checked in `__check_auth` before anything else: `pause` (all agents) and `freeze(signer)` (one agent, every rule it is on). Errors 5001 and 5002. `Default` rules are exempt so the owner cannot lock themself out. Freeze looks at the rule's signers, not at who signed, so leaving a signature out does not get round it.
+
+## 2026-12-17: the owner is a Stellar account, not a raw key
+
+The account's owner signer is `Delegated(G...)`. An `External` ed25519 owner must sign the account's own digest, which Freighter cannot produce; a delegated owner approves with `require_auth`, covered by an ordinary transaction signature. Checked on testnet. Owner actions are written once as flows that yield transactions to sign (`core/src/owner.ts`): scripts sign them with a key, the app will hand them to a wallet.
+
+The app will offer Freighter, plus a clearly labelled demo mode that signs on the server with the testnet key, for anyone without the extension. Passkeys were not chosen: support for our account version was unconfirmed.

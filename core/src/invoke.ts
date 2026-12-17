@@ -42,18 +42,39 @@ export class Rejected extends Error {
   }
 }
 
-async function build(source: Keypair, operation: xdr.Operation): Promise<Transaction> {
-  const account = await rpcServer.getAccount(source.publicKey());
-  return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
+/** A one-operation transaction from `source`, not yet simulated or signed. */
+export async function build(
+  source: string,
+  operation: xdr.Operation,
+  timeoutSeconds = 120,
+  sorobanData?: xdr.SorobanTransactionData,
+): Promise<Transaction> {
+  const account = await rpcServer.getAccount(source);
+  return new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: NETWORK_PASSPHRASE,
+    ...(sorobanData ? { sorobanData } : {}),
+  })
     .addOperation(operation)
-    .setTimeout(120)
+    .setTimeout(timeoutSeconds)
     .build();
 }
 
-async function simulate(transaction: Transaction): Promise<rpc.Api.SimulateTransactionSuccessResponse> {
+export async function simulate(transaction: Transaction): Promise<rpc.Api.SimulateTransactionSuccessResponse> {
   const simulation = await rpcServer.simulateTransaction(transaction);
   if (rpc.Api.isSimulationError(simulation)) throw new Rejected(simulation.error, simulation.events);
   return simulation;
+}
+
+export function assemble(transaction: Transaction, simulation: rpc.Api.SimulateTransactionSuccessResponse): Transaction {
+  return rpc.assembleTransaction(transaction, simulation).build();
+}
+
+/** What a contract function returns, without submitting anything. */
+export async function read(source: string, { contract, method, args }: Invocation): Promise<unknown> {
+  const operation = Operation.invokeContractFunction({ contract, function: method, args });
+  const simulation = await simulate(await build(source, operation));
+  return scValToNative(simulation.result!.retval);
 }
 
 /** Simulates, authorizes and signs a contract call, ready to send. */
@@ -62,7 +83,7 @@ export async function prepare(invocation: Invocation, signers: Signers): Promise
   const call = (auth?: xdr.SorobanAuthorizationEntry[]) =>
     Operation.invokeContractFunction({ contract, function: method, args, ...(auth ? { auth } : {}) });
 
-  const recording = await simulate(await build(signers.source, call()));
+  const recording = await simulate(await build(signers.source.publicKey(), call()));
   const validUntil = (await rpcServer.getLatestLedger()).sequence + AUTH_VALID_LEDGERS;
 
   const auth = await Promise.all(
@@ -83,9 +104,9 @@ export async function prepare(invocation: Invocation, signers: Signers): Promise
   );
 
   // Simulating again with the signature runs the account's checks and policies.
-  const transaction = await build(signers.source, call(auth));
+  const transaction = await build(signers.source.publicKey(), call(auth));
   const enforced = await simulate(transaction);
-  const ready = rpc.assembleTransaction(transaction, enforced).build();
+  const ready = assemble(transaction, enforced);
   ready.sign(signers.source);
   return ready;
 }

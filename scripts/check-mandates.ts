@@ -12,14 +12,17 @@ import {
   addTokenRule,
   confirm,
   createMandate,
-  endMandate,
   invoke,
+  endMandate,
+  freezeFlow,
   keyFromEnv,
-  ownerSigner,
+  ownerCall,
+  pauseFlow,
   prepare,
   requireDeployment,
   rpcServer,
   ruleSigner,
+  runFlow,
   send,
   spendingLimitParams,
   submit,
@@ -35,6 +38,8 @@ const ERROR = {
   unvalidatedContext: 3002,
   unauthorizedSigner: 3016,
   overBudget: 3221,
+  paused: 5001,
+  frozen: 5002,
   aboveMax: 4005,
   notListed: 4105,
   /** Whichever policy runs first refuses what none of them accept. */
@@ -146,19 +151,17 @@ step(`same ledger ${sameLedger.ledger}: one applied, one failed on-chain: ${same
 
 // Rollover needs a period shorter than the rule's life, which a mandate never has.
 const PERIOD = 12;
-const rolling = await invoke(
-  addTokenRule(account, {
-    token: deployment.usdc,
-    name: "rolling",
-    validUntil: (await rpcServer.getLatestLedger()).sequence + DAY,
-    verifier: deployment.contracts.ed25519Verifier.id,
-    signerPublicKey: agent.rawPublicKey(),
-    policies: [
-      { address: deployment.contracts.spendingLimitPolicy.id, params: spendingLimitParams(toStroops("0.5"), PERIOD) },
-    ],
-  }),
-  { source: owner, smartAccount: ownerSigner(deployment, owner) },
-);
+const rollingRule = addTokenRule(account, {
+  token: deployment.usdc,
+  name: "rolling",
+  validUntil: (await rpcServer.getLatestLedger()).sequence + DAY,
+  verifier: deployment.contracts.ed25519Verifier.id,
+  signerPublicKey: agent.rawPublicKey(),
+  policies: [
+    { address: deployment.contracts.spendingLimitPolicy.id, params: spendingLimitParams(toStroops("0.5"), PERIOD) },
+  ],
+});
+const rolling = await runFlow(ownerCall(account, owner.publicKey(), rollingRule), owner);
 const rollingId = (rolling.result as { id: number }).id;
 const spent = await pay(rollingId, "0.5");
 await refused(rollingId, payment("0.5"), ERROR.overBudget);
@@ -216,6 +219,19 @@ const replay = await rpcServer.simulateTransaction(copy);
 // ExistingValue: the ledger already holds this authorization's nonce.
 assert.ok(rpc.Api.isSimulationError(replay) && replay.error.includes("Error(Auth, ExistingValue)"), "must refuse the replay");
 step("replayed authorization refused by the ledger");
+
+// The owner's switches: one transaction each.
+const throwSwitch = (flow: ReturnType<typeof pauseFlow>) => runFlow(flow, owner);
+const paused = await throwSwitch(pauseFlow(deployment, true, owner.publicKey()));
+await refused(second.ruleId, payment("0.05"), ERROR.paused);
+await throwSwitch(pauseFlow(deployment, false, owner.publicKey()));
+step(`paused: mandate refused; unpaused again: ${paused.hash}`);
+const frozen = await throwSwitch(freezeFlow(deployment, agent.rawPublicKey(), true, owner.publicKey()));
+await refused(second.ruleId, payment("0.05"), ERROR.frozen);
+await throwSwitch(freezeFlow(deployment, agent.rawPublicKey(), false, owner.publicKey()));
+const thawed = await pay(second.ruleId, "0.05");
+step(`agent frozen: refused; unfrozen it pays again: ${thawed.hash}`);
+Object.assign(evidence, { paused: paused.hash, frozen: frozen.hash });
 
 // Ending a mandate.
 const ended = await endMandate(deployment, second.ruleId, owner);

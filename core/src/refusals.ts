@@ -6,6 +6,9 @@ const REASONS: Record<number, string> = {
   3000: "the mandate has been ended",
   3002: "the mandate has expired or does not cover this call",
   3016: "this key is not a signer of the mandate",
+  // The owner's switches.
+  5001: "all agents are paused",
+  5002: "this agent is frozen",
   // Policies.
   3221: "it would take the mandate over its budget",
   4005: "it is above the mandate's per-payment maximum",

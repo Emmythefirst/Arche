@@ -4,16 +4,20 @@
  * owner rule: no agent can spend until a mandate is added. Run
  * `pnpm setup:testnet` first.
  *
+ * --owner G...  makes that wallet the owner instead of the key in .env. The
+ *               demo and check scripts need the .env key to be the owner.
+ *
  * Does nothing if the recorded deployment already belongs to the current owner.
  * Pass --fresh to deploy again anyway.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { StrKey } from "@stellar/stellar-sdk";
 import {
   USDC_CONTRACT,
   deploy,
-  externalSigner,
+  delegatedSigner,
   invoke,
   keyFromEnv,
   readDeployment,
@@ -47,7 +51,10 @@ const spendingLimitPolicy = await deployCrate("arche_spending_limit_policy");
 const txMaxPolicy = await deployCrate("arche_tx_max_policy");
 const recipientAllowlistPolicy = await deployCrate("arche_recipient_allowlist_policy");
 const oneTimePaymentPolicy = await deployCrate("arche_one_time_payment_policy");
-const account = await deployCrate("arche_account", [externalSigner(ed25519Verifier.id, owner.rawPublicKey())]);
+// The owner is an ordinary account: the .env key, or the wallet given with --owner.
+const flag = process.argv.indexOf("--owner");
+const ownerAddress = flag === -1 ? owner.publicKey() : StrKey.encodeEd25519PublicKey(StrKey.decodeEd25519PublicKey(process.argv[flag + 1]!));
+const account = await deployCrate("arche_account", [delegatedSigner(ownerAddress)]);
 
 const funding = await invoke(transfer(USDC_CONTRACT, owner.publicKey(), account.id, ACCOUNT_FUNDING), {
   source: owner,
@@ -63,7 +70,7 @@ writeDeployment({
     txMaxPolicy,
     recipientAllowlistPolicy,
     oneTimePaymentPolicy,
-    account: { ...account, owner: owner.publicKey(), fundingTx: funding.hash },
+    account: { ...account, owner: ownerAddress, fundingTx: funding.hash },
   },
 });
 console.log("Recorded in deployments/testnet.json");

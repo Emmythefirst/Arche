@@ -11,11 +11,12 @@
 import { Address, xdr } from "@stellar/stellar-sdk";
 import type { Keypair } from "@stellar/stellar-sdk";
 import { addTokenRule, allowlistParams, removeRule, spendingLimitParams, txMaxParams } from "./calls.ts";
+import { ownerCall, runFlow } from "./owner.ts";
+import type { OwnerFlow } from "./owner.ts";
 import type { Deployment } from "./deployments.ts";
-import { invoke } from "./invoke.ts";
-import type { Invocation } from "./invoke.ts";
+import type { Invocation, Sent } from "./invoke.ts";
 import { rpcServer } from "./network.ts";
-import { prepayRent } from "./rent.ts";
+import { rentPayment } from "./rent.ts";
 import type { RuleSigner } from "./smart-account.ts";
 
 export interface MandateTerms {
@@ -49,11 +50,7 @@ export function mandateRule(deployment: Deployment, terms: MandateTerms, current
   });
 }
 
-/** Signs for the account under the owner rule, which can do anything. */
-export function ownerSigner(deployment: Deployment, owner: Keypair): RuleSigner {
-  return ruleSigner(deployment, owner, 0);
-}
-
+/** Signs for the account as an agent, under one mandate or approval. */
 export function ruleSigner(deployment: Deployment, key: Keypair, ruleId: number): RuleSigner {
   const { account, ed25519Verifier } = deployment.contracts;
   return { account: account.id, verifier: ed25519Verifier.id, key, ruleId };
@@ -73,21 +70,25 @@ function mandateReads(deployment: Deployment, ruleId: number): Invocation[] {
 }
 
 /** Adds the rule, then pays its storage rent. Two transactions, both the owner's. */
-export async function createMandate(deployment: Deployment, terms: MandateTerms, owner: Keypair) {
+export async function* createMandateFlow(deployment: Deployment, terms: MandateTerms, owner: string) {
   const { sequence } = await rpcServer.getLatestLedger();
-  const sent = await invoke(mandateRule(deployment, terms, sequence), {
-    source: owner,
-    smartAccount: ownerSigner(deployment, owner),
-  });
-  const { id } = sent.result as { id: number };
-  const rentTx = await prepayRent(mandateReads(deployment, id), terms.durationLedgers, owner);
-  return { ruleId: id, validUntil: sequence + terms.durationLedgers, tx: sent.hash, rentTx };
+  const account = deployment.contracts.account.id;
+  const added = yield* ownerCall(account, owner, mandateRule(deployment, terms, sequence));
+  const { id } = added.result as { id: number };
+  const rent: Sent = yield await rentPayment(mandateReads(deployment, id), terms.durationLedgers, owner);
+  return { ruleId: id, validUntil: sequence + terms.durationLedgers, tx: added.hash, rentTx: rent.hash };
+}
+
+export function createMandate(deployment: Deployment, terms: MandateTerms, owner: Keypair) {
+  return runFlow(createMandateFlow(deployment, terms, owner.publicKey()), owner);
 }
 
 /** Removes the rule. The owner does this when the task is done or called off. */
+export function endMandateFlow(deployment: Deployment, ruleId: number, owner: string): OwnerFlow<Sent> {
+  const account = deployment.contracts.account.id;
+  return ownerCall(account, owner, removeRule(account, ruleId));
+}
+
 export function endMandate(deployment: Deployment, ruleId: number, owner: Keypair) {
-  return invoke(removeRule(deployment.contracts.account.id, ruleId), {
-    source: owner,
-    smartAccount: ownerSigner(deployment, owner),
-  });
+  return runFlow(endMandateFlow(deployment, ruleId, owner.publicKey()), owner);
 }

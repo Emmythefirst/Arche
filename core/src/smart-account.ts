@@ -31,35 +31,45 @@ export function externalSigner(verifier: string, publicKey: Uint8Array): xdr.ScV
   ]);
 }
 
-function ruleIds(signer: RuleSigner): xdr.ScVal {
-  // One id per authorized call. Every invocation we sign has exactly one.
-  return xdr.ScVal.scvVec([xdr.ScVal.scvU32(signer.ruleId)]);
+/** `Signer::Delegated(address)`: an account that approves with `require_auth`. */
+export function delegatedSigner(address: string): xdr.ScVal {
+  return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Delegated"), new Address(address).toScVal()]);
+}
+
+function ruleIdList(ids: number[]): xdr.ScVal {
+  return xdr.ScVal.scvVec(ids.map((id) => xdr.ScVal.scvU32(id)));
+}
+
+/** What every signer commits to: the account, the rules used and the host's payload. */
+export function authDigestPreimage(account: string, ids: number[], signaturePayload: Uint8Array): xdr.ScVal {
+  return xdr.ScVal.scvMap([
+    entry("account", new Address(account).toScVal()),
+    entry("context_rule_ids", ruleIdList(ids)),
+    entry("signature_payload", xdr.ScVal.scvBytes(signaturePayload)),
+  ]);
 }
 
 /** `sha256(XDR(AuthDigestPreimage { account, context_rule_ids, signature_payload }))` */
 export function authDigest(signer: RuleSigner, signaturePayload: Uint8Array): Uint8Array {
-  const preimage = xdr.ScVal.scvMap([
-    entry("account", new Address(signer.account).toScVal()),
-    entry("context_rule_ids", ruleIds(signer)),
-    entry("signature_payload", xdr.ScVal.scvBytes(signaturePayload)),
+  // One id per authorized call. Every invocation an agent signs has exactly one.
+  return hash(authDigestPreimage(signer.account, [signer.ruleId], signaturePayload).toXdr());
+}
+
+function payloadWith(ids: number[], signer: xdr.ScVal, signature: Uint8Array): xdr.ScVal {
+  return xdr.ScVal.scvMap([
+    entry("context_rule_ids", ruleIdList(ids)),
+    entry("signers", xdr.ScVal.scvMap([new xdr.ScMapEntry({ key: signer, val: xdr.ScVal.scvBytes(signature) })])),
   ]);
-  return hash(preimage.toXdr());
+}
+
+/** The `AuthPayload` naming a delegated signer, which carries no signature of its own. */
+export function delegatedPayload(address: string, ids: number[]): xdr.ScVal {
+  return payloadWith(ids, delegatedSigner(address), new Uint8Array());
 }
 
 export function authPayload(signer: RuleSigner, signaturePayload: Uint8Array): xdr.ScVal {
   const signature = signer.key.sign(authDigest(signer, signaturePayload));
-  return xdr.ScVal.scvMap([
-    entry("context_rule_ids", ruleIds(signer)),
-    entry(
-      "signers",
-      xdr.ScVal.scvMap([
-        new xdr.ScMapEntry({
-          key: externalSigner(signer.verifier, signer.key.rawPublicKey()),
-          val: xdr.ScVal.scvBytes(signature),
-        }),
-      ]),
-    ),
-  ]);
+  return payloadWith([signer.ruleId], externalSigner(signer.verifier, signer.key.rawPublicKey()), signature);
 }
 
 /**

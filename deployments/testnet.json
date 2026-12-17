@@ -3,91 +3,95 @@
   "usdc": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
   "contracts": {
     "ed25519Verifier": {
-      "id": "CD5GTIPGLLVZD46QU6GCRDBPYGVU7WU2LJLRG6Q5OVHV4PJRZS34I26E",
+      "id": "CABMAJUHVMVDULZELQCQWQNWDSFIKOJUJ5WHRJBVFF3TCW34MTNOP5NR",
       "wasmHash": "811beabdb601af6ebbd9abc20f6eef4bc376aa653b35d162237cbaaaace508a2",
-      "tx": "4b5f0ef369bdbb48469a9c56b75c2931578dc8e9033604539e15a057e8da8aca"
+      "tx": "b305b7de8a746989c4b94bf4efb8cec31c54e80617dc09facd80908719186d4d"
     },
     "spendingLimitPolicy": {
-      "id": "CBQD6ZEBFHQNMDADEMPNT67IIQD5IRHHGRC76HDIAK23R3W557SJX4TF",
+      "id": "CC2BROJLY7IBFJJICK45A3I7ZRQYQC6SSSZWBIUTKD7KITU5PLNQKPQM",
       "wasmHash": "430bc1043349e5028aa89ba3e32fb90d1cdafe291f7836f0894cd56f3d627037",
-      "tx": "0be112de92f877f936729dfa3aa716504fe5536aeb313a58525002c92da4790e"
+      "tx": "bcfb1f394077dff6d8112b29bc86d80bc5e7a86ba90e3e973a00c59d1d7386de"
     },
     "txMaxPolicy": {
-      "id": "CC6PCUNP4FZ47NDWRVONCGGHXUSGNDRRIQVADISOB2OEENNE7I2PKIFN",
+      "id": "CCPSZCIVQSYJXEOXZT7JQ4FLZIREXGZCXA2HVKH6TTWCBMS5WKZWH25M",
       "wasmHash": "0b8218de8ed32770148ffa106b920a285f1a18afc5869ade4cf366066cee5fd3",
-      "tx": "c9981c4a09455d7d74253ebbcae9c2216736c522cdb266ec747b3f2efd45cac7"
+      "tx": "2ba2d8c65993941f75f997719c19b7f8905b2c7608016f670c3dbc578071c32c"
     },
     "recipientAllowlistPolicy": {
-      "id": "CAMQX3YGBUGKI73YDSREODIX4FPXPP7AFXQWIDFBOKUXBGVQNQH6B6VC",
+      "id": "CAPY3DTFBWRGFQMXRWMFJQW3DX6K7S6YNO2CC6H7FBS5JUFCNGWVQSZZ",
       "wasmHash": "2c0ce3a69541539575ced52594a0105bb004218d3dc4e9929cece05ee8abceb3",
-      "tx": "dac10d690272b3aed08bafd9806499b0869b71c9caa4c9850c2d68c5da194244"
+      "tx": "519768f04896c8f03ea761a2b5bb7cc6a5fcf429a7bd1f23f85b7151a68f1ed7"
     },
     "oneTimePaymentPolicy": {
-      "id": "CCWTXSZ4MZU7S3GSVT4MQYDUP4DLTG37PY5RMUL75AWMBTVTPE7BYAQW",
+      "id": "CCKKGIWZW4633UQEYUG7ZWZSZTRAMQR5EY37HSLUK3YHYY3F7UNDB3PR",
       "wasmHash": "57f7c2ae68da454a9e135f9b8ae763aec832feb68802ded2f8fc30b2d85ee411",
-      "tx": "520c4deff85526e662b96ded26ac4f0cda01e9f7f442beb233f7d7a2e270c8b6"
+      "tx": "4b5879e0862eacf9c67bc12b5401a3e81f1927a07af7b96ec67936b06ca2e0f7"
     },
     "account": {
-      "id": "CA77BAMSXVDFCLYLVYUDT4NWOQNKV7XS7IEKUTPMER6OJUBLXSD6ABNA",
-      "wasmHash": "bb0dc916cf61ff9af7cb69034f22df60a3d05d870d44ec121bb1dc375bbeac28",
-      "tx": "e6e3f7aa946ed3c205509476f57b474a3647fb3aaeaa07ee1bb4c9f9af414ed3",
+      "id": "CC76GRKOY6W55AVGLLFMCCTJJZNQXRC4GPF44D2VAA6P2TSE7ZI7IWLD",
+      "wasmHash": "421d2e6d64a06324b9b78813bbf6dbc59a5692252aa4ba5d651f52a33c09a8a8",
+      "tx": "c2e1e5caf22a66d1a9576f97a24c931aa6d04fe0834d081d5ad699b600e30eae",
       "owner": "GCOZWMXQHHRWCH7GMBRACJN6QBM2JSX75AIOXEAFYQTEK3T5PR55DFWG",
-      "fundingTx": "9f3f4d0c611afa68a38cf3cb84f4c528f29cb3936d4973a60f19769755519d08"
+      "fundingTx": "aacadcbdc358ce82fa79e46ec0adad4e8c20009ea7b5843d042c93acf3680f5e"
     }
   },
   "evidence": {
-    "approvals": {
-      "approved": "5bed175e25faec5894ab5d48b2b9a382329c7684e86e117888438db2f1342065",
-      "paid": "3ce29974f489d65bfbf4448a55f0606a6edbc7203230a467ac2d5ed94ebf1e2a",
-      "secondCopyFailed": "ce0fef12cc4ce27cff7cc7866d3fa09996f42a8c158e903f53827bdfc77e7174"
-    },
     "demo": {
       "facilitator": "arche (in process)",
-      "mandateCreated": "dbd9b4ee527c76d6d54f556b91151ceaf4544d1a9c20fdc9ee142360d2354757",
+      "mandateCreated": "c10042bc43f1421cd86710fa0723068ecabbd9e4aa28f0071ca24ce7eb159d34",
       "payments": [
         {
           "path": "/search",
-          "transaction": "07cc765fd73aa222b65767373c7800fa82c6a0154536a9dc916a8769ae714aed"
+          "transaction": "b99042528e0c8ee0989996a18c0d24e80bdafe396e35c6195cf246b48952af22"
         },
         {
           "path": "/profile",
-          "transaction": "073421e9d4d7d40976995838de004851c5f251e78d8c6270e6bfe384236f03fb"
+          "transaction": "60cf11f5823d845296d4ff9a6227e3275a5c04cbb4a08c700e3872b23050ac2f"
         },
         {
           "path": "/live-feed",
-          "transaction": "cfecf6cfd46e8fc61d77ef582db06ffb1cdea122388a6c794b34893032027199"
+          "transaction": "0d222ce4c6bc739794d34f75ea1b2a44829ed7fef755f69e6c8b22c866dd0986"
         },
         {
           "path": "/live-feed",
-          "transaction": "6183ea780964690b9ba4cea6be5f948f657bd07f983e9a7e14025b9cc0113c09"
+          "transaction": "1ea0affbed6a65987cf4a3631b564f95dd3b3c2b93efe94e4908b00e93c9fd43"
         },
         {
           "path": "/live-feed",
-          "transaction": "c8c847522b6f0ae022e72e575d73a4c383185f41dfc7c84bfee16865ab29cdca"
+          "transaction": "a44c6038b6ebb69f177db32d91e95e4d1a2654e169f842ead169aac148ba14ff"
         }
       ],
-      "approvalCreated": "82c71607b8bbf1002010c2917a911aa646739cd0722caf2246550892f8ebfe78",
-      "approvedPayment": "a05b9af9b278e95997a3438a6c7d466405e93cf2394536afa8e831246b599ba0",
-      "mandateEnded": "0682d8cd23e99019d9dc4700689410e40f74c9547a50fb22d85a69d195c54b0e"
+      "approvalCreated": "4911043cae7efc0a08a0c18edd0e18a4abfbc526c7a345248ae29fdd32d30d95",
+      "approvedPayment": "f5e726b9bba142519234674a2f815e67cb65631d8681ec45a797cdc6d034d3df",
+      "paused": "5c18fb4d796aa9b2d0f949362be63e9553311b73caf07796db74025643b706d3",
+      "agentFrozen": "cb34f3dd37fd92182d4700fdb6ecbf2ab923f406b1c87aa2e313b05539f42fcf",
+      "mandateEnded": "ce830784b392d8dac553243292c6f9b698230f988b3b58dd597794e95af0db38"
     },
     "mandates": {
-      "account": "CA77BAMSXVDFCLYLVYUDT4NWOQNKV7XS7IEKUTPMER6OJUBLXSD6ABNA",
-      "ranAt": "2026-12-17T14:19:25.709Z",
-      "insidePayment": "28afd8c7eb010f00df7f11cdd50967fec9977a4ecdad672394502ac5eac4c2e9",
-      "exactMaxPayment": "13ac1bbeece3b817bf6c0e19d92576c7a46de233c7edf8d0f88edbf8a3adaa77",
-      "exactBudgetPayment": "ae5b69b4e3ee0445d4ac3a365b4debb97b669a7a44964a3701551a77da2bac45",
-      "independentPayment": "534faf47e6de210ea2b81a2507449b8ae957d14fcec65dffd66ad43e0206c8b5",
+      "account": "CC76GRKOY6W55AVGLLFMCCTJJZNQXRC4GPF44D2VAA6P2TSE7ZI7IWLD",
+      "ranAt": "2026-12-17T18:08:05.471Z",
+      "insidePayment": "d466352cc0383d5c8cdd7d438975aec9e3bcb5e2961b3bd09a727b24fdf9f567",
+      "exactMaxPayment": "0716280a1c8261c18d9c5f3658199e13928541d1c5cd8e2d56afca6a1b05896c",
+      "exactBudgetPayment": "ca9c032fd8e64c586c9d30032775ffedf12dc91b85dc84d80f664ff154f8c64d",
+      "independentPayment": "3211e8b36f92a5a03e7b47edc5f9d9f43a421072ed4354999ee92885a60bf227",
       "sameLedger": {
-        "ledger": 6298725,
-        "applied": "e57f99ee5d38b39f9de376243694295a9d684696bfe37b4e5524fb8460176eac",
-        "failed": "ee9f6b97e72331269dcfc647fe27c16eea06b0b484b5726bccc223d2b6ba7f46"
+        "ledger": 6301470,
+        "applied": "d7c53cea2d7c9b4b3fc37a8f953818232bedb13cb780d2a094a12ed591f6d2ed",
+        "failed": "9e3ee39c8aa6e70c0128e9ce2988df57a86422012bcfd6803462000bf19c85d0"
       },
       "rollover": {
         "periodLedgers": 12,
-        "spent": "fa8e3ed2474f71f78c59ae505f4eb4d2d96c8c1ffb6d6fe7c8a9a2a404d6e871",
-        "afterRollover": "0d3baacd354cbf58394211e7ecbdb1f8cd88d7f8666cd754f49e5cb16ebecfbb"
+        "spent": "899729dfe232446407464897f83b319a5d6e53ff0090879fc45e2aa5ac00e91d",
+        "afterRollover": "16ccf2b84fdb5a42e619c5f618e7073c854e327d10d88e3261324992e77e94e1"
       },
-      "mandateEnded": "73afc481e6d35953f394220cf287e7041ca727e82bbffae95b3ea403d5ed3bbc"
+      "paused": "4c215ba9f3442b182c2a487d3a7e2511936e13437a8db32d2a5976c89710e978",
+      "frozen": "b25687d6582ca72c0da493a2a81b1c87366808c60a4f7a7d34268d94c299cc63",
+      "mandateEnded": "dccf328f323c66b2fe0f9ed9cdaf97ccdccba2c475b94aa23c53fe3a98f074cd"
+    },
+    "approvals": {
+      "approved": "74cd791f74d75bf4363035b42011b802f59ef37a1fd84d859024029d093f86f5",
+      "paid": "ba5cec543cfbb9d24a612d5d009dc081e55a0b678de27c2274d5f9dd5133334e",
+      "secondCopyFailed": "001f25d44ae37808a5bdd25d8d7818a54a8b11ec3253f39eb3df1293203ac99c"
     }
   }
 }
