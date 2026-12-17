@@ -1,10 +1,8 @@
 import { existsSync } from "node:fs";
-import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { Keypair } from "@stellar/stellar-sdk";
+import { hardenNetwork } from "./net.ts";
 
-// Node gives each of a host's addresses 250 ms to connect, which is too short on
-// some networks (seen under WSL) and fails requests that curl completes.
-setDefaultAutoSelectFamilyAttemptTimeout(2_000);
+hardenNetwork();
 
 const ENV_PATH = new URL("../../.env", import.meta.url);
 

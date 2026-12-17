@@ -57,8 +57,9 @@ async function ensureFunded(publicKey: string): Promise<Horizon.AccountResponse>
   if (existing) return existing;
 
   const response = await fetch(`${FRIENDBOT_URL}?addr=${publicKey}`);
-  if (!response.ok) throw new Error(`Friendbot failed with HTTP ${response.status}`);
-  return horizon.loadAccount(publicKey);
+  const funded = await loadAccount(publicKey);
+  if (!funded) throw new Error(`Friendbot failed with HTTP ${response.status}`);
+  return funded;
 }
 
 async function submit(signer: Keypair, operation: ReturnType<typeof Operation.payment>): Promise<string> {
