@@ -11,7 +11,7 @@ Prerequisites: Node 22.18+, pnpm 11, Rust 1.91+ with the `wasm32v1-none` target,
 ```sh
 pnpm install
 pnpm setup:testnet    # creates .env, funds testnet accounts with XLM and USDC
-pnpm deploy:testnet --fresh   # builds and deploys your own contracts and smart account
+pnpm deploy:testnet --fresh   # builds and deploys your own contracts and account (first build takes a few minutes)
 pnpm gate1            # checks the limits, expiry and removal on-chain (about 3 minutes)
 pnpm gate1:x402       # pays an x402 endpoint from the smart account
 pnpm test && pnpm typecheck

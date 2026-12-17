@@ -22,7 +22,8 @@ const deployment = requireDeployment();
 const { account, ed25519Verifier } = deployment.contracts;
 const ruleId = Number(process.env.RULE_ID ?? 1);
 
-const hostedUrl = process.env.X402_FACILITATOR_URL;
+// An empty line in .env means "not set", so this is `||` and not `??`.
+const hostedUrl = process.env.X402_FACILITATOR_URL || undefined;
 const facilitator = hostedUrl
   ? hostedFacilitator(hostedUrl, process.env.X402_FACILITATOR_API_KEY)
   : createFacilitator(
