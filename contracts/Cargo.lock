@@ -61,10 +61,20 @@ version = "0.1.0"
 dependencies = [
  "arche-account",
  "arche-ed25519-verifier",
+ "arche-one-time-payment-policy",
  "arche-recipient-allowlist-policy",
  "arche-spending-limit-policy",
  "arche-tx-max-policy",
  "ed25519-dalek",
+ "soroban-sdk",
+ "stellar-accounts",
+]
+
+[[package]]
+name = "arche-one-time-payment-policy"
+version = "0.1.0"
+dependencies = [
+ "arche-policy-common",
  "soroban-sdk",
  "stellar-accounts",
 ]

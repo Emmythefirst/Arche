@@ -5,6 +5,9 @@ use std::cell::Cell;
 
 use arche_account::{ArcheAccount, ArcheAccountClient};
 use arche_ed25519_verifier::Ed25519VerifierContract;
+use arche_one_time_payment_policy::{
+    OneTimeAccountParams, OneTimePaymentPolicyContract, OneTimePaymentPolicyContractClient,
+};
 use arche_recipient_allowlist_policy::{AllowlistAccountParams, RecipientAllowlistPolicyContract};
 use arche_spending_limit_policy::{SpendingLimitPolicyContract, SpendingLimitPolicyContractClient};
 use arche_tx_max_policy::{TxMaxAccountParams, TxMaxPolicyContract};
@@ -55,6 +58,7 @@ pub struct World {
     pub spending_limit: Address,
     pub tx_max: Address,
     pub allowlist: Address,
+    pub one_time: Address,
     pub token: Address,
     pub owner: SigningKey,
     pub agent: SigningKey,
@@ -86,6 +90,7 @@ impl World {
         e.register_at(&spending_limit, SpendingLimitPolicyContract, ());
         e.register_at(&tx_max, TxMaxPolicyContract, ());
         e.register_at(&allowlist, RecipientAllowlistPolicyContract, ());
+        let one_time = e.register(OneTimePaymentPolicyContract, ());
 
         let owner_signer = external(&e, &verifier, &owner);
         let account = e.register(ArcheAccount, (&owner_signer,));
@@ -106,6 +111,7 @@ impl World {
             spending_limit,
             tx_max,
             allowlist,
+            one_time,
             token,
             owner,
             agent,
@@ -180,6 +186,34 @@ impl World {
             terms.duration + 1,
             &[Policy::SpendingLimit, Policy::TxMax, Policy::Allowlist],
         )
+    }
+
+    /// A rule holding one approval, as the owner adds it.
+    pub fn add_approval(&self, recipient: &Address, amount: i128, valid_until: Option<u32>) -> u32 {
+        let e = &self.e;
+        let params = OneTimeAccountParams {
+            recipient: recipient.clone(),
+            amount,
+        };
+        let mut policies: Map<Address, Val> = Map::new(e);
+        policies.set(self.one_time.clone(), params.into_val(e));
+
+        e.mock_all_auths();
+        let rule = self.client().add_context_rule(
+            &ContextRuleType::CallContract(self.token.clone()),
+            &String::from_str(e, "approval"),
+            &valid_until,
+            &vec![e, self.signer(&self.agent)],
+            &policies,
+        );
+        e.set_auths(&[]);
+        rule.id
+    }
+
+    pub fn approval_used(&self, rule: u32) -> bool {
+        OneTimePaymentPolicyContractClient::new(&self.e, &self.one_time)
+            .get_approval(&rule, &self.account)
+            .used
     }
 
     pub fn spent(&self, rule: u32) -> i128 {

@@ -10,3 +10,6 @@ mod world;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod approval_tests;
