@@ -360,7 +360,9 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
       const funded = "funded" in result && result.funded;
       this.say(
         how === "create"
-          ? `Your account is ready${funded ? ", with some test USDC to start" : ""}.`
+          ? funded
+            ? "Your account is ready, with some test USDC to start."
+            : "Your account is ready. The test money is all given out for today: try Get test money on the Money screen tomorrow."
           : "Signed in with your passkey.",
       );
     } catch (error) {

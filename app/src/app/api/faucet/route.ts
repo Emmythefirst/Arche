@@ -22,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
     const given = await giveTestMoney(current, person.id);
     if (given === undefined) {
       returnTestMoneySlot(person.id);
-      return fail("The faucet is empty right now. Try again later.", 503);
+      return fail("Test money is all given out for today. Try again tomorrow.", 503);
     }
     return Response.json({ amount: Number(given) / Number(toStroops("1")) });
   } catch (error) {

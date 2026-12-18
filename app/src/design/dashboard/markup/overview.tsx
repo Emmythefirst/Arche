@@ -37,8 +37,17 @@ export function Overview({ v }: { v: View }) {
           {v.getStarted && (
             <div className="card" style={{ gridColumn: "1 / -1", padding: "22px 24px", background: "var(--s50)", borderColor: "var(--s200)" }}>
               <p style={{ fontSize: "18px", lineHeight: "24px", fontWeight: "500", color: "var(--s800)" }}>
-                Your account is ready, with {v.startBalance} of test money
+                {v.startEmpty ? "Your account is ready" : `Your account is ready, with ${v.startBalance} of test money`}
               </p>
+              {v.startEmpty && (
+                <p style={{ marginTop: "6px", fontSize: "15px", lineHeight: "22px", color: "var(--ink)", maxWidth: "620px" }}>
+                  It holds no money yet. Today’s test money is all given out, so add some on the{" "}
+                  <button type="button" onClick={v.goMoney} style={{ border: "0", background: "none", padding: "0", color: "var(--s700)", textDecoration: "underline", font: "inherit" }}>
+                    Money screen
+                  </button>{" "}
+                  or try Get test money tomorrow.
+                </p>
+              )}
               <p style={{ marginTop: "6px", fontSize: "15px", lineHeight: "22px", color: "var(--ink)", maxWidth: "620px" }}>
                 An agent can only spend inside a mandate you give it. The quickest way is to connect an assistant: it can propose a mandate
                 for you, and you approve it with your passkey. Or create one yourself.

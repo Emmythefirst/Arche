@@ -838,6 +838,7 @@ export function buildView(app: Dashboard) {
     // A new account with nothing running is told what to do first.
     getStarted: passkeyAccount && S.data !== null && data.mandates.every((m) => m.kind !== "mandate"),
     startBalance: money(data.balance),
+    startEmpty: data.balance <= 0,
     startConnect: () => {
       set({ agentSel: "claude" });
       app.go("agents");

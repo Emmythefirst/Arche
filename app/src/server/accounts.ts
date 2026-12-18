@@ -5,6 +5,8 @@ import type { Deployment } from "@arche/core";
 import { Challenges } from "@arche/backend/passkey/challenges";
 import { RateLimit } from "@arche/backend/rate-limit";
 import { rpcServer } from "@arche/core";
+import { DAY_MS, dailyBudget, withinBudget } from "@arche/backend/faucet";
+import { store } from "./context";
 import { publicUrl } from "./oauth";
 
 /** The key that pays fees for people who sign in with a passkey, and funds new accounts. */
@@ -59,25 +61,42 @@ export async function createAccount(
   const { sequence: ledger } = await rpcServer.getLatestLedger();
   const created = await instantiate(sponsor, current.contracts.account.wasmHash, [passkeySigner(verifier, publicKey)], salt);
 
-  // A gift of test money, if the sponsor has it. A new account works without it.
+  // A gift of test money, within the day's budget and what the sponsor holds. A new account works without it.
   let funded = false;
   try {
-    const amount = STARTING_USDC();
-    if ((await usdcHeld(current, sponsor.publicKey(), sponsor.publicKey())) >= amount) {
-      await invoke(transfer(current.usdc, sponsor.publicKey(), created.id, amount), { source: sponsor });
-      funded = true;
-    }
+    funded = (await giveTestMoney(current, created.id)) !== undefined;
   } catch (error) {
     console.error("Could not give the new account its test USDC:", error);
   }
   return { id: created.id, ledger, funded };
 }
 
-/** Sends test USDC from the sponsor to an account. Returns how much, or undefined if the sponsor has none to give. */
+/**
+ * Sends test USDC from the sponsor to an account. Returns how much, or undefined when
+ * there is none to give: the day's budget (`ARCHE_FAUCET_DAILY`) is used up, or the sponsor holds too little.
+ */
 export async function giveTestMoney(current: Deployment, account: string): Promise<bigint | undefined> {
   const sponsor = sponsorKey()!;
   const amount = STARTING_USDC();
-  if ((await usdcHeld(current, sponsor.publicKey(), sponsor.publicKey())) < amount) return undefined;
-  await invoke(transfer(current.usdc, sponsor.publicKey(), account, amount), { source: sponsor });
+  const now = Date.now();
+  const budget = dailyBudget(process.env.ARCHE_FAUCET_DAILY);
+  if (!withinBudget(store().giftedSince(new Date(now - DAY_MS).toISOString()), amount, budget)) {
+    console.warn("Test money: the daily budget is used up, so nothing more is given today.");
+    return undefined;
+  }
+  const held = await usdcHeld(current, sponsor.publicKey(), sponsor.publicKey());
+  if (held < amount) {
+    console.warn("Test money: the sponsor key holds too little USDC. Top it up (pnpm setup:testnet).");
+    return undefined;
+  }
+  const reservation = store().reserveGift(account, amount, new Date(now).toISOString());
+  try {
+    await invoke(transfer(current.usdc, sponsor.publicKey(), account, amount), { source: sponsor });
+  } catch (error) {
+    store().releaseGift(reservation);
+    throw error;
+  }
+  // A warning in the logs before it runs dry, for whoever runs the server.
+  if (held - amount < amount * 10n) console.warn("Test money: the sponsor key is running low on USDC.");
   return amount;
 }

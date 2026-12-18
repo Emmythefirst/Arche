@@ -275,7 +275,7 @@ export default class Landing extends Component<Record<string, never>, any> {
                   </a>
                 </div>
                 <p className="mono" style={{ marginTop: "36px", fontSize: "12px", lineHeight: "18px", color: "var(--sub)" }}>
-                  USDC · OpenZeppelin smart account · x402
+                  USDC · passkey sign-in · OpenZeppelin smart account · x402
                 </p>
               </div>
               <div
@@ -607,8 +607,8 @@ export default class Landing extends Component<Record<string, never>, any> {
                     <p className="t">You authorize one task</p>
                     <div className="d">
                       <p>
-                        Research 20 DePIN projects. $5.00 budget, $1.00 per payment, 24 hours, four services. You sign twice: once
-                        to add the rule to your account, once to pay its storage.
+                        Research 20 DePIN projects. $5.00 budget, $1.00 per payment, 24 hours, four services. You approve it once, with
+                        your fingerprint, face or device PIN. No wallet to install.
                       </p>
                     </div>
                   </button>
@@ -1843,7 +1843,7 @@ export default class Landing extends Component<Record<string, never>, any> {
                     }}
                   >
                     <span style={{ fontSize: "15px", fontWeight: "500" }}>Change its own limits</span>
-                    <span style={{ fontSize: "15px", color: "var(--s200)" }}>Only you, from your wallet</span>
+                    <span style={{ fontSize: "15px", color: "var(--s200)" }}>Only you, with your passkey or wallet</span>
                   </div>
                   <div
                     style={{

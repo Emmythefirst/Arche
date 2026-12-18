@@ -63,3 +63,15 @@ test("a database made before wallets could own accounts is upgraded and keeps it
   const store = new Store(path);
   assert.equal(store.signerByCredential("p")?.kind, "passkey");
 });
+
+test("counts the test money given in a window, and gives back a reservation that failed", () => {
+  const store = new Store(":memory:");
+  const old = store.reserveGift("CAAA", 5_0000000n, "2026-12-17T00:00:00Z");
+  const recent = store.reserveGift("CBBB", 5_0000000n, "2026-12-19T10:00:00Z");
+  const failed = store.reserveGift("CCCC", 5_0000000n, "2026-12-19T11:00:00Z");
+  assert.equal(store.giftedSince("2026-12-19T00:00:00Z"), 10_0000000n);
+  store.releaseGift(failed);
+  assert.equal(store.giftedSince("2026-12-19T00:00:00Z"), 5_0000000n);
+  assert.equal(store.giftedSince("2026-12-16T00:00:00Z"), 10_0000000n);
+  assert.ok(old < recent && recent < failed);
+});

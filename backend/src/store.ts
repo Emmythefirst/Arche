@@ -83,6 +83,8 @@ const SCHEMA = `
     ruleId INTEGER NOT NULL, label TEXT NOT NULL, createdAt TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'passkey');
   CREATE TABLE IF NOT EXISTS withdrawals (
     txHash TEXT PRIMARY KEY, account TEXT NOT NULL, recipient TEXT NOT NULL, amount TEXT NOT NULL, at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS gifts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, amount TEXT NOT NULL, at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS proposals (
     id TEXT PRIMARY KEY, account TEXT NOT NULL, agent TEXT NOT NULL, proposedBy TEXT NOT NULL, task TEXT NOT NULL,
     budget TEXT NOT NULL, maxPayment TEXT NOT NULL, durationLedgers INTEGER NOT NULL, recipients TEXT NOT NULL,
@@ -371,6 +373,22 @@ export class Store {
     return this.#all("SELECT * FROM withdrawals WHERE account = ? ORDER BY at DESC", account).map(
       (row) => ({ ...row, amount: BigInt(row.amount as string) }) as unknown as Withdrawal,
     );
+  }
+
+  /** Notes that test money is about to go to an account, before it is sent, so two at once cannot overspend. */
+  reserveGift(account: string, amount: bigint, at: string): number {
+    const result = this.#db.prepare("INSERT INTO gifts (account, amount, at) VALUES (?, ?, ?)").run(account, amount.toString(), at);
+    return Number(result.lastInsertRowid);
+  }
+
+  /** Takes a reservation back, when the money could not be sent. */
+  releaseGift(id: number): void {
+    this.#db.prepare("DELETE FROM gifts WHERE id = ?").run(id);
+  }
+
+  /** Test money given (or reserved) since a time, as an ISO string. */
+  giftedSince(since: string): bigint {
+    return this.#all("SELECT amount FROM gifts WHERE at >= ?", since).reduce((sum, row) => sum + BigInt(row.amount as string), 0n);
   }
 
   addSigner(signer: SignerRecord): void {
