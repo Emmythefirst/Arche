@@ -233,6 +233,50 @@ export function Agents({ v }: { v: View }) {
                   )}
                 </>
               )}
+              {v.ag.connect && (
+                <div style={{ marginTop: v.ag.hasConn ? "18px" : "14px", paddingTop: v.ag.hasConn ? "16px" : "0", borderTop: v.ag.hasConn ? "1px solid var(--line)" : "0" }}>
+                  <p style={{ fontSize: "14px", fontWeight: "500", color: "var(--ink2)" }}>
+                    {v.ag.hasConn ? "Connect it again, or another assistant" : "Add Arche to your assistant"}
+                  </p>
+                  <ol style={{ margin: "10px 0 0", padding: "0 0 0 18px", display: "flex", flexDirection: "column", gap: "12px", fontSize: "14px", lineHeight: "20px", color: "var(--ink)" }}>
+                    <li>
+                      Run this in a terminal.
+                      <div style={{ marginTop: "6px", display: "flex", gap: "8px", alignItems: "stretch" }}>
+                        <code
+                          className="mono"
+                          style={{ flex: "1", minWidth: "0", fontSize: "12px", lineHeight: "18px", background: "var(--s50)", color: "var(--s800)", borderRadius: "10px", padding: "9px 12px", overflowWrap: "anywhere" }}
+                        >
+                          {v.ag.connect.command}
+                        </code>
+                        <button type="button" className="btn btn-s" onClick={v.ag.connect.copyCommand} aria-label="Copy the command">
+                          Copy
+                        </button>
+                      </div>
+                    </li>
+                    <li>
+                      In Claude Code, type <span className="mono">/mcp</span>, choose <span className="mono">arche</span> and sign in.
+                    </li>
+                    <li>Allow it on the page that opens. Then press New mandate and pick it as the agent.</li>
+                  </ol>
+                  <div style={{ marginTop: "14px", borderTop: "1px solid var(--line)", paddingTop: "12px" }}>
+                    <p style={{ fontSize: "13px", color: "var(--sub)" }}>Server address</p>
+                    <div style={{ marginTop: "6px", display: "flex", gap: "8px", alignItems: "stretch" }}>
+                      <code
+                        className="mono"
+                        style={{ flex: "1", minWidth: "0", fontSize: "12px", lineHeight: "18px", background: "var(--s50)", color: "var(--s800)", borderRadius: "10px", padding: "9px 12px", overflowWrap: "anywhere" }}
+                      >
+                        {v.ag.connect.url}
+                      </code>
+                      <button type="button" className="btn btn-s" onClick={v.ag.connect.copyUrl} aria-label="Copy the server address">
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+                  <p style={{ marginTop: "8px", fontSize: "13px", lineHeight: "18px", color: "var(--sub)" }}>
+                    Use the address as shown: the sign-in is tied to it.
+                  </p>
+                </div>
+              )}
               {v.ag.noConn && (
                 <>
                   <p style={{ marginTop: "10px", fontSize: "14px", lineHeight: "20px", color: "var(--sub)" }}>

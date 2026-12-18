@@ -54,7 +54,7 @@ claude mcp add --transport http arche http://localhost:3000/mcp
 claude mcp login arche      # or /mcp inside Claude Code
 ```
 
-The browser opens a consent page. Allow it, then in the app create a mandate and pick the assistant as its agent, and ask the assistant something like *"Use Arche: what can you buy, and get me the uptime signals."* Use `localhost`, not `127.0.0.1`: tokens are issued for that exact address (`ARCHE_PUBLIC_URL` changes it).
+(The app's **Agents** tab, on the assistant's tab, shows these steps with copy buttons for the command and the address.) The browser opens a consent page. Allow it, then in the app create a mandate and pick the assistant as its agent, and ask the assistant something like *"Use Arche: what can you buy, and get me the uptime signals."* Use `localhost`, not `127.0.0.1`: tokens are issued for that exact address (`ARCHE_PUBLIC_URL` changes it).
 
 | Tool | What it does |
 |---|---|

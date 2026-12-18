@@ -376,6 +376,21 @@ export function buildView(app: Dashboard) {
   const shownName = assistant ? linkName : (agent?.name ?? "Agent");
   const idle = assistant && !link?.connected;
   const hasConn = assistant && !!link && (link.connected || link.revoked);
+  const copy = (text: string, done: string) =>
+    void navigator.clipboard.writeText(text).then(
+      () => app.say(done),
+      () => app.say("Could not copy. Select the text and copy it yourself."),
+    );
+  // What the owner needs to add Arche to an assistant: shown on the assistant's tab, whatever its state.
+  const connect =
+    assistant && link
+      ? {
+          url: link.url,
+          command: `claude mcp add --transport http arche ${link.url}`,
+          copyUrl: () => copy(link.url, "Server address copied."),
+          copyCommand: () => copy(`claude mcp add --transport http arche ${link.url}`, "Command copied. Paste it in a terminal."),
+        }
+      : null;
   const ag = {
     name: shownName,
     role: assistant ? "Assistant connected through MCP" : (agent?.role ?? ""),
@@ -396,7 +411,8 @@ export function buildView(app: Dashboard) {
     freezeCls: frozen ? "btn btn-s" : "btn btn-do",
     key: agent ? short(agent.address) : "None yet",
     hasConn,
-    noConn: !hasConn,
+    connect,
+    noConn: !hasConn && !connect,
     connNote: !assistant
       ? `${shownName} is not an assistant. None is connected to it.`
       : link
