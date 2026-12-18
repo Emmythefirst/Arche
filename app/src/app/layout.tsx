@@ -6,7 +6,8 @@ export const viewport: Viewport = { themeColor: "#445941" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      {/* Browser extensions such as Grammarly add attributes to the body before React loads. */}
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }
