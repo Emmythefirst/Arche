@@ -85,6 +85,16 @@ export interface LiveInfo {
   message: string;
 }
 
+/** One way into Arche that the owner allowed: an assistant that signed in, or an access token. */
+export interface ConnectionInfo {
+  id: string;
+  name: string;
+  kind: "signed-in" | "token";
+  connectedAt: string;
+  lastUsedAt: string | null;
+  revoked: boolean;
+}
+
 /** An assistant connected through MCP, and the key it spends with. */
 export interface AssistantInfo {
   address: string;
@@ -96,6 +106,8 @@ export interface AssistantInfo {
   connected: boolean;
   /** It was connected once, and every connection has since been revoked. */
   revoked: boolean;
+  /** Everything connected, newest first. All of it spends with the one key. */
+  connections: ConnectionInfo[];
 }
 
 /** A mandate an assistant suggests, waiting for the owner. */

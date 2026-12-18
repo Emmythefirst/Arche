@@ -35,6 +35,8 @@ export interface State {
   /** The mandate the New mandate dialog is replacing, if it is changing one. */
   changing: number | null;
   /** The access token being made, and the one just made (shown once). */
+  /** Which assistant's steps the Agents screen shows. */
+  connectTab: "claude" | "chatgpt" | "other";
   tokenName: string;
   tokenDays: number;
   newToken: string;
@@ -61,7 +63,7 @@ export interface State {
 
 const DISMISSED = "arche.dismissedWarnings";
 /** These only take something away, so there is nothing to sign. */
-const UNSIGNED = new Set(["reject-request", "reject-proposal", "revoke-assistant", "create-access-token"]);
+const UNSIGNED = new Set(["reject-request", "reject-proposal", "revoke-assistant", "revoke-connection", "create-access-token"]);
 const POLL_MS = 2_500;
 export const DURATIONS = { 1: 720, 6: 4_320, 24: 17_280, 168: 120_960 } as const;
 
@@ -85,6 +87,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     create: false,
     signingC: false,
     changing: null,
+    connectTab: "claude",
     tokenName: "",
     tokenDays: 30,
     newToken: "",

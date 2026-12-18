@@ -382,15 +382,52 @@ export function buildView(app: Dashboard) {
       () => app.say(done),
       () => app.say("Could not copy. Select the text and copy it yourself."),
     );
-  // What the owner needs to add Arche to an assistant: shown on the assistant's tab, whatever its state.
+  // What the owner needs to add Arche to an assistant, and what is connected: shown on the assistant's tab.
+  const LOCAL = ["localhost", "127.0.0.1", "[::1]"];
+  const connections = link
+    ? [...link.connections.filter((c) => !c.revoked), ...link.connections.filter((c) => c.revoked).slice(0, 3)].map((c) => ({
+        id: c.id,
+        name: c.name,
+        revoked: c.revoked,
+        detail: c.revoked
+          ? "Revoked"
+          : `${c.kind === "token" ? "Access token" : "Signed in"} · connected ${when(c.connectedAt, data.now)} · ${
+              c.lastUsedAt ? `last used ${when(c.lastUsedAt, data.now)}` : "not used yet"
+            }`,
+        revoke: () => void app.act("revoke-connection", { id: c.id }, `${c.name} was revoked. Its next call fails with “connection revoked”.`),
+      }))
+    : [];
+  const liveCount = link ? link.connections.filter((c) => !c.revoked).length : 0;
+  const choices = [
+    { id: "claude", label: "Claude Code" },
+    { id: "chatgpt", label: "ChatGPT" },
+    { id: "other", label: "Other app" },
+  ] as const;
   const connect =
     assistant && link
       ? {
           url: link.url,
           command: `claude mcp add --transport http arche ${link.url}`,
+          snippet: JSON.stringify({ mcpServers: { arche: { url: link.url } } }, null, 2),
+          // ChatGPT's servers call Arche from the internet, which cannot reach this machine.
+          local: LOCAL.includes(new URL(link.url).hostname),
+          tab: S.connectTab,
+          tabs: choices.map((choice) => ({
+            id: choice.id,
+            label: choice.label,
+            cls: S.connectTab === choice.id ? "on" : "",
+            pick: () => set({ connectTab: choice.id }),
+          })),
           copyUrl: () => copy(link.url, "Server address copied."),
           copyCommand: () => copy(`claude mcp add --transport http arche ${link.url}`, "Command copied. Paste it in a terminal."),
-          // For apps that cannot sign in with OAuth, such as xAI's API tool or a bot.
+          copySnippet: () => copy(JSON.stringify({ mcpServers: { arche: { url: link.url } } }, null, 2), "Config copied."),
+          connections,
+          noConnections: connections.length === 0,
+          liveCount,
+          // All connections spend with the one assistant key, so they share its mandates.
+          shared: liveCount > 1,
+          revokeAll: () => void app.act("revoke-assistant", {}, "Every connection was revoked."),
+          // For apps that cannot sign in with OAuth, such as a bot or a script.
           tokenName: S.tokenName,
           setTokenName: (event: { target: { value: string } }) => set({ tokenName: event.target.value }),
           tokenDays: S.tokenDays,
@@ -431,14 +468,6 @@ export function buildView(app: Dashboard) {
   };
   const agentRules = new Set(data.mandates.filter((m) => m.agent === agent?.address).map((m) => m.id));
   const agWarns = warnings.filter((w) => agentRules.has(w.mandateId!)).map(warningView);
-  const scope = data.mandates
-    .filter((m) => m.agent === link?.address && m.status === "active" && m.kind === "mandate")
-    .map((m) => m.name);
-  const connText = link?.revoked
-    ? "Revoked"
-    : `Connected ${link?.connectedAt ? when(link.connectedAt, data.now) : ""} · ${
-        link?.lastUsedAt ? `last used ${when(link.lastUsedAt, data.now)}` : "not used yet"
-      } · scope: ${scope.join(", ") || "no running mandate"}`;
 
   // Dry run, against real mandates: an approval allows only its one payment.
   const mandatesOnly = data.mandates.filter((m) => m.kind === "mandate");
@@ -858,16 +887,6 @@ export function buildView(app: Dashboard) {
         freeze ? `${agent.name} is frozen. Its next payment will be refused.` : `${agent.name} is unfrozen.`,
       );
     },
-    connName: linkName,
-    connText,
-    revoked: !!link?.revoked,
-    revokeLabel: link?.revoked ? "Reconnect" : "Revoke",
-    revokeStyle: link?.revoked ? "color:var(--ink2);border-color:#CDD4C9" : "",
-    toggleRevoke: () => {
-      if (link?.revoked) return app.say(`Ask ${linkName} to connect again to restore access.`);
-      void app.act("revoke-assistant", {}, `${linkName}’s connection was revoked.`);
-    },
-
     // Dry run.
     dryM: dryMandate?.id ?? "",
     dryS: dryService?.address ?? "",

@@ -216,6 +216,14 @@ function assistantInfo(address: string): AssistantInfo {
     lastUsedAt: used.at(-1) ?? null,
     connected: live.length > 0,
     revoked: grants.length > 0 && live.length === 0,
+    connections: grants.map((grant) => ({
+      id: grant.id,
+      name: grant.clientName,
+      kind: grant.clientId === "access-token" ? ("token" as const) : ("signed-in" as const),
+      connectedAt: grant.createdAt,
+      lastUsedAt: grant.lastUsedAt,
+      revoked: grant.revokedAt !== null,
+    })),
   };
 }
 

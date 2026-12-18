@@ -1,6 +1,5 @@
 // The design's markup for this part of the app.
 import { Fragment } from "react";
-import { inlineStyle } from "./inline-style";
 import type { View } from "../view";
 
 export function Agents({ v }: { v: View }) {
@@ -190,76 +189,47 @@ export function Agents({ v }: { v: View }) {
                 <h3 style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", color: "var(--ink2)" }}>
                   Connected assistants
                 </h3>
-                {v.ag.hasConn && !v.revoked && <span className="badge b-ok">Connected</span>}
+                {v.ag.connect && v.ag.connect.liveCount > 0 && <span className="badge b-ok">{v.ag.connect.liveCount} connected</span>}
               </div>
-              {v.ag.hasConn && (
-                <>
-                  <div
-                    style={{
-                      marginTop: "14px",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      gap: "12px",
-                      alignItems: "center",
-                    }}
-                  >
-                    <div>
-                      <p style={{ fontSize: "14px", fontWeight: "500", color: "var(--ink2)" }}>{v.connName}</p>
-                      <p style={{ fontSize: "13px", color: "var(--sub)" }}>
-                        <span className="sc-interp">{v.connText}</span>
-                      </p>
-                    </div>
-                    <button type="button" className="btn btn-do" onClick={v.toggleRevoke} style={inlineStyle(v.revokeStyle)}>
-                      <span className="sc-interp">{v.revokeLabel}</span>
-                    </button>
-                  </div>
-                  {v.revoked && (
-                    <>
-                      <p
-                        className="scr"
-                        style={{
-                          marginTop: "12px",
-                          fontSize: "13px",
-                          lineHeight: "18px",
-                          color: "#B42318",
-                          background: "#FFE8E6",
-                          borderRadius: "10px",
-                          padding: "10px 12px",
-                        }}
-                      >
-                        Any further call from {v.connName} now fails with “connection revoked”.
-                      </p>
-                    </>
-                  )}
-                </>
-              )}
               {v.ag.connect && (
-                <div style={{ marginTop: v.ag.hasConn ? "18px" : "14px", paddingTop: v.ag.hasConn ? "16px" : "0", borderTop: v.ag.hasConn ? "1px solid var(--line)" : "0" }}>
-                  <p style={{ fontSize: "14px", fontWeight: "500", color: "var(--ink2)" }}>
-                    {v.ag.hasConn ? "Connect it again, or another assistant" : "Add Arche to your assistant"}
-                  </p>
-                  <ol style={{ margin: "10px 0 0", padding: "0 0 0 18px", display: "flex", flexDirection: "column", gap: "12px", fontSize: "14px", lineHeight: "20px", color: "var(--ink)" }}>
-                    <li>
-                      Run this in a terminal.
-                      <div style={{ marginTop: "6px", display: "flex", gap: "8px", alignItems: "stretch" }}>
-                        <code
-                          className="mono"
-                          style={{ flex: "1", minWidth: "0", fontSize: "12px", lineHeight: "18px", background: "var(--s50)", color: "var(--s800)", borderRadius: "10px", padding: "9px 12px", overflowWrap: "anywhere" }}
-                        >
-                          {v.ag.connect.command}
-                        </code>
-                        <button type="button" className="btn btn-s" onClick={v.ag.connect.copyCommand} aria-label="Copy the command">
-                          Copy
-                        </button>
+                <>
+                  {v.ag.connect.noConnections && (
+                    <p style={{ marginTop: "10px", fontSize: "14px", lineHeight: "20px", color: "var(--sub)" }}>
+                      Nothing is connected yet. Add Arche to an assistant below.
+                    </p>
+                  )}
+                  <div style={{ marginTop: "6px" }}>
+                    {v.ag.connect.connections.map((c) => (
+                      <div
+                        key={c.id}
+                        style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center", padding: "12px 0", borderTop: "1px solid var(--line)" }}
+                      >
+                        <div style={{ minWidth: "0" }}>
+                          <p style={{ fontSize: "14px", fontWeight: "500", color: c.revoked ? "var(--sub)" : "var(--ink2)", overflowWrap: "anywhere" }}>{c.name}</p>
+                          <p style={{ fontSize: "13px", color: "var(--sub)" }}>{c.detail}</p>
+                        </div>
+                        {!c.revoked && (
+                          <button type="button" className="btn btn-do" onClick={c.revoke} aria-label={`Revoke ${c.name}`}>
+                            Revoke
+                          </button>
+                        )}
                       </div>
-                    </li>
-                    <li>
-                      In Claude Code, type <span className="mono">/mcp</span>, choose <span className="mono">arche</span> and sign in.
-                    </li>
-                    <li>Allow it on the page that opens. Then press New mandate and pick it as the agent.</li>
-                  </ol>
-                  <div style={{ marginTop: "14px", borderTop: "1px solid var(--line)", paddingTop: "12px" }}>
-                    <p style={{ fontSize: "13px", color: "var(--sub)" }}>Server address</p>
+                    ))}
+                  </div>
+                  {v.ag.connect.shared && (
+                    <div style={{ marginTop: "4px", display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center" }}>
+                      <p style={{ fontSize: "13px", lineHeight: "18px", color: "var(--sub)" }}>
+                        All of these spend with one key, so they share its mandates.
+                      </p>
+                      <button type="button" className="btn btn-s" onClick={v.ag.connect.revokeAll}>
+                        Revoke all
+                      </button>
+                    </div>
+                  )}
+
+                  <div style={{ marginTop: "18px", paddingTop: "16px", borderTop: "1px solid var(--line)" }}>
+                    <p style={{ fontSize: "14px", fontWeight: "500", color: "var(--ink2)" }}>Add Arche to an assistant</p>
+                    <p style={{ marginTop: "10px", fontSize: "13px", color: "var(--sub)" }}>Server address</p>
                     <div style={{ marginTop: "6px", display: "flex", gap: "8px", alignItems: "stretch" }}>
                       <code
                         className="mono"
@@ -271,58 +241,127 @@ export function Agents({ v }: { v: View }) {
                         Copy
                       </button>
                     </div>
-                  </div>
-                  <p style={{ marginTop: "8px", fontSize: "13px", lineHeight: "18px", color: "var(--sub)" }}>
-                    Use the address as shown: the sign-in is tied to it. ChatGPT and other assistants on a website connect from
-                    the internet, so they need this address to be public (see the README).
-                  </p>
-                  <div style={{ marginTop: "16px", borderTop: "1px solid var(--line)", paddingTop: "14px" }}>
-                    <p style={{ fontSize: "14px", fontWeight: "500", color: "var(--ink2)" }}>An app that cannot sign in</p>
-                    <p style={{ marginTop: "4px", fontSize: "13px", lineHeight: "18px", color: "var(--sub)" }}>
-                      Grok’s API, bots and similar send a fixed token instead. It spends only inside this assistant’s mandates, and
-                      Revoke ends it too.
+                    <p style={{ marginTop: "6px", fontSize: "13px", lineHeight: "18px", color: "var(--sub)" }}>
+                      Every assistant needs this. Use it exactly as shown.
                     </p>
-                    <div style={{ marginTop: "10px", display: "flex", gap: "8px" }}>
-                      <input
-                        className="inp"
-                        style={{ flex: "1", minWidth: "0" }}
-                        placeholder="Name, for example Grok"
-                        maxLength={40}
-                        value={v.ag.connect.tokenName}
-                        onChange={v.ag.connect.setTokenName}
-                        aria-label="Name of the access token"
-                      />
-                      <select className="inp" style={{ width: "auto" }} value={v.ag.connect.tokenDays} onChange={v.ag.connect.setTokenDays} aria-label="How long it lasts">
-                        <option value={7}>7 days</option>
-                        <option value={30}>30 days</option>
-                        <option value={90}>90 days</option>
-                      </select>
-                    </div>
-                    <button type="button" className="btn btn-s" style={{ marginTop: "8px" }} onClick={v.ag.connect.makeToken}>
-                      Create access token
-                    </button>
-                    {v.ag.connect.newToken && (
-                      <div className="scr" style={{ marginTop: "12px", background: "var(--s50)", borderRadius: "12px", padding: "12px" }}>
-                        <p style={{ fontSize: "13px", fontWeight: "500", color: "var(--s800)" }}>Copy it now. It is shown once.</p>
-                        <div style={{ marginTop: "8px", display: "flex", gap: "8px", alignItems: "stretch" }}>
-                          <code className="mono" style={{ flex: "1", minWidth: "0", fontSize: "12px", lineHeight: "18px", overflowWrap: "anywhere", color: "var(--s800)" }}>
-                            {v.ag.connect.newToken}
-                          </code>
-                          <button type="button" className="btn btn-s" onClick={v.ag.connect.copyToken} aria-label="Copy the token">
-                            Copy
-                          </button>
-                        </div>
-                        <p style={{ marginTop: "8px", fontSize: "13px", lineHeight: "18px", color: "var(--ink)" }}>
-                          Send it as <span className="mono">Authorization: Bearer …</span> to the server address. In xAI’s remote MCP tool it
-                          goes in the <span className="mono">authorization</span> field.
-                        </p>
-                        <button type="button" className="btn btn-g" style={{ marginTop: "6px" }} onClick={v.ag.connect.hideToken}>
-                          I have copied it
+
+                    <div className="seg" role="group" aria-label="Which assistant" style={{ marginTop: "14px" }}>
+                      {v.ag.connect.tabs.map((tab) => (
+                        <button key={tab.id} type="button" className={tab.cls} onClick={tab.pick} aria-pressed={tab.cls === "on"}>
+                          {tab.label}
                         </button>
+                      ))}
+                    </div>
+
+                    {v.ag.connect.tab === "claude" && (
+                      <ol style={{ margin: "14px 0 0", padding: "0 0 0 18px", display: "flex", flexDirection: "column", gap: "12px", fontSize: "14px", lineHeight: "20px", color: "var(--ink)" }}>
+                        <li>
+                          Run this in a terminal.
+                          <div style={{ marginTop: "6px", display: "flex", gap: "8px", alignItems: "stretch" }}>
+                            <code
+                            className="mono"
+                            style={{ flex: "1", minWidth: "0", fontSize: "12px", lineHeight: "18px", background: "var(--s50)", color: "var(--s800)", borderRadius: "10px", padding: "9px 12px", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}
+                          >
+                              {v.ag.connect.command}
+                            </code>
+                            <button type="button" className="btn btn-s" onClick={v.ag.connect.copyCommand} aria-label="Copy the command">
+                              Copy
+                            </button>
+                          </div>
+                        </li>
+                        <li>
+                          In Claude Code, type <span className="mono">/mcp</span>, choose <span className="mono">arche</span> and sign in.
+                        </li>
+                        <li>Allow it on the page that opens. Then press New mandate and pick it as the agent.</li>
+                      </ol>
+                    )}
+
+                    {v.ag.connect.tab === "chatgpt" && (
+                      <>
+                        {v.ag.connect.local && (
+                          <p
+                            style={{ marginTop: "14px", fontSize: "13px", lineHeight: "18px", color: "#8A4B00", background: "#FFF1D6", borderRadius: "10px", padding: "10px 12px" }}
+                          >
+                            ChatGPT connects from the internet, so it cannot reach an address on this computer. Host the app, or use a tunnel,
+                            and set <span className="mono">ARCHE_PUBLIC_URL</span> first. The README has the steps.
+                          </p>
+                        )}
+                        <ol style={{ margin: "14px 0 0", padding: "0 0 0 18px", display: "flex", flexDirection: "column", gap: "12px", fontSize: "14px", lineHeight: "20px", color: "var(--ink)" }}>
+                          <li>In ChatGPT open Settings, then Apps &amp; Connectors, then Advanced settings, and turn on Developer mode.</li>
+                          <li>Back in Apps &amp; Connectors choose Create. Name it Arche, paste the server address and pick OAuth.</li>
+                          <li>Allow it on the page that opens. Then press New mandate and pick it as the agent.</li>
+                        </ol>
+                      </>
+                    )}
+
+                    {v.ag.connect.tab === "other" && (
+                      <div style={{ marginTop: "14px", display: "flex", flexDirection: "column", gap: "16px", fontSize: "14px", lineHeight: "20px", color: "var(--ink)" }}>
+                        <div>
+                          <p style={{ fontWeight: "500", color: "var(--ink2)" }}>Apps that sign in themselves</p>
+                          <p style={{ marginTop: "2px", fontSize: "13px", lineHeight: "18px", color: "var(--sub)" }}>
+                            Cursor, VS Code and similar. Paste the server address, or add this to their config file.
+                          </p>
+                          <div style={{ marginTop: "6px", display: "flex", gap: "8px", alignItems: "stretch" }}>
+                            <code
+                            className="mono"
+                            style={{ flex: "1", minWidth: "0", fontSize: "12px", lineHeight: "18px", background: "var(--s50)", color: "var(--s800)", borderRadius: "10px", padding: "9px 12px", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}
+                          >
+                              {v.ag.connect.snippet}
+                            </code>
+                            <button type="button" className="btn btn-s" onClick={v.ag.connect.copySnippet} aria-label="Copy the config">
+                              Copy
+                            </button>
+                          </div>
+                        </div>
+                        <div>
+                          <p style={{ fontWeight: "500", color: "var(--ink2)" }}>Apps that cannot sign in</p>
+                          <p style={{ marginTop: "2px", fontSize: "13px", lineHeight: "18px", color: "var(--sub)" }}>
+                            A bot or a script sends a fixed token instead. It spends only inside this assistant’s mandates, and Revoke ends it
+                            too.
+                          </p>
+                          <div style={{ marginTop: "8px", display: "flex", gap: "8px" }}>
+                            <input
+                              className="inp"
+                              style={{ flex: "1", minWidth: "0" }}
+                              placeholder="A name for it"
+                              maxLength={40}
+                              value={v.ag.connect.tokenName}
+                              onChange={v.ag.connect.setTokenName}
+                              aria-label="Name of the access token"
+                            />
+                            <select className="inp" style={{ width: "auto" }} value={v.ag.connect.tokenDays} onChange={v.ag.connect.setTokenDays} aria-label="How long it lasts">
+                              <option value={7}>7 days</option>
+                              <option value={30}>30 days</option>
+                              <option value={90}>90 days</option>
+                            </select>
+                          </div>
+                          <button type="button" className="btn btn-s" style={{ marginTop: "8px" }} onClick={v.ag.connect.makeToken}>
+                            Create access token
+                          </button>
+                          {v.ag.connect.newToken && (
+                            <div className="scr" style={{ marginTop: "12px", background: "var(--s50)", borderRadius: "12px", padding: "12px" }}>
+                              <p style={{ fontSize: "13px", fontWeight: "500", color: "var(--s800)" }}>Copy it now. It is shown once.</p>
+                              <div style={{ marginTop: "8px", display: "flex", gap: "8px", alignItems: "stretch" }}>
+                                <code className="mono" style={{ flex: "1", minWidth: "0", fontSize: "12px", lineHeight: "18px", overflowWrap: "anywhere", color: "var(--s800)" }}>
+                                  {v.ag.connect.newToken}
+                                </code>
+                                <button type="button" className="btn btn-s" onClick={v.ag.connect.copyToken} aria-label="Copy the token">
+                                  Copy
+                                </button>
+                              </div>
+                              <p style={{ marginTop: "8px", fontSize: "13px", lineHeight: "18px", color: "var(--ink)" }}>
+                                Send it as <span className="mono">Authorization: Bearer …</span> to the server address.
+                              </p>
+                              <button type="button" className="btn btn-g" style={{ marginTop: "6px" }} onClick={v.ag.connect.hideToken}>
+                                I have copied it
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
-                </div>
+                </>
               )}
               {v.ag.noConn && (
                 <>

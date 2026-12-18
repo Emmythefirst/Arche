@@ -242,6 +242,12 @@ export function unsignedAction(
           throw new BadRequest((error as Error).message);
         }
       };
+    case "revoke-connection":
+      return () => {
+        const grant = oauthStore().grant(String(params.id));
+        if (!grant) throw new BadRequest("Unknown connection");
+        oauthStore().revokeGrant(grant.id, now());
+      };
     case "revoke-assistant":
       return () => {
         for (const grant of oauthStore().grants()) oauthStore().revokeGrant(grant.id, now());
