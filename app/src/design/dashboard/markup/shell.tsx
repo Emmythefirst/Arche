@@ -59,6 +59,27 @@ export function Shell({ v }: { v: View }) {
             >
               <span className="sc-interp">{v.signerActionLabel}</span>
             </button>
+            {v.passkeyStart && (
+              <span style={{ display: "block", marginTop: "6px" }}>
+                <button
+                  type="button"
+                  className="btn btn-p"
+                  style={{ width: "100%", height: "32px", fontSize: "12px" }}
+                  disabled={v.passkeyBusy}
+                  onClick={v.createPasskeyAccount}
+                >
+                  Create account with a passkey
+                </button>
+                <button
+                  type="button"
+                  style={{ border: "0", background: "none", padding: "6px 0 0", color: "var(--s700)", textDecoration: "underline", fontSize: "12px" }}
+                  disabled={v.passkeyBusy}
+                  onClick={v.signInPasskey}
+                >
+                  Sign in with a passkey
+                </button>
+              </span>
+            )}
             {v.signerProblem && (
               <p role="alert" style={{ marginTop: "4px", color: "#B42318" }}>
                 {v.signerProblem}

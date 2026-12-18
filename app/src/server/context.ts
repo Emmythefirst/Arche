@@ -9,8 +9,10 @@ import { shortAddress } from "@arche/backend/format";
 import { assistantKey, assistantName } from "./oauth";
 
 // Kept on globalThis so that reloading in development does not reopen them.
-const shared = globalThis as unknown as { arche?: { store: Store; indexedAt: number; indexing?: Promise<void> } };
-const state = () => (shared.arche ??= { store: openStore(), indexedAt: 0 });
+const shared = globalThis as unknown as {
+  arche?: { store: Store; indexedAt: Map<string, number>; indexing: Map<string, Promise<void> | undefined> };
+};
+const state = () => (shared.arche ??= { store: openStore(), indexedAt: new Map(), indexing: new Map() });
 
 export const store = (): Store => state().store;
 export const registry = () => loadRegistry();
@@ -19,20 +21,22 @@ export function deployment(): Deployment | undefined {
   return readDeployment();
 }
 
-/** Reads new payments from testnet, at most once every few seconds. */
+/** Reads new payments from testnet, for one account, at most once every few seconds. */
 export async function refreshPayments(current: Deployment): Promise<void> {
   const shared = state();
-  if (Date.now() - shared.indexedAt < 6_000) return shared.indexing;
-  shared.indexedAt = Date.now();
-  shared.indexing = indexPayments(current, shared.store).then(
+  const account = current.contracts.account.id;
+  if (Date.now() - (shared.indexedAt.get(account) ?? 0) < 6_000) return shared.indexing.get(account);
+  shared.indexedAt.set(account, Date.now());
+  const reading = indexPayments(current, shared.store).then(
     () => undefined,
     (error: unknown) => {
       // Stale receipts are better than none. The next request tries again.
       console.error("Could not read new payments:", error);
-      shared.indexedAt = 0;
+      shared.indexedAt.set(account, 0);
     },
   );
-  return shared.indexing;
+  shared.indexing.set(account, reading);
+  return reading;
 }
 
 /** The address in `name`'s key in .env, when there is one. */

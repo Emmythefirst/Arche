@@ -14,7 +14,8 @@ import { findWarnings } from "@arche/backend/warnings";
 import { mcpResource } from "@arche/backend/mcp/http";
 import type { AssistantInfo, RequestInfo, Snapshot } from "@/lib/snapshot";
 import { addressFromEnv, agentName, refreshPayments, registry, store } from "./context";
-import { demoAllowed, hasSession } from "./owner";
+import { passkeysAvailable } from "./accounts";
+import { demoAllowed, hasSession, passkeyAccount } from "./owner";
 import { assistantKey, assistantName, oauthStore, publicUrl } from "./oauth";
 import { liveInfo } from "./live";
 
@@ -67,6 +68,8 @@ function requestInfo(
 }
 
 export async function snapshot(current: Deployment, request: Request): Promise<Snapshot> {
+  // Someone signed in with a passkey sees their own account, with none of the app's demo parts.
+  const person = passkeyAccount(request);
   const { id: account, owner } = current.contracts.account;
   const now = Date.now();
   await refreshPayments(current);
@@ -106,8 +109,12 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
   });
 
   // Our own agent and the assistant are always listed; others once they have a mandate.
-  const assistant = assistantKey()?.publicKey();
-  const addresses = new Set([addressFromEnv("AGENT_SECRET"), ...overview.agents.map((agent) => agent.address), assistant]);
+  const assistant = person ? undefined : assistantKey()?.publicKey();
+  const addresses = new Set([
+    person ? undefined : addressFromEnv("AGENT_SECRET"),
+    ...overview.agents.map((agent) => agent.address),
+    assistant,
+  ]);
   const agents = [...addresses].flatMap((address) => {
     if (!address) return [];
     const ids = new Set(views.filter((view) => view.rule.terms?.agent === address).map((view) => view.rule.ruleId));
@@ -149,10 +156,12 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
 
   return {
     now,
-    owner,
-    ownerName: process.env.ARCHE_OWNER_NAME ?? "",
+    owner: person ? "" : owner,
+    ownerName: person ? "" : (process.env.ARCHE_OWNER_NAME ?? ""),
+    accountKind: person ? ("passkey" as const) : ("app" as const),
+    passkeys: passkeysAvailable(current),
     account,
-    demo: demoAllowed(current, request),
+    demo: person ? false : demoAllowed(current, request),
     signedIn: hasSession(request),
     balance: dollars(held),
     paused: overview.paused,
@@ -186,7 +195,7 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
       mandateId: ruleId,
     })),
     requests: requests.slice(0, 20).map((request) => requestInfo(request, views, receipts, now)),
-    live: liveInfo(),
+    live: person ? { running: false, step: 0, total: 0, message: "" } : liveInfo(),
     assistant: assistant ? assistantInfo(assistant) : null,
     proposals: store()
       .proposals(account)

@@ -26,6 +26,8 @@ const KEY_NAMES = [
   "AGENT_SECRET",
   // The key an assistant connected through MCP spends with, and nothing else.
   "ASSISTANT_SECRET",
+  // Pays the fees of people who sign in with a passkey, and gives each new account its test USDC.
+  "SPONSOR_SECRET",
   "FACILITATOR_SECRET",
   ...SHOPS.map((shop) => shop.key),
 ] as const;
@@ -127,6 +129,7 @@ await ensureFunded(keys.ASSISTANT_SECRET.publicKey());
 await ensureFunded(keys.FACILITATOR_SECRET.publicKey());
 for (const merchant of merchants) await ensureTrustline(merchant, await ensureFunded(merchant.publicKey()));
 await ensureUsdc(owner, ownerAccount);
+await ensureUsdc(keys.SPONSOR_SECRET, await ensureFunded(keys.SPONSOR_SECRET.publicKey()));
 
 // Our own list of the services we know, and how far.
 saveRegistry(SHOPS.map(({ key, name, trust, sells }) => ({ address: keys[key].publicKey(), name, trust, sells })));
@@ -135,5 +138,6 @@ const final = await horizon.loadAccount(owner.publicKey());
 console.log(`Owner: ${owner.publicKey()} (${usdcBalance(final)} USDC)`);
 console.log(`Agent: ${keys.AGENT_SECRET.publicKey()}`);
 console.log(`Facilitator: ${keys.FACILITATOR_SECRET.publicKey()}`);
+console.log(`Sponsor: ${keys.SPONSOR_SECRET.publicKey()}`);
 console.log(`Merchants: ${merchants.map((merchant) => merchant.publicKey()).join(", ")}`);
 console.log("Secret keys are in .env (testnet only, not committed).");

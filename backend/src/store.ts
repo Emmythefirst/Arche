@@ -75,6 +75,9 @@ const SCHEMA = `
     amount TEXT NOT NULL, ledger INTEGER NOT NULL, at TEXT NOT NULL,
     PRIMARY KEY (account, txHash));
   CREATE TABLE IF NOT EXISTS cursors (account TEXT PRIMARY KEY, ledger INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS accounts (
+    id TEXT PRIMARY KEY, credentialId TEXT NOT NULL UNIQUE, publicKey TEXT NOT NULL,
+    ledger INTEGER NOT NULL, createdAt TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS proposals (
     id TEXT PRIMARY KEY, account TEXT NOT NULL, agent TEXT NOT NULL, proposedBy TEXT NOT NULL, task TEXT NOT NULL,
     budget TEXT NOT NULL, maxPayment TEXT NOT NULL, durationLedgers INTEGER NOT NULL, recipients TEXT NOT NULL,
@@ -106,6 +109,19 @@ export interface ApprovalRequest {
   approvalRuleId: number | null;
   /** The approved payment, once the agent has made it. */
   txHash: string | null;
+}
+
+/** An account made for someone who signed up with a passkey. */
+export interface AccountRecord {
+  /** The smart account, `C...`. */
+  id: string;
+  /** The passkey's id, base64url. */
+  credentialId: string;
+  /** The passkey's public key, 65 bytes as hex. */
+  publicKey: string;
+  /** A ledger from just before it was created, where reading its payments can start. */
+  ledger: number;
+  createdAt: string;
 }
 
 export type ProposalStatus = "pending" | "approving" | "approved" | "rejected";
@@ -289,6 +305,24 @@ export class Store {
     this.#db
       .prepare("UPDATE requests SET approvalRuleId = COALESCE(?, approvalRuleId), txHash = COALESCE(?, txHash) WHERE id = ?")
       .run(approvalRuleId, txHash, id);
+  }
+
+  addAccount(account: AccountRecord): void {
+    this.#db
+      .prepare("INSERT INTO accounts VALUES (?, ?, ?, ?, ?)")
+      .run(account.id, account.credentialId, account.publicKey, account.ledger, account.createdAt);
+  }
+
+  account(id: string): AccountRecord | undefined {
+    return this.#all("SELECT * FROM accounts WHERE id = ?", id)[0] as unknown as AccountRecord | undefined;
+  }
+
+  accountByCredential(credentialId: string): AccountRecord | undefined {
+    return this.#all("SELECT * FROM accounts WHERE credentialId = ?", credentialId)[0] as unknown as AccountRecord | undefined;
+  }
+
+  accountCount(): number {
+    return (this.#db.prepare("SELECT COUNT(*) AS n FROM accounts").get() as { n: number }).n;
   }
 
   addProposal(proposal: Proposal): void {

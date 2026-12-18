@@ -2,7 +2,10 @@ import "server-only";
 import { cookieValue, isLocalHost } from "@arche/backend/owner-auth";
 import { Sessions } from "@arche/backend/oauth/signin";
 import type { Deployment } from "@arche/core";
-import { demoModeAvailable } from "./context";
+import type { AccountRecord } from "@arche/backend/store";
+import { sponsorKey } from "./accounts";
+import { demoModeAvailable, store } from "./context";
+import { publicUrl } from "./oauth";
 
 /**
  * Who counts as the owner for changes that need no transaction of their own,
@@ -30,5 +33,38 @@ export const hasSession = (request: Request): boolean => sessions().valid(sessio
 export const demoAllowed = (current: Deployment, request: Request): boolean =>
   demoModeAvailable(current) && isLocal(request);
 
+/**
+ * The owner of the app's own account: demo mode on this machine, or a wallet
+ * sign-in. A person signed in with a passkey owns their own account, not this one.
+ */
 export const ownerAuthorized = (current: Deployment, request: Request): boolean =>
-  demoAllowed(current, request) || hasSession(request);
+  demoAllowed(current, request) || (hasSession(request) && !sessions().account(sessionSecret(request), Date.now()));
+
+/** The cookie that holds a session: HttpOnly and same-site, and Secure on an https address. */
+export const sessionCookie = (value: string, seconds: number): string =>
+  `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${seconds}${publicUrl().startsWith("https:") ? "; Secure" : ""}`;
+
+/** The account of the person signed in with a passkey, if that is who this is. */
+export function passkeyAccount(request: Request): AccountRecord | undefined {
+  const id = sessions().account(sessionSecret(request), Date.now());
+  return id ? store().account(id) : undefined;
+}
+
+/**
+ * The account a request is about. The contracts are shared by everyone; the
+ * account is the signed-in person's own, or the app's own account for anyone
+ * else. For a passkey account the sponsor stands in as the address reads are
+ * made from, since a passkey has no Stellar account of its own.
+ */
+export function deploymentFor(base: Deployment, request: Request): Deployment {
+  const account = passkeyAccount(request);
+  const sponsor = sponsorKey();
+  if (!account || !sponsor) return base;
+  return {
+    ...base,
+    contracts: {
+      ...base.contracts,
+      account: { ...base.contracts.account, id: account.id, owner: sponsor.publicKey(), ledger: account.ledger, fundingTx: "" },
+    },
+  };
+}

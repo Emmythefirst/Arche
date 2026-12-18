@@ -176,3 +176,15 @@ Claude Code, ChatGPT and other apps need different clicks, so the Agents screen 
 ## 2026-12-18: a Dockerfile for hosting
 
 Keys come from environment variables, the records live in `/app/data` (a volume), and the server listens on every interface at `$PORT`. Hosting needs demo mode off. Because the app loads `.env` if one exists, the image excludes it.
+
+## 2026-12-18: accounts with a passkey, for everyone
+
+A real product cannot ask each person to import a key. The default is now a passkey: the device makes a P-256 key, its public half is the account's owner (`Signer::External(webauthn verifier, key)`), and each owner action is approved by the device signing the account's authorization digest. The verifier is OpenZeppelin's WebAuthn module in a small contract (`contracts/webauthn-verifier`); it receives the signature as the XDR of the assertion, requires the user-verified flag, and needs a low-S signature, which the server converts from the device's DER form. A Stellar wallet remains an option.
+
+The server pays the fee: the transaction's source is the sponsor key, and the passkey's signature is the only authority over the account. The browser never builds a transaction; the server builds it and sends back only the digest to approve, so a client cannot make the sponsor pay for something of its own choosing. A run waits (up to five minutes) for the browser's answer.
+
+An account's address is fixed by its passkey's id (the salt), so asking twice finds the same account. Sign-in is a server-checked WebAuthn assertion (right ceremony, a challenge issued here and used once, this website, user verified, valid signature) and gives an eight hour session tied to that account.
+
+The passkey belongs to a website (`rpId`). It is a setting and cannot change without stranding accounts, which is why backup signers matter. New accounts start with a little test USDC from the sponsor, rate limited, so a newcomer has something to try.
+
+Not yet: assistants for passkey accounts (the assistant key and its connections are still the app's own), and backup signers. Until assistants are per account, a passkey session cannot connect, revoke or create tokens for them, and cannot be used to authorize one.

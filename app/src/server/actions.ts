@@ -10,7 +10,7 @@ import {
   publicKeyBytes,
   toStroops,
 } from "@arche/core";
-import type { Deployment, OwnerFlow } from "@arche/core";
+import type { Deployment, OwnerAuthorizer, OwnerFlow } from "@arche/core";
 import { purchase } from "@arche/backend/purchase";
 import { requestState } from "@arche/backend/requests";
 import { addressFromEnv, store } from "./context";
@@ -83,13 +83,14 @@ interface Terms {
 }
 
 /** Adds a mandate to the account and records what it is for. */
-function addMandate(terms: Terms, deployment: Deployment, owner: string): Action {
+function addMandate(terms: Terms, deployment: Deployment, owner: string, authorizer?: OwnerAuthorizer): Action {
   const { task, name, agent, budget, maxPayment, durationLedgers, recipients } = terms;
   return {
     flow: createMandateFlow(
       deployment,
       { name, agentPublicKey: publicKeyBytes(agent), budget, maxPayment, recipients, durationLedgers },
       owner,
+      authorizer,
     ),
     done: (result) => {
       const { ruleId, validUntil, tx } = result as { ruleId: number; validUntil: number; tx: string };
@@ -108,7 +109,12 @@ function addMandate(terms: Terms, deployment: Deployment, owner: string): Action
   };
 }
 
-function createMandate(params: Record<string, unknown>, deployment: Deployment, owner: string): Action {
+function createMandate(
+  params: Record<string, unknown>,
+  deployment: Deployment,
+  owner: string,
+  authorizer?: OwnerAuthorizer,
+): Action {
   const task = text(params.task, "Task", 200);
   const name = params.name ? text(params.name, "Name", 20) : ruleName(task);
   const agent = address(params.agent, "Agent", "account");
@@ -122,11 +128,16 @@ function createMandate(params: Record<string, unknown>, deployment: Deployment, 
   if (recipients.length === 0) throw new BadRequest("Pick at least one service");
   if (recipients.length > 20) throw new BadRequest("A mandate can list at most 20 services");
 
-  return addMandate({ task, name, agent, budget, maxPayment, durationLedgers, recipients }, deployment, owner);
+  return addMandate({ task, name, agent, budget, maxPayment, durationLedgers, recipients }, deployment, owner, authorizer);
 }
 
 /** The owner's yes to what an assistant proposed, on exactly the terms shown. */
-function approveProposal(params: Record<string, unknown>, deployment: Deployment, owner: string): Action {
+function approveProposal(
+  params: Record<string, unknown>,
+  deployment: Deployment,
+  owner: string,
+  authorizer?: OwnerAuthorizer,
+): Action {
   const account = deployment.contracts.account.id;
   const proposal = store()
     .proposals(account)
@@ -135,7 +146,7 @@ function approveProposal(params: Record<string, unknown>, deployment: Deployment
   if (!store().moveProposal(proposal.id, "pending", "approving")) {
     throw new BadRequest("This draft has already been decided");
   }
-  const action = addMandate({ ...proposal, name: ruleName(proposal.task) }, deployment, owner);
+  const action = addMandate({ ...proposal, name: ruleName(proposal.task) }, deployment, owner, authorizer);
   return {
     flow: action.flow,
     abandon: () => void store().moveProposal(proposal.id, "approving", "pending"),
@@ -147,7 +158,12 @@ function approveProposal(params: Record<string, unknown>, deployment: Deployment
 }
 
 /** Allows one refused payment, then has our agent make it. */
-function approveRequest(params: Record<string, unknown>, deployment: Deployment, owner: string): Action {
+function approveRequest(
+  params: Record<string, unknown>,
+  deployment: Deployment,
+  owner: string,
+  authorizer?: OwnerAuthorizer,
+): Action {
   const account = deployment.contracts.account.id;
   const request = store().request(String(params.id));
   if (!request || request.account !== account) throw new BadRequest("Unknown request");
@@ -167,6 +183,7 @@ function approveRequest(params: Record<string, unknown>, deployment: Deployment,
         durationLedgers: APPROVAL_LEDGERS,
       },
       owner,
+      authorizer,
     ),
     abandon: () => void store().moveRequest(request.id, "approving", "pending", now()),
     done: async (result) => {
@@ -265,19 +282,24 @@ function rejectRequest(params: Record<string, unknown>, deployment: Deployment):
   }
 }
 
+/**
+ * `owner` is the transaction's source: the owner's own account, or whoever pays
+ * the fee when an `authorizer` (a passkey) approves instead.
+ */
 export function prepareAction(
   type: unknown,
   params: Record<string, unknown>,
   deployment: Deployment,
   owner: string,
+  authorizer?: OwnerAuthorizer,
 ): Action {
   switch (type) {
     case "create-mandate":
-      return createMandate(params, deployment, owner);
+      return createMandate(params, deployment, owner, authorizer);
     case "approve-request":
-      return approveRequest(params, deployment, owner);
+      return approveRequest(params, deployment, owner, authorizer);
     case "approve-proposal":
-      return approveProposal(params, deployment, owner);
+      return approveProposal(params, deployment, owner, authorizer);
     case "end-mandate": {
       const ruleId = Number(params.ruleId);
       // Rule 0 is the owner's own; ending it would lock the account.
@@ -285,15 +307,15 @@ export function prepareAction(
       // Done and ended early are the same on-chain: the rule is removed.
       const as = params.as === "done" ? "done" : "ended";
       return {
-        flow: endMandateFlow(deployment, ruleId, owner),
+        flow: endMandateFlow(deployment, ruleId, owner, authorizer),
         done: () => store().close(deployment.contracts.account.id, ruleId, as),
       };
     }
     case "pause":
-      return { flow: pauseFlow(deployment, params.paused === true, owner), done: () => {} };
+      return { flow: pauseFlow(deployment, params.paused === true, owner, authorizer), done: () => {} };
     case "freeze": {
       const agent = publicKeyBytes(address(params.agent, "Agent", "account"));
-      return { flow: freezeFlow(deployment, agent, params.frozen === true, owner), done: () => {} };
+      return { flow: freezeFlow(deployment, agent, params.frozen === true, owner, authorizer), done: () => {} };
     }
     default:
       throw new BadRequest("Unknown action");

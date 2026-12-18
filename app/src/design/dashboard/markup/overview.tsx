@@ -20,6 +20,7 @@ export function Overview({ v }: { v: View }) {
             gap: "16px",
           }}
         >
+          {v.showLive && (
           <div
             className="card"
             style={{
@@ -71,6 +72,7 @@ export function Overview({ v }: { v: View }) {
               )}
             </div>
           </div>
+          )}
           <div className="card" style={{ padding: "18px 22px 14px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "12px" }}>
               <p style={{ fontSize: "13px", color: "var(--sub)" }}>Latest payments, green paid and red refused</p>

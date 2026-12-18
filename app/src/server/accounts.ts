@@ -1,0 +1,70 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { instantiate, invoke, keyFromEnv, passkeySigner, toStroops, transfer, usdcHeld } from "@arche/core";
+import type { Deployment } from "@arche/core";
+import { Challenges } from "@arche/backend/passkey/challenges";
+import { RateLimit } from "@arche/backend/rate-limit";
+import { rpcServer } from "@arche/core";
+import { publicUrl } from "./oauth";
+
+/** The key that pays fees for people who sign in with a passkey, and funds new accounts. */
+export function sponsorKey() {
+  try {
+    return keyFromEnv("SPONSOR_SECRET");
+  } catch {
+    return undefined;
+  }
+}
+
+/** Passkeys work only where a sponsor key is set and the passkey verifier is deployed. */
+export const passkeysAvailable = (current: Deployment | undefined): boolean =>
+  !!current?.contracts.webauthnVerifier && !!sponsorKey();
+
+/**
+ * The website a passkey belongs to. It cannot change once people have made
+ * passkeys, so it is a setting: `ARCHE_RP_ID`, by default this app's own address.
+ */
+export const rpId = (): string => process.env.ARCHE_RP_ID?.trim() || new URL(publicUrl()).hostname;
+export const origins = (): string[] => [new URL(publicUrl()).origin];
+
+const shared = globalThis as unknown as { archePasskey?: { challenges: Challenges; signups: RateLimit } };
+const state = () =>
+  (shared.archePasskey ??= {
+    challenges: new Challenges(),
+    // Three accounts an hour from one address, a hundred a day from everywhere.
+    signups: new RateLimit(3, 100, 3_600_000),
+  });
+export const challenges = (): Challenges => state().challenges;
+export const mayCreateAccount = (who: string): boolean => state().signups.allow(who, Date.now());
+
+/** Test USDC a new account starts with. */
+const STARTING_USDC = () => toStroops(process.env.ARCHE_FAUCET_USDC?.trim() || "5");
+
+/**
+ * Creates the account for a new passkey, paid for by the sponsor. Its address is
+ * fixed by the passkey's id, so asking twice finds the same account.
+ */
+export async function createAccount(
+  current: Deployment,
+  credentialId: Uint8Array,
+  publicKey: Uint8Array,
+): Promise<{ id: string; ledger: number; funded: boolean }> {
+  const sponsor = sponsorKey()!;
+  const verifier = current.contracts.webauthnVerifier!.id;
+  const salt = createHash("sha256").update(Buffer.concat([Buffer.from("arche-account:"), credentialId])).digest();
+  const { sequence: ledger } = await rpcServer.getLatestLedger();
+  const created = await instantiate(sponsor, current.contracts.account.wasmHash, [passkeySigner(verifier, publicKey)], salt);
+
+  // A gift of test money, if the sponsor has it. A new account works without it.
+  let funded = false;
+  try {
+    const amount = STARTING_USDC();
+    if ((await usdcHeld(current, sponsor.publicKey(), sponsor.publicKey())) >= amount) {
+      await invoke(transfer(current.usdc, sponsor.publicKey(), created.id, amount), { source: sponsor });
+      funded = true;
+    }
+  } catch (error) {
+    console.error("Could not give the new account its test USDC:", error);
+  }
+  return { id: created.id, ledger, funded };
+}

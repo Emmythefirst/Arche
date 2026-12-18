@@ -1,5 +1,6 @@
 /** The Stellar wallet extension (Varial, formerly Freighter), and the loop that signs one owner action. Browser only. */
 import { getNetwork, isConnected, requestAccess, signTransaction } from "@stellar/freighter-api";
+import { approveWithPasskey } from "./passkey";
 
 const TESTNET = "Test SDF Network ; September 2015";
 const REMEMBERED = "arche.useWallet";
@@ -51,6 +52,11 @@ export interface Reply {
   error?: string;
   /** An access token the owner asked for. Shown once. */
   token?: string;
+  /** The action waits for the person's passkey: what to have it sign, and where. */
+  needs?: "passkey";
+  digest?: string;
+  credentialId?: string;
+  rpId?: string;
 }
 
 async function post(body: unknown): Promise<Reply> {
@@ -71,6 +77,12 @@ async function post(body: unknown): Promise<Reply> {
 export async function ownerAction(type: string, params: Record<string, unknown>, signer: string | null): Promise<Reply> {
   let reply = await post({ type, params, signer });
   while (!reply.done) {
+    if (reply.needs === "passkey") {
+      // The person touches their passkey; the server pays the fee and sends it.
+      const assertion = await approveWithPasskey(reply.digest!, reply.credentialId!, reply.rpId!);
+      reply = await post({ id: reply.id, assertion });
+      continue;
+    }
     const signed = await signTransaction(reply.xdr!, { networkPassphrase: TESTNET, address: signer! });
     if (signed.error) {
       await post({ id: reply.id, signedXdr: null });

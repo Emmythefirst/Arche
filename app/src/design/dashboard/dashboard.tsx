@@ -5,6 +5,7 @@
  * do; `view.ts` turns that into what the screens show; `markup/` is the design.
  */
 import { Component } from "react";
+import { createAccountWithPasskey, signInWithPasskey } from "@/lib/passkey";
 import { connectWallet, forgetWallet, ownerAction, signOut, walletRemembered } from "@/lib/wallet";
 import type { Reply } from "@/lib/wallet";
 import type { Snapshot } from "@/lib/snapshot";
@@ -32,6 +33,8 @@ export interface State {
   openR: string | null;
   create: boolean;
   signingC: boolean;
+  /** A passkey is being made or used to sign in. */
+  passkeyBusy: boolean;
   /** The mandate the New mandate dialog is replacing, if it is changing one. */
   changing: number | null;
   /** The access token being made, and the one just made (shown once). */
@@ -86,6 +89,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     openR: null,
     create: false,
     signingC: false,
+    passkeyBusy: false,
     changing: null,
     connectTab: "claude",
     tokenName: "",
@@ -284,7 +288,38 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
 
   /** The wallet if one is connected, otherwise the server in demo mode. */
   private signer(): string | null {
+    // Someone signed in with a passkey approves with it, whatever else is connected.
+    if (this.state.data?.accountKind === "passkey") return "passkey";
     return this.state.wallet ?? (this.state.data?.demo ? "demo" : null);
+  }
+
+  /** Makes an account with a passkey, or signs in with one. */
+  async passkey(how: "create" | "signin") {
+    if (this.state.passkeyBusy) return;
+    this.setState({ passkeyBusy: true, signerProblem: "" });
+    this.say(how === "create" ? "Creating your account… confirm with your device." : "Confirm with your device…");
+    try {
+      const result = how === "create" ? await createAccountWithPasskey() : await signInWithPasskey();
+      // Another account's screens must not linger while this one loads.
+      this.setState({ data: null });
+      await this.refresh();
+      const funded = "funded" in result && result.funded;
+      this.say(
+        how === "create"
+          ? `Your account is ready${funded ? ", with some test USDC to start" : ""}.`
+          : "Signed in with your passkey.",
+      );
+    } catch (error) {
+      this.setState({ signerProblem: (error as Error).message });
+    } finally {
+      this.setState({ passkeyBusy: false });
+    }
+  }
+
+  async signOutPasskey() {
+    await signOut();
+    this.setState({ data: null, tab: "active", sel: null, screen: "overview" });
+    await this.refresh();
   }
 
   /** Signs and sends an owner action. False, with a message shown, if it failed. */
@@ -294,7 +329,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
       this.say("Connect your wallet to sign this.");
       return false;
     }
-    if (signer !== "demo" && signer && !UNSIGNED.has(type)) this.say("Approve in your wallet…");
+    if (signer === "passkey" && !UNSIGNED.has(type)) this.say("Confirm with your device…");
+    else if (signer !== "demo" && signer && !UNSIGNED.has(type)) this.say("Approve in your wallet…");
     try {
       const reply = await ownerAction(type, params, signer);
       await this.refresh();

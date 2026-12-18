@@ -139,6 +139,10 @@ export interface Snapshot {
   demo: boolean;
   /** This browser has signed in as the owner with a wallet. */
   signedIn: boolean;
+  /** Whose account this is: a person's, made with their passkey, or the app's own. */
+  accountKind: "passkey" | "app";
+  /** The server can make accounts with passkeys. */
+  passkeys: boolean;
   balance: number;
   paused: boolean;
   unrecorded: number;

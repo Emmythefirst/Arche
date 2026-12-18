@@ -48,6 +48,12 @@ test("a session is good until it lapses or is closed, and only for the secret it
 
   const again = sessions.open(0);
   sessions.close(again);
+  assert.equal(sessions.account(secret, 1_000), undefined, "a wallet session names no account");
+  const person = sessions.open(0, "CPERSON");
+  assert.equal(sessions.account(person, 1_000), "CPERSON");
+  assert.equal(sessions.valid(person, 1_000), true);
+  assert.equal(sessions.account(person, 9 * 60 * 60 * 1000), undefined, "not after it lapses");
+  assert.equal(sessions.account("guess", 1_000), undefined);
   assert.equal(sessions.valid(again, 1_000), false);
   assert.equal(sessions.valid(secret, 1_000), true);
 });

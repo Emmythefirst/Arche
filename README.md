@@ -17,6 +17,7 @@ pnpm demo             # the story in the terminal: mandate, payments, refusals, 
 pnpm receipts         # reads new payments from testnet and prints every receipt
 pnpm check:mandates   # checks every mandate limit on testnet (a few minutes)
 pnpm check:approvals  # checks that an approval pays exactly once
+pnpm check:passkey    # checks that a passkey can own an account on testnet
 pnpm test && pnpm typecheck
 (cd contracts && cargo test)
 ```
@@ -90,13 +91,13 @@ Anyone who can reach a public address can still **read** the account's state (ba
 ```sh
 docker build -t arche-app .
 docker run -p 3000:3000 -v arche-data:/app/data \
-  -e FACILITATOR_SECRET=... -e ASSISTANT_SECRET=... -e AGENT_SECRET=... \
+  -e FACILITATOR_SECRET=... -e ASSISTANT_SECRET=... -e AGENT_SECRET=... -e SPONSOR_SECRET=... \
   -e ARCHE_DEMO_MODE=0 -e ARCHE_PUBLIC_URL=https://your.address arche-app
 ```
 
 Without Docker: `pnpm app:build && PORT=3000 pnpm app:serve` (listens on every interface).
 
-- **Keys** come from environment variables (testnet keys; `pnpm setup:testnet` makes them in `.env`). The server needs only those three. It never needs `OWNER_SECRET` unless demo mode is on.
+- **Keys** come from environment variables (testnet keys; `pnpm setup:testnet` makes them in `.env`). The server needs `FACILITATOR_SECRET`, `ASSISTANT_SECRET` and `AGENT_SECRET`, and `SPONSOR_SECRET` for passkey accounts. It never needs `OWNER_SECRET` unless demo mode is on.
 - **Turn demo mode off** (`ARCHE_DEMO_MODE=0`) and do not put a `.env` in the image: the app loads `.env` when one exists, which would switch demo mode back on. Even then demo mode is only honoured for requests addressed to the machine itself, never for ones that arrive on your public address.
 - **The owner signs in with a wallet** (Varial, formerly Freighter), so the account's owner must be a wallet you hold: deploy with `--owner G...`, or import the `.env` owner key into Freighter.
 - **Mount a volume at `/app/data`**: it holds the records of your mandates, receipts and connections. The chain is the source of truth for payments, but the names of your mandates live only here.
@@ -114,6 +115,17 @@ Re-deploying a service with a volume has a short downtime, because Railway will 
 - The account in `deployments/testnet.json` belongs to the repository's owner; to host your own, run `pnpm deploy:testnet --fresh --owner G...` first.
 
 A [log of a full run with Claude Code](docs/gate2-test-log.txt) shows it paying inside a mandate, being refused outside it, proposing a mandate, and being cut off.
+
+## Accounts with a passkey
+
+Anyone can make an account with just their device, with no wallet, no secret key and no XLM: **Create account with a passkey**, then confirm with a fingerprint, face or the device PIN. The passkey becomes the account's owner on-chain, and every owner action (creating a mandate, approving a payment, pausing) is approved by touching it again. Arche never sees the key. A returning person chooses **Sign in with a passkey**.
+
+- **On-chain:** the account's owner is a passkey signer checked by our verifier contract, which uses OpenZeppelin's WebAuthn checks and insists that the device verified the person. Pause and freeze, mandates and all their limits work the same as for a wallet owner.
+- **Fees and test money:** the server's sponsor key (`SPONSOR_SECRET`) pays the fees, and gives each new account a little test USDC (`ARCHE_FAUCET_USDC`, default 5). Sign-ups are limited per address (3 an hour) and overall.
+- **Each person has their own account:** their mandates, receipts and approvals are theirs alone. Assistants (MCP) are not available for passkey accounts yet.
+- **The website is part of the passkey.** A passkey only works on the address it was made on (`ARCHE_RP_ID`, by default the app's own address). Moving to another domain later would strand every account, unless it also has a backup signer, so set the domain you will keep before inviting people. Passkeys made on `localhost` do not work on your hosted address.
+- **Losing every device loses the account** unless a backup signer has been added; backups are not built yet.
+- A wallet (Varial, formerly Freighter) is still the other way to own an account.
 
 ## How a mandate is enforced
 

@@ -23,6 +23,7 @@ run pnpm demo
 run pnpm receipts
 run pnpm check:mandates
 run pnpm check:approvals
+run pnpm check:passkey
 run pnpm test
 run pnpm typecheck
 run pnpm app:build

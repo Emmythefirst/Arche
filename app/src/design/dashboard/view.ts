@@ -43,6 +43,8 @@ const NOTHING: Snapshot = {
   account: "",
   demo: false,
   signedIn: false,
+  accountKind: "app" as const,
+  passkeys: false,
   balance: 0,
   paused: false,
   unrecorded: 0,
@@ -99,6 +101,7 @@ export function buildView(app: Dashboard) {
   const dollars = (value: number) => `$${value.toFixed(2)}`;
   const drawn = (key: string) => S.disp[key] ?? 0;
 
+  const passkeyAccount = data.accountKind === "passkey";
   const agentOf = (address: string) => data.agents.find((agent) => agent.address === address);
   const agentName = (address: string) => agentOf(address)?.name ?? short(address);
   const serviceOf = (address: string) => data.services.find((service) => service.address === address);
@@ -698,18 +701,25 @@ export function buildView(app: Dashboard) {
         : "",
 
     // Who owns and who signs.
-    accountTitle: data.ownerName ? `${data.ownerName}’s account` : "Your account",
+    accountTitle: data.ownerName && !passkeyAccount ? `${data.ownerName}’s account` : "Your account",
     accountKey: short(data.account),
-    signerText: S.wallet
-      ? S.wallet === data.owner || !data.owner
-        ? `Signing with wallet ${short(S.wallet)}.`
-        : `Wallet ${short(S.wallet)} does not own this account.`
-      : data.demo
-        ? "Demo mode signs for you."
-        : "Connect your wallet to make changes.",
-    signerActionLabel: S.wallet ? "Disconnect" : "Connect wallet",
-    signerAction: S.wallet ? app.disconnect : () => void app.connect(),
+    signerText: passkeyAccount
+      ? "Signed in with your passkey."
+      : S.wallet
+        ? S.wallet === data.owner || !data.owner
+          ? `Signing with wallet ${short(S.wallet)}.`
+          : `Wallet ${short(S.wallet)} does not own this account.`
+        : data.demo
+          ? "Demo mode signs for you."
+          : "Connect your wallet to make changes.",
+    signerActionLabel: passkeyAccount ? "Sign out" : S.wallet ? "Disconnect" : "Connect wallet",
+    signerAction: passkeyAccount ? () => void app.signOutPasskey() : S.wallet ? app.disconnect : () => void app.connect(),
     signerProblem: S.signerProblem,
+    // Passkeys are for anyone who is not already signed in some other way.
+    passkeyStart: data.passkeys && !passkeyAccount && !S.wallet && !data.demo,
+    passkeyBusy: S.passkeyBusy,
+    createPasskeyAccount: () => void app.passkey("create"),
+    signInPasskey: () => void app.passkey("signin"),
 
     nActive: active.length,
     nDrafts: data.proposals.length,
@@ -754,7 +764,8 @@ export function buildView(app: Dashboard) {
     recent: data.receipts.slice(0, 5).map(receiptView),
     noRecent: S.data !== null && data.receipts.length === 0,
 
-    // Live demo.
+    // Live demo: the app's own showcase, not something a person's own account has.
+    showLive: !passkeyAccount,
     liveDotCls: live.running ? "live-dot" : "live-dot idle",
     liveTitle: live.running ? `Live · ${liveName} is working` : `${liveName} · research agent`,
     liveMsg:
