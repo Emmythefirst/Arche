@@ -12,7 +12,7 @@ import { Address, xdr } from "@stellar/stellar-sdk";
 import type { Keypair } from "@stellar/stellar-sdk";
 import { addTokenRule, allowlistParams, removeRule, spendingLimitParams, txMaxParams } from "./calls.ts";
 import { ownerCall, runFlow } from "./owner.ts";
-import type { OwnerFlow } from "./owner.ts";
+import type { OwnerAuthorizer, OwnerFlow } from "./owner.ts";
 import type { Deployment } from "./deployments.ts";
 import type { Invocation, Sent } from "./invoke.ts";
 import { rpcServer } from "./network.ts";
@@ -70,10 +70,15 @@ function mandateReads(deployment: Deployment, ruleId: number): Invocation[] {
 }
 
 /** Adds the rule, then pays its storage rent. Two transactions, both the owner's. */
-export async function* createMandateFlow(deployment: Deployment, terms: MandateTerms, owner: string) {
+export async function* createMandateFlow(
+  deployment: Deployment,
+  terms: MandateTerms,
+  owner: string,
+  authorizer?: OwnerAuthorizer,
+) {
   const { sequence } = await rpcServer.getLatestLedger();
   const account = deployment.contracts.account.id;
-  const added = yield* ownerCall(account, owner, mandateRule(deployment, terms, sequence));
+  const added = yield* ownerCall(account, owner, mandateRule(deployment, terms, sequence), authorizer);
   const { id } = added.result as { id: number };
   const rent: Sent = yield await rentPayment(mandateReads(deployment, id), terms.durationLedgers, owner);
   return { ruleId: id, validUntil: sequence + terms.durationLedgers, tx: added.hash, rentTx: rent.hash };
@@ -84,9 +89,14 @@ export function createMandate(deployment: Deployment, terms: MandateTerms, owner
 }
 
 /** Removes the rule. The owner does this when the task is done or called off. */
-export function endMandateFlow(deployment: Deployment, ruleId: number, owner: string): OwnerFlow<Sent> {
+export function endMandateFlow(
+  deployment: Deployment,
+  ruleId: number,
+  owner: string,
+  authorizer?: OwnerAuthorizer,
+): OwnerFlow<Sent> {
   const account = deployment.contracts.account.id;
-  return ownerCall(account, owner, removeRule(account, ruleId));
+  return ownerCall(account, owner, removeRule(account, ruleId), authorizer);
 }
 
 export function endMandate(deployment: Deployment, ruleId: number, owner: Keypair) {

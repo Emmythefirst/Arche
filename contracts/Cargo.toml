@@ -9,6 +9,7 @@ members = [
     "recipient-allowlist-policy",
     "spending-limit-policy",
     "tx-max-policy",
+    "webauthn-verifier",
 ]
 
 [workspace.package]

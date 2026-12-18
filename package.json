@@ -11,9 +11,11 @@
   "scripts": {
     "setup:testnet": "node scripts/setup-testnet.ts",
     "deploy:testnet": "node scripts/deploy.ts",
+    "deploy:passkey": "node scripts/deploy-passkey.ts",
     "check:mandates": "node scripts/check-mandates.ts",
     "check:approvals": "node scripts/check-approvals.ts",
     "check:app": "node scripts/check-app.ts",
+    "check:passkey": "node scripts/check-passkey.ts",
     "demo": "node scripts/demo.ts",
     "top-up": "node scripts/top-up.ts",
     "receipts": "node scripts/receipts.ts",

@@ -21,6 +21,25 @@ async function submit(source: Keypair, operation: xdr.Operation): Promise<Sent> 
   return outcome;
 }
 
+/** Creates one more instance of code that is already uploaded, at an address fixed by `salt`. */
+export async function instantiate(
+  source: Keypair,
+  wasmHash: string,
+  constructorArgs: xdr.ScVal[],
+  salt: Uint8Array,
+): Promise<{ id: string; tx: string }> {
+  const created = await submit(
+    source,
+    Operation.createCustomContract({
+      address: new Address(source.publicKey()),
+      wasmHash: Buffer.from(wasmHash, "hex"),
+      salt: Buffer.from(salt),
+      constructorArgs,
+    }),
+  );
+  return { id: String(created.result), tx: created.hash };
+}
+
 /** Uploads a contract's code and creates one instance of it. */
 export async function deploy(
   source: Keypair,

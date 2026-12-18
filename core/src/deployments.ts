@@ -15,6 +15,8 @@ export interface Deployment {
   usdc: string;
   contracts: {
     ed25519Verifier: Contract;
+    /** Checks passkey signatures. Older deployments lack it; `pnpm deploy:passkey` adds it. */
+    webauthnVerifier?: Contract;
     spendingLimitPolicy: Contract;
     txMaxPolicy: Contract;
     recipientAllowlistPolicy: Contract;

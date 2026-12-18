@@ -1,0 +1,141 @@
+/**
+ * Checks on testnet that a passkey can own an Arche account: that one is created
+ * from a passkey alone, that its owner actions (pause, make and end a mandate)
+ * are accepted when the passkey signs them, and that every wrong signature is
+ * refused by the contracts.
+ *
+ * The "device" here is a P-256 key held in this script that answers exactly as a
+ * phone or laptop does: authenticator data with the presence and verification
+ * flags, client data naming the challenge, and a DER signature over both.
+ * A browser test (virtual authenticator) covers the real WebAuthn calls.
+ */
+import assert from "node:assert/strict";
+import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import {
+  assertionXdr,
+  createMandateFlow,
+  endMandateFlow,
+  instantiate,
+  keyFromEnv,
+  pauseFlow,
+  passkeySigner,
+  publicKeyFromSpki,
+  readPaused,
+  requireDeployment,
+  runFlow,
+  toStroops,
+} from "@arche/core";
+import type { Deployment, OwnerAuthorizer, PasskeyAssertion } from "@arche/core";
+import { readRule, readRuleCount } from "@arche/core";
+import { Keypair } from "@stellar/stellar-sdk";
+
+const deployment = requireDeployment();
+const verifier = deployment.contracts.webauthnVerifier?.id;
+if (!verifier) throw new Error("Run `pnpm deploy:passkey` first");
+// Whoever pays the fees: here the testnet key in .env, in the app a server key.
+const sponsor = keyFromEnv("OWNER_SECRET");
+const step = (message: string) => console.log(`- ${message}`);
+
+const FLAGS = { present: 0x01, verified: 0x04 };
+
+/** A phone or laptop with one passkey. */
+function device(rpId = "arche.example") {
+  const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const point = publicKeyFromSpki(new Uint8Array(publicKey.export({ type: "spki", format: "der" })));
+  return {
+    point,
+    /** What the device answers to a challenge. `flags` and `challenge` can be made wrong on purpose. */
+    answer(digest: Uint8Array, flags = FLAGS.present | FLAGS.verified, challenge = digest): PasskeyAssertion {
+      const clientDataJSON = Buffer.from(
+        JSON.stringify({
+          type: "webauthn.get",
+          challenge: Buffer.from(challenge).toString("base64url"),
+          origin: `https://${rpId}`,
+          crossOrigin: false,
+        }),
+      );
+      const authenticatorData = Buffer.concat([
+        createHash("sha256").update(rpId).digest(),
+        Buffer.from([flags]),
+        Buffer.from([0, 0, 0, 1]),
+      ]);
+      const signed = Buffer.concat([authenticatorData, createHash("sha256").update(clientDataJSON).digest()]);
+      return {
+        authenticatorData,
+        clientDataJSON,
+        signature: new Uint8Array(sign("sha256", signed, { key: privateKey, dsaEncoding: "der" })),
+      };
+    },
+  };
+}
+
+function authorizerFor(owner: ReturnType<typeof device>, answer = owner.answer): OwnerAuthorizer {
+  return {
+    signer: passkeySigner(verifier!, owner.point),
+    sign: async (digest) => assertionXdr(answer(digest)),
+  };
+}
+
+const passkey = device();
+const credentialId = randomBytes(32);
+
+// 1. An account from a passkey alone.
+const salt = createHash("sha256").update(Buffer.concat([Buffer.from("arche-account:"), credentialId])).digest();
+const created = await instantiate(sponsor, deployment.contracts.account.wasmHash, [passkeySigner(verifier, passkey.point)], salt);
+step(`created account ${created.id} owned by a passkey: ${created.tx}`);
+
+const mine: Deployment = {
+  ...deployment,
+  contracts: { ...deployment.contracts, account: { ...deployment.contracts.account, id: created.id, owner: "" } },
+};
+const owner = authorizerFor(passkey);
+const rules = await readRuleCount(mine, sponsor.publicKey());
+assert.equal(rules, 1, "a new account has only its owner rule");
+
+// 2. The passkey's signature is accepted for an owner action.
+assert.equal(await readPaused(mine, sponsor.publicKey()), false);
+await runFlow(pauseFlow(mine, true, sponsor.publicKey(), owner), sponsor);
+assert.equal(await readPaused(mine, sponsor.publicKey()), true);
+await runFlow(pauseFlow(mine, false, sponsor.publicKey(), owner), sponsor);
+assert.equal(await readPaused(mine, sponsor.publicKey()), false);
+step("the passkey paused and resumed the account");
+
+// 3. A mandate: two owner transactions, both approved by the passkey.
+const agent = Keypair.random();
+const terms = {
+  name: "passkey-check",
+  agentPublicKey: agent.rawPublicKey(),
+  budget: toStroops("1"),
+  maxPayment: toStroops("0.5"),
+  recipients: [keyFromEnv("MERCHANT_SECRET").publicKey()],
+  durationLedgers: 720,
+};
+const made = await runFlow(createMandateFlow(mine, terms, sponsor.publicKey(), owner), sponsor);
+const rule = await readRule(mine, made.ruleId, sponsor.publicKey());
+assert.ok(rule, "the mandate is on the account");
+step(`the passkey made mandate ${made.ruleId}: ${made.tx}`);
+await runFlow(endMandateFlow(mine, made.ruleId, sponsor.publicKey(), owner), sponsor);
+assert.equal(await readRuleCount(mine, sponsor.publicKey()), 1);
+step("the passkey ended it");
+
+// 4. Everything else is refused.
+async function refused(label: string, authorizer: OwnerAuthorizer) {
+  await assert.rejects(runFlow(pauseFlow(mine, true, sponsor.publicKey(), authorizer), sponsor), label);
+  assert.equal(await readPaused(mine, sponsor.publicKey()), false, `${label}: nothing may change`);
+}
+const stranger = device();
+await refused("another device's passkey", authorizerFor(stranger));
+await refused("a device that did not verify the user", authorizerFor(passkey, (digest) => passkey.answer(digest, FLAGS.present)));
+await refused("a device that signed another challenge", authorizerFor(passkey, (digest) => passkey.answer(digest, undefined, randomBytes(32))));
+await refused("a signature made for a different account", {
+  signer: passkeySigner(verifier, passkey.point),
+  sign: async (digest) => assertionXdr(passkey.answer(createHash("sha256").update(digest).digest())),
+});
+// The owner's passkey does not own someone else's account.
+const theirs = await instantiate(sponsor, deployment.contracts.account.wasmHash, [passkeySigner(verifier, stranger.point)], randomBytes(32));
+const notMine: Deployment = { ...mine, contracts: { ...mine.contracts, account: { ...mine.contracts.account, id: theirs.id } } };
+await assert.rejects(runFlow(pauseFlow(notMine, true, sponsor.publicKey(), authorizerFor(passkey)), sponsor));
+assert.equal(await readPaused(notMine, sponsor.publicKey()), false);
+step("refused: another passkey, no user verification, a different challenge, a different digest, another account");
+
+console.log("All passkey checks passed.");

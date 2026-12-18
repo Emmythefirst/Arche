@@ -2,6 +2,7 @@ export * from "./calls.ts";
 export * from "./invoke.ts";
 export * from "./mandate.ts";
 export * from "./owner.ts";
+export * from "./passkey.ts";
 export * from "./network.ts";
 export * from "./smart-account.ts";
 export * from "./deploy.ts";

@@ -12,13 +12,26 @@ import type { Keypair, Transaction } from "@stellar/stellar-sdk";
 import { assemble, build, send, simulate } from "./invoke.ts";
 import type { Invocation, Sent } from "./invoke.ts";
 import { NETWORK_PASSPHRASE, rpcServer } from "./network.ts";
-import { authDigestPreimage, delegatedPayload } from "./smart-account.ts";
+import { authDigestFor, authDigestPreimage, delegatedPayload, payloadWith } from "./smart-account.ts";
 
 /** Time the owner has to approve in their wallet: about ten minutes. */
 const AUTH_VALID_LEDGERS = 120;
 const WALLET_TIMEOUT_SECONDS = 600;
 
 export type OwnerFlow<T> = AsyncGenerator<Transaction, T, Sent>;
+
+/**
+ * An owner that is not a Stellar account, such as a passkey. The account is told
+ * who the owner is (`signer`) and is given that owner's signature over a digest,
+ * which `sign` fetches: from the owner's device, however long that takes.
+ * The transaction's source then only pays the fee, so a server can do it.
+ */
+export interface OwnerAuthorizer {
+  /** The owner as the account holds it, for example `Signer::External(verifier, key)`. */
+  signer: xdr.ScVal;
+  /** Resolves with the signature bytes the signer's verifier expects, for `digest`. */
+  sign(digest: Uint8Array): Promise<Uint8Array>;
+}
 
 /** One id per call the account is asked to authorize: all under the owner rule. */
 function ownerRuleIds(invocation: xdr.SorobanAuthorizedInvocation): number[] {
@@ -63,8 +76,39 @@ async function authorizeAsOwner(
   return [signed, approval];
 }
 
-/** A call the account's owner rule authorizes, ready for `owner` to sign. */
-export async function buildOwnerCall(account: string, owner: string, invocation: Invocation): Promise<Transaction> {
+/** Authorizes an owner call with the owner's own signature, as an `AuthPayload` under the owner rule. */
+async function authorizeWith(
+  account: string,
+  authorizer: OwnerAuthorizer,
+  entry: xdr.SorobanAuthorizationEntry,
+  validUntil: number,
+): Promise<xdr.SorobanAuthorizationEntry[]> {
+  const ruleIds = ownerRuleIds(entry.rootInvocation);
+  const signed = await authorizeEntry(
+    entry,
+    async (_preimage, payload) => {
+      const signature = await authorizer.sign(authDigestFor(account, ruleIds, payload!));
+      return { signatureScVal: payloadWith(ruleIds, authorizer.signer, signature) };
+    },
+    validUntil,
+    NETWORK_PASSPHRASE,
+  );
+  // The signature is the owner's own, so nothing else needs approving.
+  return [signed];
+}
+
+/**
+ * A call the account's owner rule authorizes. `source` is the transaction's
+ * source: the owner themselves, who signs it with their wallet, or, with an
+ * `authorizer`, whoever pays the fee.
+ */
+export async function buildOwnerCall(
+  account: string,
+  source: string,
+  invocation: Invocation,
+  authorizer?: OwnerAuthorizer,
+): Promise<Transaction> {
+  const owner = source;
   const { contract, method, args } = invocation;
   const call = (auth?: xdr.SorobanAuthorizationEntry[]) =>
     Operation.invokeContractFunction({ contract, function: method, args, ...(auth ? { auth } : {}) });
@@ -75,6 +119,7 @@ export async function buildOwnerCall(account: string, owner: string, invocation:
   const auth: xdr.SorobanAuthorizationEntry[] = [];
   for (const entry of recording.result?.auth ?? []) {
     if (entry.credentials.type === "sorobanCredentialsSourceAccount") auth.push(entry);
+    else if (authorizer) auth.push(...(await authorizeWith(account, authorizer, entry, validUntil)));
     else auth.push(...(await authorizeAsOwner(account, owner, entry, validUntil)));
   }
 
@@ -84,8 +129,13 @@ export async function buildOwnerCall(account: string, owner: string, invocation:
 }
 
 /** A single owner call as a flow. */
-export async function* ownerCall(account: string, owner: string, invocation: Invocation): OwnerFlow<Sent> {
-  return yield await buildOwnerCall(account, owner, invocation);
+export async function* ownerCall(
+  account: string,
+  owner: string,
+  invocation: Invocation,
+  authorizer?: OwnerAuthorizer,
+): OwnerFlow<Sent> {
+  return yield await buildOwnerCall(account, owner, invocation, authorizer);
 }
 
 /** Signs and sends each step of a flow with a key. */

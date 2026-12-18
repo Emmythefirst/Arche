@@ -9,6 +9,7 @@ import { addTokenRule, oneTimeParams } from "./calls.ts";
 import type { Deployment } from "./deployments.ts";
 import { rpcServer } from "./network.ts";
 import { ownerCall, runFlow } from "./owner.ts";
+import type { OwnerAuthorizer } from "./owner.ts";
 import { rentPayment } from "./rent.ts";
 
 export interface ApprovalTerms {
@@ -19,7 +20,12 @@ export interface ApprovalTerms {
 }
 
 /** Adds the rule, then pays its storage rent. Two transactions, both the owner's. */
-export async function* createApprovalFlow(deployment: Deployment, terms: ApprovalTerms, owner: string) {
+export async function* createApprovalFlow(
+  deployment: Deployment,
+  terms: ApprovalTerms,
+  owner: string,
+  authorizer?: OwnerAuthorizer,
+) {
   const { account, ed25519Verifier, oneTimePaymentPolicy } = deployment.contracts;
   const validUntil = (await rpcServer.getLatestLedger()).sequence + terms.durationLedgers;
   const rule = addTokenRule(account.id, {
@@ -30,7 +36,7 @@ export async function* createApprovalFlow(deployment: Deployment, terms: Approva
     signerPublicKey: terms.agentPublicKey,
     policies: [{ address: oneTimePaymentPolicy.id, params: oneTimeParams(terms.recipient, terms.amount) }],
   });
-  const added = yield* ownerCall(account.id, owner, rule);
+  const added = yield* ownerCall(account.id, owner, rule, authorizer);
   const { id } = added.result as { id: number };
   // The approval's own record is not topped up on reads, so only the rule needs it.
   const reads = [{ contract: account.id, method: "get_context_rule", args: [xdr.ScVal.scvU32(id)] }];

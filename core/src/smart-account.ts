@@ -49,13 +49,19 @@ export function authDigestPreimage(account: string, ids: number[], signaturePayl
   ]);
 }
 
+/** The digest every External signer signs, for any signer of `account` under the rules `ids`. */
+export function authDigestFor(account: string, ids: number[], signaturePayload: Uint8Array): Uint8Array {
+  return hash(authDigestPreimage(account, ids, signaturePayload).toXdr());
+}
+
 /** `sha256(XDR(AuthDigestPreimage { account, context_rule_ids, signature_payload }))` */
 export function authDigest(signer: RuleSigner, signaturePayload: Uint8Array): Uint8Array {
   // One id per authorized call. Every invocation an agent signs has exactly one.
   return hash(authDigestPreimage(signer.account, [signer.ruleId], signaturePayload).toXdr());
 }
 
-function payloadWith(ids: number[], signer: xdr.ScVal, signature: Uint8Array): xdr.ScVal {
+/** An `AuthPayload` naming one signer and its signature bytes, for the rules in `ids`. */
+export function payloadWith(ids: number[], signer: xdr.ScVal, signature: Uint8Array): xdr.ScVal {
   return xdr.ScVal.scvMap([
     entry("context_rule_ids", ruleIdList(ids)),
     entry("signers", xdr.ScVal.scvMap([new xdr.ScMapEntry({ key: signer, val: xdr.ScVal.scvBytes(signature) })])),

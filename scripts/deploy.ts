@@ -48,6 +48,7 @@ async function deployCrate(crate: string, args: Parameters<typeof deploy>[2] = [
 }
 
 const ed25519Verifier = await deployCrate("arche_ed25519_verifier");
+const webauthnVerifier = await deployCrate("arche_webauthn_verifier");
 const spendingLimitPolicy = await deployCrate("arche_spending_limit_policy");
 const txMaxPolicy = await deployCrate("arche_tx_max_policy");
 const recipientAllowlistPolicy = await deployCrate("arche_recipient_allowlist_policy");
@@ -69,6 +70,7 @@ writeDeployment({
   usdc: USDC_CONTRACT,
   contracts: {
     ed25519Verifier,
+    webauthnVerifier,
     spendingLimitPolicy,
     txMaxPolicy,
     recipientAllowlistPolicy,
