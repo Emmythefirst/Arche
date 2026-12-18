@@ -1,9 +1,10 @@
 /** What the consent screen shows, and what the owner decided. */
 import { mcpResource } from "@arche/backend/mcp/http";
 import { AuthError, grant, readAuthorization, redirectWith } from "@arche/backend/oauth/server";
-import { demoModeAvailable, deployment } from "@/server/context";
+import { deployment } from "@/server/context";
+import { demoAllowed, hasSession, ownerAuthorized } from "@/server/owner";
 import { refuseForeignRequest } from "@/server/guard";
-import { assistantKey, oauthStore, publicUrl, signIn } from "@/server/oauth";
+import { assistantKey, oauthStore, publicUrl } from "@/server/oauth";
 import type { Consent } from "@/lib/snapshot";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +29,8 @@ export async function GET(request: Request): Promise<Response> {
       clientName: asked.clientName,
       returnsTo: new URL(asked.redirectUri).host,
       owner,
-      demo: demoModeAvailable(current),
-      challenge: signIn().challenge(owner, query, new URL(publicUrl()).host, Date.now()),
+      demo: demoAllowed(current, request),
+      signedIn: hasSession(request),
     };
     return Response.json(consent);
   } catch (error) {
@@ -52,11 +53,8 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ redirect: redirectWith(asked, publicUrl(), { error: "access_denied" }) });
     }
 
-    const demo = body.signer === "demo" && demoModeAvailable(current);
-    const signed =
-      typeof body.signedXdr === "string" &&
-      signIn().verify(body.signedXdr, current.contracts.account.owner, query, Date.now());
-    if (!demo && !signed) return fail("Only the owner of this account can connect an assistant", 403);
+    // Demo mode on this machine, or a wallet sign-in made earlier (connecting a wallet makes one).
+    if (!ownerAuthorized(current, request)) return fail("Only the owner of this account can connect an assistant", 403);
 
     const code = grant(oauthStore(), asked, Date.now());
     return Response.json({ redirect: redirectWith(asked, publicUrl(), { code }) });

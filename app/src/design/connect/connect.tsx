@@ -4,13 +4,11 @@
  * Where the owner lets an assistant in, or does not. The design has no such
  * screen, so this one is drawn with the approval link's styles.
  */
-import { signTransaction } from "@stellar/freighter-api";
 import { useEffect, useState } from "react";
 import type { Consent } from "@/lib/snapshot";
 import { connectWallet } from "@/lib/wallet";
 import { css } from "../approve/styles";
 
-const TESTNET = "Test SDF Network ; September 2015";
 const short = (key: string) => `${key.slice(0, 4)}…${key.slice(-4)}`;
 
 export default function Connect() {
@@ -50,14 +48,12 @@ export default function Connect() {
     }
   }
 
+  /** Connecting the wallet also signs it in as the owner, which is what lets this through. */
   const withWallet = () =>
     run(async () => {
       const address = await connectWallet();
       if (address !== consent!.owner) throw new Error("This wallet does not own the account");
-      const signed = await signTransaction(consent!.challenge, { networkPassphrase: TESTNET, address });
-      // A challenge is used once, so a new one is needed after giving up.
-      if (signed.error) throw new Error("You did not sign, so nothing was connected. Reload to try again.");
-      await send("allow", { signedXdr: signed.signedTxXdr });
+      await send("allow");
     });
 
   return (
@@ -151,7 +147,11 @@ export default function Connect() {
               </p>
             </div>
             <div style={{ marginTop: "auto", paddingTop: "28px", display: "flex", flexDirection: "column", gap: "8px" }}>
-              {consent.demo ? (
+              {consent.signedIn ? (
+                <button type="button" className="btn btn-p" disabled={busy} onClick={() => void run(() => send("allow"))}>
+                  Allow
+                </button>
+              ) : consent.demo ? (
                 <>
                   <button
                     type="button"

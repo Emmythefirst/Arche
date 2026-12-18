@@ -232,8 +232,9 @@ export function proposeMandate(context: AssistantContext, draft: Draft) {
     throw new AssistantError("Several proposals are already waiting for the owner");
   }
 
+  const id = randomBytes(12).toString("base64url");
   store.addProposal({
-    id: randomBytes(12).toString("base64url"),
+    id,
     account,
     agent: agent.publicKey(),
     proposedBy: context.clientName,
@@ -245,7 +246,12 @@ export function proposeMandate(context: AssistantContext, draft: Draft) {
     status: "pending",
     createdAt: new Date().toISOString(),
   });
-  return { proposed: task, next: `It does nothing yet. The owner approves or rejects it under Mandates, Drafts, at ${context.appUrl}/app.` };
+  return {
+    proposed: task,
+    // The link opens the draft for the owner. It is not a way to approve it.
+    reviewLink: `${context.appUrl}/app/mandates?draft=${id}`,
+    next: "It does nothing yet. Give the owner this link: they approve or reject it there.",
+  };
 }
 
 export async function getReceipts(context: AssistantContext, limit = 10) {

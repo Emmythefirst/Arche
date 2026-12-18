@@ -12,7 +12,8 @@ export function refuseForeignRequest(request: Request): string | undefined {
   const host = request.headers.get("host");
   if (!origin || !host) return "Requests must come from the Arche app";
 
-  const allowed = [...LOCAL, ...(process.env.ARCHE_ALLOWED_HOSTS?.split(",") ?? [])];
+  const published = process.env.ARCHE_PUBLIC_URL ? [new URL(process.env.ARCHE_PUBLIC_URL).hostname] : [];
+  const allowed = [...LOCAL, ...published, ...(process.env.ARCHE_ALLOWED_HOSTS?.split(",") ?? [])];
   const { hostname, host: originHost } = new URL(origin);
   // Checking the host as well defeats a domain re-pointed at this machine.
   if (originHost !== host || !allowed.includes(hostname)) return "Requests from this address are not accepted";

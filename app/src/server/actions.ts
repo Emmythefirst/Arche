@@ -14,7 +14,9 @@ import type { Deployment, OwnerFlow } from "@arche/core";
 import { purchase } from "@arche/backend/purchase";
 import { requestState } from "@arche/backend/requests";
 import { addressFromEnv, store } from "./context";
-import { oauthStore } from "./oauth";
+import { mcpResource } from "@arche/backend/mcp/http";
+import { issueAccessToken } from "@arche/backend/oauth/server";
+import { oauthStore, publicUrl } from "./oauth";
 import { ourUrl } from "./shops";
 
 /** An owner action: the transactions to sign, and what happens around them. */
@@ -207,14 +209,15 @@ function approveRequest(params: Record<string, unknown>, deployment: Deployment,
 }
 
 /**
- * Actions that only take something away need no signature: nothing on-chain has
- * to change. Returns undefined for any other action.
+ * Actions that change nothing on-chain need no signature of their own, but the
+ * caller must still be the owner (see `owner.ts`). Returns undefined for any
+ * other action.
  */
 export function unsignedAction(
   type: unknown,
   params: Record<string, unknown>,
   deployment: Deployment,
-): (() => void) | undefined {
+): (() => Record<string, unknown> | void) | undefined {
   switch (type) {
     case "reject-request":
       return () => rejectRequest(params, deployment);
@@ -226,6 +229,17 @@ export function unsignedAction(
         if (!mine) throw new BadRequest("Unknown draft");
         if (!store().moveProposal(String(params.id), "pending", "rejected")) {
           throw new BadRequest("This draft has already been decided");
+        }
+      };
+    case "create-access-token":
+      // For clients that cannot sign in with OAuth. Shown to the owner once.
+      return () => {
+        const name = typeof params.name === "string" ? params.name : "";
+        const days = Number(params.days);
+        try {
+          return { token: issueAccessToken(oauthStore(), name, days, mcpResource(publicUrl()), Date.now()) };
+        } catch (error) {
+          throw new BadRequest((error as Error).message);
         }
       };
     case "revoke-assistant":

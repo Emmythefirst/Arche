@@ -369,6 +369,9 @@ export function Mandates({ v }: { v: View }) {
                           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                             {v.notConfirming && (
                               <>
+                                <button type="button" className="btn btn-s" onClick={v.askChange}>
+                                  Change
+                                </button>
                                 <button type="button" className="btn btn-s" onClick={v.askDone}>
                                   Mark as done
                                 </button>

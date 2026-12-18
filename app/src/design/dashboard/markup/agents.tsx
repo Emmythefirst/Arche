@@ -273,8 +273,55 @@ export function Agents({ v }: { v: View }) {
                     </div>
                   </div>
                   <p style={{ marginTop: "8px", fontSize: "13px", lineHeight: "18px", color: "var(--sub)" }}>
-                    Use the address as shown: the sign-in is tied to it.
+                    Use the address as shown: the sign-in is tied to it. ChatGPT and other assistants on a website connect from
+                    the internet, so they need this address to be public (see the README).
                   </p>
+                  <div style={{ marginTop: "16px", borderTop: "1px solid var(--line)", paddingTop: "14px" }}>
+                    <p style={{ fontSize: "14px", fontWeight: "500", color: "var(--ink2)" }}>An app that cannot sign in</p>
+                    <p style={{ marginTop: "4px", fontSize: "13px", lineHeight: "18px", color: "var(--sub)" }}>
+                      Grok’s API, bots and similar send a fixed token instead. It spends only inside this assistant’s mandates, and
+                      Revoke ends it too.
+                    </p>
+                    <div style={{ marginTop: "10px", display: "flex", gap: "8px" }}>
+                      <input
+                        className="inp"
+                        style={{ flex: "1", minWidth: "0" }}
+                        placeholder="Name, for example Grok"
+                        maxLength={40}
+                        value={v.ag.connect.tokenName}
+                        onChange={v.ag.connect.setTokenName}
+                        aria-label="Name of the access token"
+                      />
+                      <select className="inp" style={{ width: "auto" }} value={v.ag.connect.tokenDays} onChange={v.ag.connect.setTokenDays} aria-label="How long it lasts">
+                        <option value={7}>7 days</option>
+                        <option value={30}>30 days</option>
+                        <option value={90}>90 days</option>
+                      </select>
+                    </div>
+                    <button type="button" className="btn btn-s" style={{ marginTop: "8px" }} onClick={v.ag.connect.makeToken}>
+                      Create access token
+                    </button>
+                    {v.ag.connect.newToken && (
+                      <div className="scr" style={{ marginTop: "12px", background: "var(--s50)", borderRadius: "12px", padding: "12px" }}>
+                        <p style={{ fontSize: "13px", fontWeight: "500", color: "var(--s800)" }}>Copy it now. It is shown once.</p>
+                        <div style={{ marginTop: "8px", display: "flex", gap: "8px", alignItems: "stretch" }}>
+                          <code className="mono" style={{ flex: "1", minWidth: "0", fontSize: "12px", lineHeight: "18px", overflowWrap: "anywhere", color: "var(--s800)" }}>
+                            {v.ag.connect.newToken}
+                          </code>
+                          <button type="button" className="btn btn-s" onClick={v.ag.connect.copyToken} aria-label="Copy the token">
+                            Copy
+                          </button>
+                        </div>
+                        <p style={{ marginTop: "8px", fontSize: "13px", lineHeight: "18px", color: "var(--ink)" }}>
+                          Send it as <span className="mono">Authorization: Bearer …</span> to the server address. In xAI’s remote MCP tool it
+                          goes in the <span className="mono">authorization</span> field.
+                        </p>
+                        <button type="button" className="btn btn-g" style={{ marginTop: "6px" }} onClick={v.ag.connect.hideToken}>
+                          I have copied it
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
               {v.ag.noConn && (

@@ -6,7 +6,7 @@
 import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { dryRun } from "@arche/backend/dry-run";
 import type { ReceiptInfo, Snapshot, Trust } from "@/lib/snapshot";
-import { DURATIONS } from "./dashboard";
+import { DURATIONS, emptyForm } from "./dashboard";
 import type Dashboard from "./dashboard";
 import type { Screen, State } from "./dashboard";
 
@@ -42,6 +42,7 @@ const NOTHING: Snapshot = {
   ownerName: "",
   account: "",
   demo: false,
+  signedIn: false,
   balance: 0,
   paused: false,
   unrecorded: 0,
@@ -389,6 +390,15 @@ export function buildView(app: Dashboard) {
           command: `claude mcp add --transport http arche ${link.url}`,
           copyUrl: () => copy(link.url, "Server address copied."),
           copyCommand: () => copy(`claude mcp add --transport http arche ${link.url}`, "Command copied. Paste it in a terminal."),
+          // For apps that cannot sign in with OAuth, such as xAI's API tool or a bot.
+          tokenName: S.tokenName,
+          setTokenName: (event: { target: { value: string } }) => set({ tokenName: event.target.value }),
+          tokenDays: S.tokenDays,
+          setTokenDays: (event: { target: { value: string } }) => set({ tokenDays: Number(event.target.value) }),
+          makeToken: () => void app.makeToken(),
+          newToken: S.newToken,
+          copyToken: () => copy(S.newToken, "Token copied. It is not shown again."),
+          hideToken: () => set({ newToken: "" }),
         }
       : null;
   const ag = {
@@ -523,6 +533,30 @@ export function buildView(app: Dashboard) {
       ? "Pick at least one service."
       : "";
   const form = (change: Partial<State["cf"]>) => set({ cf: { ...cf, ...change } });
+  const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+  /** Opens the dialog with the selected mandate's terms, to replace it. */
+  const startChange = () => {
+    if (!selected) return;
+    const hours = [1, 6, 24, 168].find((option) => option * 3600 >= (selected.secondsLeft ?? 0)) ?? 168;
+    const listedNow = new Set(offered.map((service) => service.address));
+    set({
+      create: true,
+      changing: selected.id,
+      cf: {
+        name: selected.name,
+        budget: clamp(Math.round(selected.budget * 2) / 2, 1, 20),
+        max: clamp(Math.round(selected.max * 20) / 20, 0.1, 5),
+        dur: hours,
+        agent: selected.agent,
+        services: selected.services.filter((address) => listedNow.has(address)),
+      },
+    });
+  };
+  const openNew = () => {
+    if (S.changing === null) set({ create: true });
+    else set({ create: true, changing: null, cf: emptyForm() });
+  };
+  const changing = S.changing !== null;
   const doCreate = () => {
     if (cfProblem || S.signingC) return;
     void app.createMandate({
@@ -560,7 +594,7 @@ export function buildView(app: Dashboard) {
       hint: "Screen",
       run: () => app.go(screen),
     })),
-    { label: "New mandate", hint: "Action", run: () => set({ create: true }) },
+    { label: "New mandate", hint: "Action", run: () => openNew() },
     {
       label: live.running ? "Pause the live demo" : "Watch Atlas work live",
       hint: "Action",
@@ -866,8 +900,13 @@ export function buildView(app: Dashboard) {
 
     // New mandate.
     create: S.create,
-    openCreate: () => set({ create: true }),
-    closeCreate: () => set({ create: false }),
+    openCreate: openNew,
+    cfHeading: changing ? "Change mandate" : "New mandate",
+    cfIntro: changing
+      ? "A mandate cannot be edited, so this ends it and starts a new one with a fresh budget. What was spent stays spent."
+      : "Authorize one task. Arche adds it as a rule on your account.",
+    // Cancelling a change must not leave its values in the form for the next new mandate.
+    closeCreate: () => (S.changing === null ? set({ create: false }) : set({ create: false, changing: null, cf: emptyForm() })),
     signingC: S.signingC,
     cfName: cf.name,
     setCfName: (event: { target: { value: string } }) => form({ name: event.target.value }),
@@ -916,9 +955,12 @@ export function buildView(app: Dashboard) {
     cfError: !!cfProblem,
     cfErrorText: cfProblem,
     cfDisabled: !!cfProblem || S.signingC,
-    cfBtn: S.signingC ? "Adding the rule on testnet…" : "Create mandate",
+    cfBtn: S.signingC ? (changing ? "Changing it on testnet…" : "Adding the rule on testnet…") : changing ? "Replace mandate" : "Create mandate",
     doCreate,
-    signHint: S.wallet ? "You confirm twice in your wallet. Testnet only." : "Demo mode signs this for you. Testnet only.",
+    signHint: S.wallet
+      ? `You confirm ${changing ? "three times" : "twice"} in your wallet. Testnet only.`
+      : "Demo mode signs this for you. Testnet only.",
+    askChange: startChange,
 
     // Quick actions and toast.
     cmd: S.cmd,

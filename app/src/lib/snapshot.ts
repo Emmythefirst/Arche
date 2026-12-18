@@ -115,8 +115,8 @@ export interface Consent {
   returnsTo: string;
   owner: string;
   demo: boolean;
-  /** A SEP-10 challenge for the owner's wallet to sign. */
-  challenge: string;
+  /** This browser already signed in as the owner. */
+  signedIn: boolean;
 }
 
 export interface Snapshot {
@@ -125,6 +125,8 @@ export interface Snapshot {
   ownerName: string;
   account: string;
   demo: boolean;
+  /** This browser has signed in as the owner with a wallet. */
+  signedIn: boolean;
   balance: number;
   paused: boolean;
   unrecorded: number;

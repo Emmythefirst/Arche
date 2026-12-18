@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   AuthError,
   grant,
+  issueAccessToken,
   readAuthorization,
   redirectWith,
   registerClient,
@@ -143,4 +144,28 @@ test("every redirect back names the issuer and echoes the state", () => {
   assert.equal(url.searchParams.get("iss"), ISSUER);
   assert.equal(url.searchParams.get("state"), "xyz");
   assert.equal(serverMetadata(ISSUER).authorization_response_iss_parameter_supported, true);
+});
+
+test("an access token made by hand works until it lapses or is revoked, and is only for this resource", () => {
+  const store = new OAuthStore(":memory:");
+  const secret = issueAccessToken(store, "  Grok\n", 30, RESOURCE, NOW);
+
+  const access = verifyAccess(store, secret, RESOURCE, NOW + MINUTE);
+  assert.equal(access.clientName, "Grok");
+  assert.throws(() => verifyAccess(store, secret, `${ISSUER}/other`, NOW), /issued for something else/);
+  assert.throws(() => verifyAccess(store, secret, RESOURCE, NOW + 31 * 86_400_000), /expired/);
+
+  store.revokeGrant(access.grantId, new Date(NOW).toISOString());
+  assert.throws(() => verifyAccess(store, secret, RESOURCE, NOW + MINUTE), /revoked/);
+  // Only its hash is kept.
+  assert.equal(store.token(secret), undefined);
+});
+
+test("an access token cannot last forever, and has no refresh token", () => {
+  const store = new OAuthStore(":memory:");
+  for (const days of [0, 91, 1.5, Number.NaN]) {
+    assert.throws(() => issueAccessToken(store, "x", days, RESOURCE, NOW), AuthError);
+  }
+  assert.equal(issueAccessToken(store, "", 90, RESOURCE, NOW).length > 20, true);
+  assert.equal(store.grants()[0]!.clientName, "Access token");
 });

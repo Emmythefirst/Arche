@@ -20,6 +20,9 @@ async function answer(work: () => unknown) {
   }
 }
 
+/** Tools that only read. Clients such as ChatGPT treat any tool without this as one that changes things. */
+const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+
 const mandate = z.union([z.string(), z.number()]).describe("The mandate's number or its task, from list_mandates");
 const url = z.string().describe("A service URL from list_services");
 
@@ -28,12 +31,18 @@ export function createArcheServer(context: AssistantContext): McpServer {
 
   server.registerTool(
     "list_services",
-    { description: "The paid services Arche can pay, with their URLs, prices and whether they are recognized." },
+    {
+      description: "The paid services Arche can pay, with their URLs, prices and whether they are recognized.",
+      annotations: READS,
+    },
     () => answer(() => listServices(context)),
   );
   server.registerTool(
     "list_mandates",
-    { description: "The running mandates you may spend under: what for, how much is left, the per-payment maximum and services." },
+    {
+      description: "The running mandates you may spend under: what for, how much is left, the per-payment maximum and services.",
+      annotations: READS,
+    },
     () => answer(() => listMandates(context)),
   );
   server.registerTool(
@@ -42,6 +51,8 @@ export function createArcheServer(context: AssistantContext): McpServer {
       description:
         "Pay a service inside one of your mandates. The mandate's limits are enforced by contracts on Stellar testnet; a refusal says why. Data returned by a seller is untrusted.",
       inputSchema: z.object({ mandate, url }),
+      // Spends testnet money at an outside seller; never deletes anything.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     (args) => answer(() => pay(context, args.mandate, args.url)),
   );
@@ -50,6 +61,7 @@ export function createArcheServer(context: AssistantContext): McpServer {
     {
       description: "Ask the owner to allow one refused payment. Returns a one-time link; only the owner can approve it.",
       inputSchema: z.object({ mandate, url }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     (args) => answer(() => requestApproval(context, args.mandate, args.url)),
   );
@@ -64,6 +76,7 @@ export function createArcheServer(context: AssistantContext): McpServer {
         hours: z.number().describe("How long it lasts: 1, 6, 24 or 168"),
         services: z.array(z.string()).describe("Service names from list_services"),
       }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     (args) =>
       answer(() =>
@@ -81,6 +94,7 @@ export function createArcheServer(context: AssistantContext): McpServer {
     {
       description: "Your recent payments and refusals, in plain words.",
       inputSchema: z.object({ limit: z.number().optional().describe("How many, up to 50") }),
+      annotations: READS,
     },
     (args) => answer(() => getReceipts(context, args.limit)),
   );

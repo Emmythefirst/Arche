@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE } from "@arche/core";
-import { SignIn } from "./signin.ts";
+import { Sessions, SignIn } from "./signin.ts";
 
 const HOST = "localhost:3000";
 
@@ -36,4 +36,18 @@ test("a transaction we did not build is refused, however it is signed", () => {
   const owner = Keypair.random();
   const elsewhere = new SignIn().challenge(owner.publicKey(), "request-1", HOST, 0);
   assert.equal(new SignIn().verify(signedBy(elsewhere, owner), owner.publicKey(), "request-1", 1_000), false);
+});
+
+test("a session is good until it lapses or is closed, and only for the secret it was given", () => {
+  const sessions = new Sessions();
+  const secret = sessions.open(0);
+  assert.equal(sessions.valid(secret, 1_000), true);
+  assert.equal(sessions.valid("guess", 1_000), false);
+  assert.equal(sessions.valid(undefined, 1_000), false);
+  assert.equal(sessions.valid(secret, 9 * 60 * 60 * 1000), false);
+
+  const again = sessions.open(0);
+  sessions.close(again);
+  assert.equal(sessions.valid(again, 1_000), false);
+  assert.equal(sessions.valid(secret, 1_000), true);
 });

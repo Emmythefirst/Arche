@@ -10,7 +10,8 @@ import { Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE, Rejected, describeRefusal, keyFromEnv, runFlow, send } from "@arche/core";
 import { BadRequest, prepareAction, unsignedAction } from "@/server/actions";
 import type { Action } from "@/server/actions";
-import { demoModeAvailable, deployment } from "@/server/context";
+import { deployment } from "@/server/context";
+import { demoAllowed, ownerAuthorized } from "@/server/owner";
 import { refuseForeignRequest } from "@/server/guard";
 
 interface Pending extends Action {
@@ -86,11 +87,11 @@ export async function POST(request: Request): Promise<Response> {
     const params = (body.params ?? {}) as Record<string, unknown>;
     const unsigned = unsignedAction(body.type, params, current);
     if (unsigned) {
-      unsigned();
-      return Response.json({ done: true });
+      if (!ownerAuthorized(current, request)) return fail("Sign in with the owner's wallet to do this", 401);
+      return Response.json({ done: true, ...unsigned() });
     }
     const demo = body.signer === "demo";
-    if (demo && !demoModeAvailable(current)) return fail("Demo mode is not available on this server", 403);
+    if (demo && !demoAllowed(current, request)) return fail("Demo mode is not available here", 403);
     const owner = current.contracts.account.owner;
     if (!demo && body.signer !== owner) return fail("This wallet does not own the account", 403);
 

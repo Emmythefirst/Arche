@@ -27,10 +27,10 @@ export function CreateMandate({ v }: { v: View }) {
                 id="ct"
                 style={{ fontSize: "24px", lineHeight: "30px", fontWeight: "500", letterSpacing: "-.02em", color: "var(--ink2)" }}
               >
-                New mandate
+                <span className="sc-interp">{v.cfHeading}</span>
               </h2>
               <p style={{ marginTop: "4px", fontSize: "14px", color: "var(--sub)" }}>
-                Authorize one task. Arche adds it as a rule on your account.
+                <span className="sc-interp">{v.cfIntro}</span>
               </p>
             </div>
             <button type="button" className="btn btn-g" onClick={v.closeCreate} aria-label="Close">

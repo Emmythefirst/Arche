@@ -5,7 +5,8 @@
  * do; `view.ts` turns that into what the screens show; `markup/` is the design.
  */
 import { Component } from "react";
-import { connectWallet, forgetWallet, ownerAction, walletRemembered } from "@/lib/wallet";
+import { connectWallet, forgetWallet, ownerAction, signOut, walletRemembered } from "@/lib/wallet";
+import type { Reply } from "@/lib/wallet";
 import type { Snapshot } from "@/lib/snapshot";
 import { Shell } from "./markup/shell";
 import { SCREEN_PATHS, screenAt } from "./screens";
@@ -31,6 +32,12 @@ export interface State {
   openR: string | null;
   create: boolean;
   signingC: boolean;
+  /** The mandate the New mandate dialog is replacing, if it is changing one. */
+  changing: number | null;
+  /** The access token being made, and the one just made (shown once). */
+  tokenName: string;
+  tokenDays: number;
+  newToken: string;
   cf: { name: string; budget: number; max: number; dur: number; agent: string; services: string[] | null };
   dismissed: string[];
   /** The request on screen, so that deciding it does not jump to the next one. */
@@ -54,11 +61,11 @@ export interface State {
 
 const DISMISSED = "arche.dismissedWarnings";
 /** These only take something away, so there is nothing to sign. */
-const UNSIGNED = new Set(["reject-request", "reject-proposal", "revoke-assistant"]);
+const UNSIGNED = new Set(["reject-request", "reject-proposal", "revoke-assistant", "create-access-token"]);
 const POLL_MS = 2_500;
 export const DURATIONS = { 1: 720, 6: 4_320, 24: 17_280, 168: 120_960 } as const;
 
-const emptyForm = (): State["cf"] => ({ name: "", budget: 5, max: 1, dur: 24, agent: "", services: null });
+export const emptyForm = (): State["cf"] => ({ name: "", budget: 5, max: 1, dur: 24, agent: "", services: null });
 
 export default class Dashboard extends Component<{ screen?: Screen }, State> {
   state: State = {
@@ -77,6 +84,10 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     openR: null,
     create: false,
     signingC: false,
+    changing: null,
+    tokenName: "",
+    tokenDays: 30,
+    newToken: "",
     cf: emptyForm(),
     dismissed: [],
     focus: null,
@@ -106,6 +117,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   componentDidMount() {
     this.alive = true;
     this.setState({ dismissed: JSON.parse(localStorage.getItem(DISMISSED) ?? "[]") as string[] });
+    // A link from an assistant's proposal opens the drafts, where the owner decides.
+    if (new URLSearchParams(window.location.search).has("draft")) this.setState({ screen: "mandates", tab: "drafts" });
     if (walletRemembered()) void this.connect();
     window.addEventListener("keydown", this.onKey);
     window.addEventListener("popstate", this.onBack);
@@ -145,7 +158,10 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     } else if (event.key === "Escape") {
       if (state.cmd) this.setState({ cmd: false });
       else if (state.confirmPause) this.setState({ confirmPause: false });
-      else if (state.create) this.setState({ create: false });
+      else if (state.create) {
+        if (state.changing === null) this.setState({ create: false });
+        else this.setState({ create: false, changing: null, cf: emptyForm() });
+      }
     }
   };
 
@@ -259,6 +275,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
 
   disconnect = () => {
     forgetWallet();
+    void signOut();
     this.setState({ wallet: null, signerProblem: "" });
   };
 
@@ -268,18 +285,18 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   }
 
   /** Signs and sends an owner action. False, with a message shown, if it failed. */
-  async act(type: string, params: Record<string, unknown>, done: string): Promise<boolean> {
+  async act(type: string, params: Record<string, unknown>, done: string): Promise<Reply | false> {
     const signer = this.signer();
     if (!signer && !UNSIGNED.has(type)) {
       this.say("Connect Freighter to sign this.");
       return false;
     }
-    if (signer !== "demo" && signer) this.say("Approve in your wallet…");
+    if (signer !== "demo" && signer && !UNSIGNED.has(type)) this.say("Approve in your wallet…");
     try {
-      await ownerAction(type, params, signer);
+      const reply = await ownerAction(type, params, signer);
       await this.refresh();
       this.say(done);
-      return true;
+      return reply;
     } catch (error) {
       this.say((error as Error).message);
       return false;
@@ -304,8 +321,21 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
 
   async createMandate(params: Record<string, unknown>) {
     this.setState({ signingC: true });
-    await this.addMandate("create-mandate", params, "Mandate created. The rule is now on your account.");
+    const replacing = this.state.changing;
+    await this.addMandate(
+      "create-mandate",
+      params,
+      replacing === null ? "Mandate created. The rule is now on your account." : "New mandate added. Ending the old one…",
+      replacing,
+    );
     this.setState({ signingC: false });
+  }
+
+  /** Makes an access token for an app that cannot sign in with OAuth. Shown once. */
+  async makeToken() {
+    const { tokenName, tokenDays } = this.state;
+    const reply = await this.act("create-access-token", { name: tokenName, days: tokenDays }, "Access token created. Copy it now: it is shown once.");
+    if (reply && reply.token) this.setState({ newToken: reply.token, tokenName: "" });
   }
 
   approveProposal(id: string) {
@@ -313,11 +343,16 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   }
 
   /** Signs a new mandate, then shows it. */
-  private async addMandate(type: string, params: Record<string, unknown>, done: string) {
+  private async addMandate(type: string, params: Record<string, unknown>, done: string, replacing: number | null = null) {
     const before = new Set(this.state.data?.mandates.map((mandate) => mandate.id));
     if (!(await this.act(type, params, done))) return;
+    // Changing is an end and a new start: the new one first, so there is never a gap.
+    if (replacing !== null) {
+      const ended = await this.act("end-mandate", { ruleId: replacing, as: "ended" }, "Mandate changed. The old one ended and the new one is running.");
+      if (!ended) this.say("The new mandate is running, but the old one could not be ended. End it from its page.");
+    }
     const added = this.state.data?.mandates.find((mandate) => !before.has(mandate.id))?.id ?? null;
-    this.setState({ create: false, cf: emptyForm(), screen: "mandates", tab: "active", sel: added, flashM: added, disp: {} });
+    this.setState({ create: false, changing: null, cf: emptyForm(), screen: "mandates", tab: "active", sel: added, flashM: added, disp: {} });
     this.timers.flashM = setTimeout(() => this.setState({ flashM: null }), 2_200);
   }
 

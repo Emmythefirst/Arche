@@ -102,3 +102,13 @@ test("another website or host name cannot reach it, token or not", async () => {
   assert.equal((await call(accessToken, { origin: "https://evil.example" })).status, 403);
   assert.equal((await call(accessToken, { host: "evil.example" })).status, 403);
 });
+
+test("every tool says whether it only reads, which ChatGPT needs to know what to confirm", async () => {
+  const { connect, call } = setup();
+  const { result } = JSON.parse((await (await call(connect())).text()).replace(/^[\s\S]*?data: /, "").trim()) as {
+    result: { tools: { name: string; annotations?: { readOnlyHint?: boolean } }[] };
+  };
+  const reads = result.tools.filter((tool) => tool.annotations?.readOnlyHint === true).map((tool) => tool.name).sort();
+  assert.deepEqual(reads, ["get_receipts", "list_mandates", "list_services"]);
+  assert.equal(result.tools.every((tool) => tool.annotations?.readOnlyHint !== undefined), true);
+});

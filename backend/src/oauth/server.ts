@@ -213,6 +213,27 @@ export function token(store: OAuthStore, form: URLSearchParams, now: number) {
   throw new AuthError("unsupported_grant_type", "Use authorization_code or refresh_token");
 }
 
+/** The longest an access token made by hand may last. */
+export const MAX_TOKEN_DAYS = 90;
+
+/**
+ * A token for something that cannot sign in with OAuth, such as an API that
+ * takes a fixed Authorization header. It belongs to a grant of its own, so
+ * revoking works the same, and it has no refresh token: when it lapses the
+ * owner makes another. The secret is returned once and only its hash is kept.
+ */
+export function issueAccessToken(store: OAuthStore, name: string, days: number, resource: string, now: number): string {
+  if (!Number.isInteger(days) || days < 1 || days > MAX_TOKEN_DAYS) {
+    throw new AuthError("invalid_request", `A token lasts 1 to ${MAX_TOKEN_DAYS} days`);
+  }
+  const label = name.replace(/[\p{Cc}\p{Cf}]+/gu, " ").trim().slice(0, 40) || "Access token";
+  const grantId = secret();
+  store.addGrant({ id: grantId, clientId: "access-token", clientName: label, createdAt: iso(now), lastUsedAt: null, revokedAt: null });
+  const token = secret();
+  store.addToken({ hash: hashOf(token), kind: "access", grantId, resource, expiresAt: now + days * 86_400_000, used: false });
+  return token;
+}
+
 export interface Access {
   clientId: string;
   clientName: string;

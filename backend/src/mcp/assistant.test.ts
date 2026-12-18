@@ -26,6 +26,7 @@ test("a proposal is only a record waiting for the owner", () => {
   const [proposal] = assistant.store.proposals("CACCOUNT");
 
   assert.match(result.next, /does nothing yet/);
+  assert.equal(result.reviewLink, `http://localhost:3000/app/mandates?draft=${assistant.store.proposals("CACCOUNT")[0]!.id}`);
   assert.equal(proposal!.status, "pending");
   assert.deepEqual([proposal!.budget, proposal!.maxPayment, proposal!.durationLedgers], [20_000_000n, 5_000_000n, 17_280]);
   assert.deepEqual(proposal!.recipients, ["GSHOP"]);

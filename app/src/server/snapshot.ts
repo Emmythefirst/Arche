@@ -13,7 +13,8 @@ import type { ApprovalRequest } from "@arche/backend/store";
 import { findWarnings } from "@arche/backend/warnings";
 import { mcpResource } from "@arche/backend/mcp/http";
 import type { AssistantInfo, RequestInfo, Snapshot } from "@/lib/snapshot";
-import { addressFromEnv, agentName, demoModeAvailable, refreshPayments, registry, store } from "./context";
+import { addressFromEnv, agentName, refreshPayments, registry, store } from "./context";
+import { demoAllowed, hasSession } from "./owner";
 import { assistantKey, assistantName, oauthStore, publicUrl } from "./oauth";
 import { liveInfo } from "./live";
 
@@ -65,7 +66,7 @@ function requestInfo(
   };
 }
 
-export async function snapshot(current: Deployment): Promise<Snapshot> {
+export async function snapshot(current: Deployment, request: Request): Promise<Snapshot> {
   const { id: account, owner } = current.contracts.account;
   const now = Date.now();
   await refreshPayments(current);
@@ -151,7 +152,8 @@ export async function snapshot(current: Deployment): Promise<Snapshot> {
     owner,
     ownerName: process.env.ARCHE_OWNER_NAME ?? "",
     account,
-    demo: demoModeAvailable(current),
+    demo: demoAllowed(current, request),
+    signedIn: hasSession(request),
     balance: dollars(held),
     paused: overview.paused,
     unrecorded: overview.unrecorded,
