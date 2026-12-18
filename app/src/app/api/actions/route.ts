@@ -28,9 +28,6 @@ const pending = (shared.archePending ??= new Map());
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status });
 
-/** Everything an assistant can do goes through the app's own account until each person has theirs. */
-const ASSISTANT_ACTIONS = new Set(["revoke-assistant", "revoke-connection", "create-access-token"]);
-
 const bytes = (value: unknown): Uint8Array => new Uint8Array(Buffer.from(typeof value === "string" ? value : "", "base64url"));
 
 /** What a passkey run tells the browser next. */
@@ -120,9 +117,8 @@ export async function POST(request: Request): Promise<Response> {
     const params = (body.params ?? {}) as Record<string, unknown>;
     const unsigned = unsignedAction(body.type, params, scoped);
     if (unsigned) {
-      if (person) {
-        if (ASSISTANT_ACTIONS.has(String(body.type))) return fail("Assistants are not available for passkey accounts yet", 403);
-      } else if (!ownerAuthorized(current, request)) return fail("Sign in with the owner's wallet to do this", 401);
+      // A person acts on their own account; anyone else must be the app's owner.
+      if (!person && !ownerAuthorized(current, request)) return fail("Sign in with the owner's wallet to do this", 401);
       return Response.json({ done: true, ...unsigned() });
     }
 

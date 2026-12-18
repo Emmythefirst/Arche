@@ -49,9 +49,9 @@ export function addressFromEnv(name: "AGENT_SECRET" | "OWNER_SECRET"): string | 
 }
 
 /** Our scripted agent is "Atlas", an assistant goes by its client, others by address. */
-export function agentName(publicKey: string | null): string {
+export function agentName(publicKey: string | null, account: string): string {
   if (publicKey && publicKey === addressFromEnv("AGENT_SECRET")) return "Atlas";
-  if (publicKey && publicKey === assistantKey()?.publicKey()) return assistantName();
+  if (publicKey && publicKey === assistantKey(account)?.publicKey()) return assistantName(account);
   return publicKey ? `Agent ${shortAddress(publicKey)}` : "The agent";
 }
 

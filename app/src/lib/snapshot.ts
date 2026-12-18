@@ -127,8 +127,13 @@ export interface Consent {
   returnsTo: string;
   owner: string;
   demo: boolean;
-  /** This browser already signed in as the owner. */
+  /** This browser is signed in as someone who can connect an assistant. */
   signedIn: boolean;
+  /** Whose account the assistant would be connected to, if signed in. */
+  accountKind: "passkey" | "app" | null;
+  account: string | null;
+  /** The server can make accounts and sign people in with passkeys. */
+  passkeys: boolean;
 }
 
 export interface Snapshot {

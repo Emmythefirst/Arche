@@ -254,7 +254,8 @@ export function unsignedAction(
         const name = typeof params.name === "string" ? params.name : "";
         const days = Number(params.days);
         try {
-          return { token: issueAccessToken(oauthStore(), name, days, mcpResource(publicUrl()), Date.now()) };
+          const account = deployment.contracts.account.id;
+          return { token: issueAccessToken(oauthStore(), name, days, mcpResource(publicUrl()), account, Date.now()) };
         } catch (error) {
           throw new BadRequest((error as Error).message);
         }
@@ -262,12 +263,13 @@ export function unsignedAction(
     case "revoke-connection":
       return () => {
         const grant = oauthStore().grant(String(params.id));
-        if (!grant) throw new BadRequest("Unknown connection");
+        // Only a connection to this account is this owner's to end.
+        if (!grant || grant.account !== deployment.contracts.account.id) throw new BadRequest("Unknown connection");
         oauthStore().revokeGrant(grant.id, now());
       };
     case "revoke-assistant":
       return () => {
-        for (const grant of oauthStore().grants()) oauthStore().revokeGrant(grant.id, now());
+        for (const grant of oauthStore().grants(deployment.contracts.account.id)) oauthStore().revokeGrant(grant.id, now());
       };
     default:
       return undefined;

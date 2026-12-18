@@ -188,3 +188,11 @@ An account's address is fixed by its passkey's id (the salt), so asking twice fi
 The passkey belongs to a website (`rpId`). It is a setting and cannot change without stranding accounts, which is why backup signers matter. New accounts start with a little test USDC from the sponsor, rate limited, so a newcomer has something to try.
 
 Not yet: assistants for passkey accounts (the assistant key and its connections are still the app's own), and backup signers. Until assistants are per account, a passkey session cannot connect, revoke or create tokens for them, and cannot be used to authorize one.
+
+## 2026-12-18: every account has its own assistant
+
+An assistant's key and its connections now belong to one account. The key is derived (HMAC of the master `ASSISTANT_SECRET` with the account's address, as an ed25519 seed), so there is nothing to store or fund: it only signs, and payments are simulated from the sponsor's account. The app's own account keeps the master key itself, so mandates made for it earlier still work; connections made before this were given to it when the database was opened.
+
+A connection is made for the account of whoever says yes on the consent page: a person signed in with a passkey (or one who makes an account there and then), or the app's owner. The MCP server resolves the token's grant to its account and builds everything from that account alone: its mandates, its receipts, its drafts. Revoking, listing and making access tokens are scoped the same way, and an id from another account is simply unknown.
+
+The shape of the isolation test (two people, each with a passkey and an assistant, one account made on the consent page) is the check that matters; it is in the scratchpad as a browser script, and the underlying parts have unit tests.

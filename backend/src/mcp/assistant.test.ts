@@ -11,6 +11,7 @@ function context(): AssistantContext {
     deployment: { contracts: { account: { id: "CACCOUNT", owner: "GOWNER" } } } as AssistantContext["deployment"],
     store: new Store(":memory:"),
     agent: Keypair.random(),
+    feeSource: Keypair.random(),
     clientName: "Claude",
     registry: toRegistry([{ address: "GSHOP", name: "Chainlens", trust: "verified", sells: "Data" }]),
     shopsUrl: async () => "http://127.0.0.1:4000",

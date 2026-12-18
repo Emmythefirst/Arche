@@ -16,6 +16,8 @@ export interface Grant {
   id: string;
   clientId: string;
   clientName: string;
+  /** The account it lets an assistant work on. Empty only for connections made before accounts were separate. */
+  account: string | null;
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
@@ -44,7 +46,7 @@ export interface Token {
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS oauth_clients (id TEXT PRIMARY KEY, name TEXT NOT NULL, redirectUris TEXT NOT NULL, createdAt TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS oauth_grants (id TEXT PRIMARY KEY, clientId TEXT NOT NULL, clientName TEXT NOT NULL,
-    createdAt TEXT NOT NULL, lastUsedAt TEXT, revokedAt TEXT);
+    createdAt TEXT NOT NULL, lastUsedAt TEXT, revokedAt TEXT, account TEXT);
   CREATE TABLE IF NOT EXISTS oauth_codes (hash TEXT PRIMARY KEY, grantId TEXT NOT NULL, clientId TEXT NOT NULL,
     redirectUri TEXT NOT NULL, challenge TEXT NOT NULL, resource TEXT NOT NULL, expiresAt INTEGER NOT NULL, used INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS oauth_tokens (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, grantId TEXT NOT NULL,
@@ -61,6 +63,14 @@ export class OAuthStore {
     // The app, the scripts and the MCP server share one file: wait for each other instead of failing.
     this.#db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     this.#db.exec(SCHEMA);
+    // Databases made before grants named an account lack the column.
+    const columns = this.#db.prepare("PRAGMA table_info(oauth_grants)").all() as { name: string }[];
+    if (!columns.some((column) => column.name === "account")) this.#db.exec("ALTER TABLE oauth_grants ADD COLUMN account TEXT");
+  }
+
+  /** Gives connections that name no account to `account`: the app's own, which they were made for. */
+  adoptUnowned(account: string): void {
+    this.#db.prepare("UPDATE oauth_grants SET account = ? WHERE account IS NULL").run(account);
   }
 
   addClient(client: Client): void {
@@ -80,18 +90,19 @@ export class OAuthStore {
 
   addGrant(grant: Grant): void {
     this.#db
-      .prepare("INSERT INTO oauth_grants VALUES (?, ?, ?, ?, ?, ?)")
-      .run(grant.id, grant.clientId, grant.clientName, grant.createdAt, grant.lastUsedAt, grant.revokedAt);
+      .prepare("INSERT INTO oauth_grants (id, clientId, clientName, createdAt, lastUsedAt, revokedAt, account) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(grant.id, grant.clientId, grant.clientName, grant.createdAt, grant.lastUsedAt, grant.revokedAt, grant.account);
   }
 
   grant(id: string): Grant | undefined {
     return this.#one("SELECT * FROM oauth_grants WHERE id = ?", id) as Grant | undefined;
   }
 
-  grants(): Grant[] {
+  /** The connections to one account, newest first. */
+  grants(account: string): Grant[] {
     return this.#db
-      .prepare("SELECT * FROM oauth_grants ORDER BY createdAt DESC")
-      .all()
+      .prepare("SELECT * FROM oauth_grants WHERE account = ? ORDER BY createdAt DESC")
+      .all(account)
       .map((row) => ({ ...row }) as unknown as Grant);
   }
 

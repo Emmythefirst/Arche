@@ -1,10 +1,11 @@
 import "server-only";
 import { fromRoot, keyFromEnv } from "@arche/core";
+import { assistantKeyFor } from "@arche/backend/assistant-key";
 import { AuthError } from "@arche/backend/oauth/server";
 import { publicUrlFrom } from "@arche/backend/owner-auth";
 import { SignIn } from "@arche/backend/oauth/signin";
 import { OAuthStore } from "@arche/backend/oauth/store";
-import { store } from "./context";
+import { deployment, store } from "./context";
 
 /** Where this app is reached. Tokens are issued for, and accepted only at, this address. */
 export const publicUrl = (): string => publicUrlFrom(process.env);
@@ -15,14 +16,17 @@ export function oauthStore(): OAuthStore {
   if (!shared.archeOAuth) {
     store(); // Opens the database, creating its folder.
     shared.archeOAuth = new OAuthStore(fromRoot("data", "arche.db"));
+    // Connections made before accounts were separate were for the app's own.
+    const own = deployment()?.contracts.account.id;
+    if (own) shared.archeOAuth.adoptUnowned(own);
   }
   return shared.archeOAuth;
 }
 
 export const signIn = (): SignIn => (shared.archeSignIn ??= new SignIn());
 
-/** The only key a connected assistant spends with, when one is configured. */
-export function assistantKey() {
+/** The master key the assistants' keys come from. */
+function masterKey() {
   try {
     return keyFromEnv("ASSISTANT_SECRET");
   } catch {
@@ -30,8 +34,18 @@ export function assistantKey() {
   }
 }
 
-/** The name of the client that connected last. */
-export const assistantName = (): string => oauthStore().grants()[0]?.clientName ?? "Claude";
+/**
+ * The key an assistant spends with for `account`: its own for every account, and
+ * for the app's own account the master key itself (see `assistantKeyFor`).
+ */
+export function assistantKey(account: string) {
+  const master = masterKey();
+  const own = deployment()?.contracts.account.id;
+  return master && own ? assistantKeyFor(master, own, account) : undefined;
+}
+
+/** The name of the client that connected to `account` last. */
+export const assistantName = (account: string): string => oauthStore().grants(account)[0]?.clientName ?? "Claude";
 
 const MAX_BODY = 10_000;
 

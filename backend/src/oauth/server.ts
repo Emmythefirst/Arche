@@ -146,13 +146,14 @@ export function redirectWith(request: AuthorizationRequest, issuer: string, outc
   return url.href;
 }
 
-/** Records the owner's yes and returns the one-time code for it. */
-export function grant(store: OAuthStore, request: AuthorizationRequest, now: number): string {
+/** Records the owner's yes, for the account they own, and returns the one-time code for it. */
+export function grant(store: OAuthStore, request: AuthorizationRequest, account: string, now: number): string {
   const grantId = secret();
   store.addGrant({
     id: grantId,
     clientId: request.clientId,
     clientName: request.clientName,
+    account,
     createdAt: iso(now),
     lastUsedAt: null,
     revokedAt: null,
@@ -222,13 +223,20 @@ export const MAX_TOKEN_DAYS = 90;
  * revoking works the same, and it has no refresh token: when it lapses the
  * owner makes another. The secret is returned once and only its hash is kept.
  */
-export function issueAccessToken(store: OAuthStore, name: string, days: number, resource: string, now: number): string {
+export function issueAccessToken(
+  store: OAuthStore,
+  name: string,
+  days: number,
+  resource: string,
+  account: string,
+  now: number,
+): string {
   if (!Number.isInteger(days) || days < 1 || days > MAX_TOKEN_DAYS) {
     throw new AuthError("invalid_request", `A token lasts 1 to ${MAX_TOKEN_DAYS} days`);
   }
   const label = name.replace(/[\p{Cc}\p{Cf}]+/gu, " ").trim().slice(0, 40) || "Access token";
   const grantId = secret();
-  store.addGrant({ id: grantId, clientId: "access-token", clientName: label, createdAt: iso(now), lastUsedAt: null, revokedAt: null });
+  store.addGrant({ id: grantId, clientId: "access-token", clientName: label, account, createdAt: iso(now), lastUsedAt: null, revokedAt: null });
   const token = secret();
   store.addToken({ hash: hashOf(token), kind: "access", grantId, resource, expiresAt: now + days * 86_400_000, used: false });
   return token;
@@ -237,6 +245,8 @@ export function issueAccessToken(store: OAuthStore, name: string, days: number, 
 export interface Access {
   clientId: string;
   clientName: string;
+  /** The account the assistant works on. */
+  account: string | null;
   grantId: string;
   /** Seconds since the epoch. */
   expiresAt: number;
@@ -252,5 +262,5 @@ export function verifyAccess(store: OAuthStore, accessToken: string, resource: s
   const owner = store.grant(found.grantId)!;
   if (owner.revokedAt) throw invalid("connection revoked by the owner");
   store.touchGrant(owner.id, iso(now));
-  return { clientId: owner.clientId, clientName: owner.clientName, grantId: owner.id, expiresAt: Math.floor(found.expiresAt / 1000) };
+  return { clientId: owner.clientId, clientName: owner.clientName, account: owner.account, grantId: owner.id, expiresAt: Math.floor(found.expiresAt / 1000) };
 }

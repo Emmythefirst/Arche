@@ -51,15 +51,13 @@ export function passkeyAccount(request: Request): AccountRecord | undefined {
 }
 
 /**
- * The account a request is about. The contracts are shared by everyone; the
- * account is the signed-in person's own, or the app's own account for anyone
- * else. For a passkey account the sponsor stands in as the address reads are
- * made from, since a passkey has no Stellar account of its own.
+ * The contracts are shared by everyone; the account is one person's. A passkey
+ * account has no Stellar owner account, so the sponsor stands in as the address
+ * reads are made from.
  */
-export function deploymentFor(base: Deployment, request: Request): Deployment {
-  const account = passkeyAccount(request);
+export function deploymentForAccount(base: Deployment, account: AccountRecord): Deployment {
   const sponsor = sponsorKey();
-  if (!account || !sponsor) return base;
+  if (!sponsor) return base;
   return {
     ...base,
     contracts: {
@@ -67,4 +65,17 @@ export function deploymentFor(base: Deployment, request: Request): Deployment {
       account: { ...base.contracts.account, id: account.id, owner: sponsor.publicKey(), ledger: account.ledger, fundingTx: "" },
     },
   };
+}
+
+/** The account a request is about: the signed-in person's own, or the app's own for anyone else. */
+export function deploymentFor(base: Deployment, request: Request): Deployment {
+  const account = passkeyAccount(request);
+  return account ? deploymentForAccount(base, account) : base;
+}
+
+/** The account whose assistants this request may connect: the person's own, or the app's if it is the app's owner. */
+export function consenter(current: Deployment, request: Request): string | undefined {
+  const person = passkeyAccount(request);
+  if (person) return person.id;
+  return ownerAuthorized(current, request) ? current.contracts.account.id : undefined;
 }

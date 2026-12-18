@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import type { Consent } from "@/lib/snapshot";
+import { createAccountWithPasskey, signInWithPasskey } from "@/lib/passkey";
 import { connectWallet } from "@/lib/wallet";
 import { css } from "../approve/styles";
 
@@ -15,6 +16,7 @@ export default function Connect() {
   const [consent, setConsent] = useState<Consent | null>(null);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
 
   useEffect(() => {
     void (async () => {
@@ -47,6 +49,16 @@ export default function Connect() {
       setBusy(false);
     }
   }
+
+  /** Signs in with a passkey, or makes an account with one, and then lets the assistant in. */
+  const withPasskey = (how: "create" | "signin") =>
+    run(async () => {
+      setStatus(how === "create" ? "Creating your account… confirm with your device." : "Confirm with your device…");
+      if (how === "create") await createAccountWithPasskey();
+      else await signInWithPasskey();
+      setStatus("Connecting…");
+      await send("allow");
+    });
 
   /** Connecting the wallet also signs it in as the owner, which is what lets this through. */
   const withWallet = () =>
@@ -132,7 +144,9 @@ export default function Connect() {
               </div>
               <div className="kv">
                 <span>Account</span>
-                <span className="mono">{short(consent.owner)}</span>
+                <span className={consent.signedIn ? "mono" : ""}>
+                  {consent.signedIn ? short(consent.account ?? consent.owner) : "Sign in to choose yours"}
+                </span>
               </div>
               <div className="kv">
                 <span>Returns to</span>
@@ -147,28 +161,36 @@ export default function Connect() {
               </p>
             </div>
             <div style={{ marginTop: "auto", paddingTop: "28px", display: "flex", flexDirection: "column", gap: "8px" }}>
+              {busy && status && (
+                <p role="status" style={{ textAlign: "center", fontSize: "14px", color: "var(--sub)" }}>
+                  {status}
+                </p>
+              )}
               {consent.signedIn ? (
                 <button type="button" className="btn btn-p" disabled={busy} onClick={() => void run(() => send("allow"))}>
-                  Allow
+                  {consent.demo && consent.accountKind === "app" ? "Allow (demo mode signs)" : "Allow"}
                 </button>
-              ) : consent.demo ? (
+              ) : (
                 <>
+                  {consent.passkeys && (
+                    <>
+                      <button type="button" className="btn btn-p" disabled={busy} onClick={() => void withPasskey("signin")}>
+                        Sign in with a passkey and allow
+                      </button>
+                      <button type="button" className="btn btn-s" disabled={busy} onClick={() => void withPasskey("create")}>
+                        Create an account and allow
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
-                    className="btn btn-p"
+                    className={consent.passkeys ? "btn btn-g" : "btn btn-p"}
                     disabled={busy}
-                    onClick={() => void run(() => send("allow", { signer: "demo" }))}
+                    onClick={() => void withWallet()}
                   >
-                    Allow (demo mode signs)
-                  </button>
-                  <button type="button" className="btn btn-s" disabled={busy} onClick={() => void withWallet()}>
-                    Sign with your wallet instead
+                    Sign with a wallet and allow
                   </button>
                 </>
-              ) : (
-                <button type="button" className="btn btn-p" disabled={busy} onClick={() => void withWallet()}>
-                  Sign with your wallet and allow
-                </button>
               )}
               <button type="button" className="btn btn-g" disabled={busy} onClick={() => void run(() => send("deny"))}>
                 Deny

@@ -35,8 +35,8 @@ export function resourceMetadata(publicUrl: string) {
 export interface Endpoint {
   publicUrl: string;
   oauth: OAuthStore;
-  /** What the holder of a good token works with. */
-  context: (clientName: string) => AssistantContext | Promise<AssistantContext>;
+  /** What the holder of a good token works with: the account their connection is for. */
+  context: (who: { clientName: string; account: string }) => AssistantContext | Promise<AssistantContext>;
 }
 
 export function mcpEndpoint({ publicUrl, oauth, context }: Endpoint): (request: Request) => Promise<Response> {
@@ -51,13 +51,15 @@ export function mcpEndpoint({ publicUrl, oauth, context }: Endpoint): (request: 
       async verifyAccessToken(token) {
         try {
           const access = verifyAccess(oauth, token, resource, Date.now());
+          // A connection that names no account cannot be told which one to work on.
+          if (!access.account) throw new AuthError("invalid_token", "This connection is not tied to an account. Connect again");
           return {
             token,
             clientId: access.clientId,
             scopes: [SCOPE],
             expiresAt: access.expiresAt,
             resource: new URL(resource),
-            extra: { clientName: access.clientName },
+            extra: { clientName: access.clientName, account: access.account },
           };
         } catch (error) {
           if (error instanceof AuthError) throw new OAuthError(OAuthErrorCode.InvalidToken, error.message);
@@ -75,7 +77,7 @@ export function mcpEndpoint({ publicUrl, oauth, context }: Endpoint): (request: 
     const authInfo = await authenticate(request);
     if (authInfo instanceof Response) return authInfo;
 
-    const assistant = await context(authInfo.extra!.clientName as string);
+    const assistant = await context({ clientName: authInfo.extra!.clientName as string, account: authInfo.extra!.account as string });
     return createMcpHandler(() => createArcheServer(assistant)).fetch(request, { authInfo });
   };
 }

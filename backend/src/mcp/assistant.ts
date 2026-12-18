@@ -29,6 +29,8 @@ export interface AssistantContext {
   store: Store;
   /** The assistant's own key. */
   agent: Keypair;
+  /** Where its payments are simulated from. An assistant's key need not be an account on its own. */
+  feeSource: Keypair;
   /** The name the connected client gave when it registered. */
   clientName: string;
   registry: Registry;
@@ -148,14 +150,14 @@ export async function pay(context: AssistantContext, mandate: string | number, u
         request.ruleId === rule.ruleId && request.status === "approved" && !request.txHash && new URL(request.url).pathname === path,
     );
   if (approved?.approvalRuleId != null) {
-    const result = await purchase({ deployment, store, agent, url: target, ruleId: approved.approvalRuleId, approved: true });
+    const result = await purchase({ deployment, store, agent, feeSource: context.feeSource, url: target, ruleId: approved.approvalRuleId, approved: true });
     if (result.status === "paid") {
       store.setRequestOutcome(approved.id, null, result.transaction);
       return outcome(context, result, rule.ruleId, target);
     }
   }
 
-  const result = await purchase({ deployment, store, agent, url: target, ruleId: rule.ruleId });
+  const result = await purchase({ deployment, store, agent, feeSource: context.feeSource, url: target, ruleId: rule.ruleId });
   return outcome(context, result, rule.ruleId, target);
 }
 

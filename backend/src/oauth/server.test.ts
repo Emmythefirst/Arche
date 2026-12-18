@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import {
   AuthError,
@@ -21,6 +25,7 @@ const VERIFIER = "a-long-enough-code-verifier-for-the-pkce-test-0123456789";
 const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
 const NOW = 1_700_000_000_000;
 const MINUTE = 60_000;
+const ACCOUNT = "CACCOUNTA";
 
 function setup(redirects = [REDIRECT]) {
   const store = new OAuthStore(":memory:");
@@ -57,7 +62,7 @@ const refresh = (clientId: string, refresh_token: string) =>
 /** The whole flow up to a pair of tokens. */
 function connect() {
   const { store, clientId } = setup();
-  const code = grant(store, readAuthorization(store, ask(clientId), RESOURCE).request, NOW);
+  const code = grant(store, readAuthorization(store, ask(clientId), RESOURCE).request, ACCOUNT, NOW);
   return { store, clientId, code, tokens: token(store, exchange(clientId, code), NOW) };
 }
 
@@ -76,7 +81,7 @@ test("a registered client gets tokens that work for this resource only", () => {
 
 test("revoking ends the access token at once and the refresh token with it", () => {
   const { store, clientId, tokens } = connect();
-  store.revokeGrant(store.grants()[0]!.id, "now");
+  store.revokeGrant(store.grants(ACCOUNT)[0]!.id, "now");
 
   assert.throws(() => verifyAccess(store, tokens.access_token, RESOURCE, NOW), refused("invalid_token"));
   assert.throws(() => token(store, refresh(clientId, tokens.refresh_token), NOW), refused("invalid_grant"));
@@ -107,7 +112,7 @@ test("a code needs its verifier, redirect, client and time", () => {
     [{}, NOW + 2 * MINUTE],
   ] as const) {
     const { store, clientId } = setup();
-    const code = grant(store, readAuthorization(store, ask(clientId), RESOURCE).request, NOW);
+    const code = grant(store, readAuthorization(store, ask(clientId), RESOURCE).request, ACCOUNT, NOW);
     assert.throws(() => token(store, exchange(clientId, code, over), at), refused("invalid_grant"));
   }
 });
@@ -148,7 +153,7 @@ test("every redirect back names the issuer and echoes the state", () => {
 
 test("an access token made by hand works until it lapses or is revoked, and is only for this resource", () => {
   const store = new OAuthStore(":memory:");
-  const secret = issueAccessToken(store, "  Grok\n", 30, RESOURCE, NOW);
+  const secret = issueAccessToken(store, "  Grok\n", 30, RESOURCE, ACCOUNT, NOW);
 
   const access = verifyAccess(store, secret, RESOURCE, NOW + MINUTE);
   assert.equal(access.clientName, "Grok");
@@ -164,8 +169,52 @@ test("an access token made by hand works until it lapses or is revoked, and is o
 test("an access token cannot last forever, and has no refresh token", () => {
   const store = new OAuthStore(":memory:");
   for (const days of [0, 91, 1.5, Number.NaN]) {
-    assert.throws(() => issueAccessToken(store, "x", days, RESOURCE, NOW), AuthError);
+    assert.throws(() => issueAccessToken(store, "x", days, RESOURCE, ACCOUNT, NOW), AuthError);
   }
-  assert.equal(issueAccessToken(store, "", 90, RESOURCE, NOW).length > 20, true);
-  assert.equal(store.grants()[0]!.clientName, "Access token");
+  assert.equal(issueAccessToken(store, "", 90, RESOURCE, ACCOUNT, NOW).length > 20, true);
+  assert.equal(store.grants(ACCOUNT)[0]!.clientName, "Access token");
+});
+
+test("a connection works only on the account it was made for", () => {
+  const store = new OAuthStore(":memory:");
+  const a = issueAccessToken(store, "For A", 30, RESOURCE, "CACCOUNTA", NOW);
+  const b = issueAccessToken(store, "For B", 30, RESOURCE, "CACCOUNTB", NOW);
+
+  assert.equal(verifyAccess(store, a, RESOURCE, NOW).account, "CACCOUNTA");
+  assert.equal(verifyAccess(store, b, RESOURCE, NOW).account, "CACCOUNTB");
+  assert.deepEqual(store.grants("CACCOUNTA").map((g) => g.clientName), ["For A"]);
+  assert.deepEqual(store.grants("CACCOUNTB").map((g) => g.clientName), ["For B"]);
+  assert.deepEqual(store.grants("CNOBODY"), []);
+
+  // Revoking one account's connection leaves the other's alone.
+  store.revokeGrant(store.grants("CACCOUNTA")[0]!.id, "now");
+  assert.throws(() => verifyAccess(store, a, RESOURCE, NOW), /revoked/);
+  assert.equal(verifyAccess(store, b, RESOURCE, NOW).account, "CACCOUNTB");
+});
+
+test("a signed-in connection is made for the account that said yes", () => {
+  const { store, clientId } = setup();
+  const code = grant(store, readAuthorization(store, ask(clientId), RESOURCE).request, "CPERSON", NOW);
+  const tokens = token(store, exchange(clientId, code), NOW);
+  assert.equal(verifyAccess(store, tokens.access_token, RESOURCE, NOW).account, "CPERSON");
+});
+
+test("connections made before accounts were separate are given to the app's own account", () => {
+  const dir = mkdtempSync(join(tmpdir(), "arche-oauth-"));
+  const path = join(dir, "old.db");
+  // A database as it was: grants without an account column.
+  const old = new DatabaseSync(path);
+  old.exec(`CREATE TABLE oauth_grants (id TEXT PRIMARY KEY, clientId TEXT NOT NULL, clientName TEXT NOT NULL,
+    createdAt TEXT NOT NULL, lastUsedAt TEXT, revokedAt TEXT)`);
+  old.prepare("INSERT INTO oauth_grants VALUES ('g1', 'c', 'Old assistant', '2026-01-01', NULL, NULL)").run();
+  old.close();
+
+  const store = new OAuthStore(path);
+  assert.deepEqual(store.grants("COWN"), [], "it names no account yet");
+  store.adoptUnowned("COWN");
+  assert.deepEqual(store.grants("COWN").map((g) => g.clientName), ["Old assistant"]);
+  assert.deepEqual(store.grants("CSOMEONE"), []);
+  // Adopting again, or for another account, takes nothing that already has an owner.
+  store.adoptUnowned("CSOMEONE");
+  assert.deepEqual(store.grants("CSOMEONE"), []);
 });

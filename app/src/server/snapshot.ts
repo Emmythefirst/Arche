@@ -34,11 +34,12 @@ function requestInfo(
   mandates: MandateView[],
   receipts: Receipt[],
   now: number,
+  nameOf: (key: string | null) => string,
 ): RequestInfo {
   const merchant = registry().get(request.recipient);
   const mandate = mandates.find((view) => view.rule.ruleId === request.ruleId);
   const terms = mandate?.rule.terms;
-  const agent = agentName(terms?.agent ?? null);
+  const agent = nameOf(terms?.agent ?? null);
   const refusal = receipts.find(
     (receipt) =>
       receipt.status === "blocked" &&
@@ -81,14 +82,15 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
   const merchants = registry();
   // A payment the chain has not shown yet is usually just seconds old: it is left
   // out until it is confirmed rather than shown as though something went wrong.
-  const receipts = buildReceipts(store(), merchants, account, agentName).filter(
+  const nameOf = (key: string | null) => agentName(key, account);
+  const receipts = buildReceipts(store(), merchants, account, nameOf).filter(
     (receipt) => receipt.status !== "unconfirmed" || now - Date.parse(receipt.at) > 2 * 60_000,
   );
   const requests = store().requests(account);
   const views = overview.mandates;
   const agentOf = (ruleId: number | null) => {
     const view = views.find((candidate) => candidate.rule.ruleId === ruleId);
-    return agentName(view?.rule.terms?.agent ?? null);
+    return nameOf(view?.rule.terms?.agent ?? null);
   };
 
   const mandates = views.map((view) => {
@@ -109,7 +111,7 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
   });
 
   // Our own agent and the assistant are always listed; others once they have a mandate.
-  const assistant = person ? undefined : assistantKey()?.publicKey();
+  const assistant = assistantKey(account)?.publicKey();
   const addresses = new Set([
     person ? undefined : addressFromEnv("AGENT_SECRET"),
     ...overview.agents.map((agent) => agent.address),
@@ -119,7 +121,7 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
     if (!address) return [];
     const ids = new Set(views.filter((view) => view.rule.terms?.agent === address).map((view) => view.rule.ruleId));
     const stats = agentStats(receipts.filter((receipt) => ids.has(receipt.mandate.ruleId!)));
-    const name = agentName(address);
+    const name = nameOf(address);
     return [
       {
         address,
@@ -144,7 +146,7 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
     .map((view) => ({
       ruleId: view.rule.ruleId,
       task: view.rule.task ?? view.rule.name,
-      agent: agentName(view.rule.terms!.agent),
+      agent: nameOf(view.rule.terms!.agent),
       budget: BigInt(view.rule.terms!.budget),
       spent: view.spent,
       createdAt: view.rule.createdAt,
@@ -194,9 +196,9 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
       ...warning,
       mandateId: ruleId,
     })),
-    requests: requests.slice(0, 20).map((request) => requestInfo(request, views, receipts, now)),
+    requests: requests.slice(0, 20).map((request) => requestInfo(request, views, receipts, now, nameOf)),
     live: person ? { running: false, step: 0, total: 0, message: "" } : liveInfo(),
-    assistant: assistant ? assistantInfo(assistant) : null,
+    assistant: assistant ? assistantInfo(assistant, account) : null,
     proposals: store()
       .proposals(account)
       .filter((proposal) => proposal.status === "pending")
@@ -212,14 +214,14 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
   };
 }
 
-function assistantInfo(address: string): AssistantInfo {
-  const grants = oauthStore().grants();
+function assistantInfo(address: string, account: string): AssistantInfo {
+  const grants = oauthStore().grants(account);
   const live = grants.filter((grant) => !grant.revokedAt);
   const latest = live[0] ?? grants[0];
   const used = grants.flatMap((grant) => grant.lastUsedAt ?? []).sort();
   return {
     address,
-    name: assistantName(),
+    name: assistantName(account),
     url: mcpResource(publicUrl()),
     connectedAt: latest?.createdAt ?? null,
     lastUsedAt: used.at(-1) ?? null,

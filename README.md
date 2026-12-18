@@ -67,11 +67,11 @@ claude mcp login arche      # or /mcp inside Claude Code
 | `propose_mandate` | Drafts a mandate. It allows nothing until you approve it under **Mandates → Drafts** |
 | `get_receipts` | Its own payments and refusals |
 
-- The assistant has **its own key** (`ASSISTANT_SECRET`), never the owner's. The contracts hold it to its mandates even if the MCP server misbehaves. Freeze and pause stop it whatever its token says.
+- Each account's assistant has **its own key**, never the owner's. They are all derived from `ASSISTANT_SECRET` and the account's address, so one person's assistant can never act on another's account. (The app's own account uses `ASSISTANT_SECRET` itself.) The contracts hold it to its mandates even if the MCP server misbehaves. Freeze and pause stop it whatever its token says.
 - **OAuth** follows the MCP authorization specification: protected resource and server metadata, dynamic client registration, PKCE, resource indicators, issuer in the response, 15 minute access tokens, rotating refresh tokens. Only hashes of codes and tokens are stored. The owner signs in by signing a SEP-10 challenge with their wallet, or through demo mode.
 - **Revoke** (Agents tab) ends one connection, or all of them; the next call is refused.
 - Services can only be ones in `list_services`, so the server never fetches an address the assistant made up. What a seller returns is cut to 4,000 characters and labelled untrusted.
-- Everything connected shares one assistant key and therefore its mandates.
+- Everything connected to one account shares that account's assistant key and therefore its mandates.
 
 ### ChatGPT and other apps
 
@@ -122,7 +122,7 @@ Anyone can make an account with just their device, with no wallet, no secret key
 
 - **On-chain:** the account's owner is a passkey signer checked by our verifier contract, which uses OpenZeppelin's WebAuthn checks and insists that the device verified the person. Pause and freeze, mandates and all their limits work the same as for a wallet owner.
 - **Fees and test money:** the server's sponsor key (`SPONSOR_SECRET`) pays the fees, and gives each new account a little test USDC (`ARCHE_FAUCET_USDC`, default 5). Sign-ups are limited per address (3 an hour) and overall.
-- **Each person has their own account:** their mandates, receipts and approvals are theirs alone. Assistants (MCP) are not available for passkey accounts yet.
+- **Each person has their own account:** their mandates, receipts, approvals and assistants are theirs alone. An assistant can send a newcomer straight to the consent page, where **Create an account and allow** makes their account and connects it in one step.
 - **The website is part of the passkey.** A passkey only works on the address it was made on (`ARCHE_RP_ID`, by default the app's own address). Moving to another domain later would strand every account, unless it also has a backup signer, so set the domain you will keep before inviting people. Passkeys made on `localhost` do not work on your hosted address.
 - **Losing every device loses the account** unless a backup signer has been added; backups are not built yet.
 - A wallet (Varial, formerly Freighter) is still the other way to own an account.

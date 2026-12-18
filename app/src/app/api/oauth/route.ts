@@ -2,7 +2,8 @@
 import { mcpResource } from "@arche/backend/mcp/http";
 import { AuthError, grant, readAuthorization, redirectWith } from "@arche/backend/oauth/server";
 import { deployment } from "@/server/context";
-import { demoAllowed, hasSession, ownerAuthorized } from "@/server/owner";
+import { passkeysAvailable } from "@/server/accounts";
+import { consenter, demoAllowed, passkeyAccount } from "@/server/owner";
 import { refuseForeignRequest } from "@/server/guard";
 import { assistantKey, oauthStore, publicUrl } from "@/server/oauth";
 import type { Consent } from "@/lib/snapshot";
@@ -20,17 +21,22 @@ function read(query: string) {
 
 export async function GET(request: Request): Promise<Response> {
   const current = deployment();
-  if (!current || !assistantKey()) return fail("Run `pnpm setup:testnet` and `pnpm deploy:testnet` first", 409);
+  if (!current || !assistantKey(current.contracts.account.id)) return fail("Run `pnpm setup:testnet` and `pnpm deploy:testnet` first", 409);
   const query = new URL(request.url).searchParams.toString();
   try {
     const asked = read(query);
-    const owner = current.contracts.account.owner;
+    const account = consenter(current, request);
+    const person = passkeyAccount(request);
     const consent: Consent = {
       clientName: asked.clientName,
       returnsTo: new URL(asked.redirectUri).host,
-      owner,
+      owner: current.contracts.account.owner,
       demo: demoAllowed(current, request),
-      signedIn: hasSession(request),
+      // Signed in as someone who can say yes: a person with a passkey account, or the app's owner.
+      signedIn: account !== undefined,
+      accountKind: person ? "passkey" : account ? "app" : null,
+      account: account ?? null,
+      passkeys: passkeysAvailable(current),
     };
     return Response.json(consent);
   } catch (error) {
@@ -53,10 +59,12 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ redirect: redirectWith(asked, publicUrl(), { error: "access_denied" }) });
     }
 
-    // Demo mode on this machine, or a wallet sign-in made earlier (connecting a wallet makes one).
-    if (!ownerAuthorized(current, request)) return fail("Only the owner of this account can connect an assistant", 403);
+    // A person signed in with their passkey connects an assistant to their own account; the app's
+    // owner (demo mode on this machine, or a wallet sign-in) connects one to the app's.
+    const account = consenter(current, request);
+    if (!account) return fail("Sign in to the account you are connecting first", 403);
 
-    const code = grant(oauthStore(), asked, Date.now());
+    const code = grant(oauthStore(), asked, account, Date.now());
     return Response.json({ redirect: redirectWith(asked, publicUrl(), { code }) });
   } catch (error) {
     if (error instanceof AuthError || error instanceof SyntaxError) return fail(error.message);

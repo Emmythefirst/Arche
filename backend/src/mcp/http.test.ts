@@ -9,16 +9,18 @@ import { Store } from "../store.ts";
 import { mcpEndpoint, mcpResource } from "./http.ts";
 
 const URL_ = "http://localhost:3000";
+const ACCOUNT = "CACCOUNT";
 
 function setup() {
   const oauth = new OAuthStore(":memory:");
   const endpoint = mcpEndpoint({
     publicUrl: URL_,
     oauth,
-    context: (clientName) => ({
+    context: ({ clientName }) => ({
       deployment: { contracts: { account: { id: "CACCOUNT" } } } as never,
       store: new Store(":memory:"),
       agent: Keypair.random(),
+    feeSource: Keypair.random(),
       clientName,
       registry: toRegistry([]),
       shopsUrl: async () => "http://127.0.0.1:4000",
@@ -37,7 +39,7 @@ function setup() {
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
     });
-    const code = grant(oauth, readAuthorization(oauth, params, mcpResource(URL_)).request, Date.now());
+    const code = grant(oauth, readAuthorization(oauth, params, mcpResource(URL_)).request, ACCOUNT, Date.now());
     const form = new URLSearchParams({
       grant_type: "authorization_code",
       client_id,
@@ -90,7 +92,7 @@ test("revoking ends the connection on the next call", async () => {
   const { oauth, connect, call } = setup();
   const accessToken = connect();
   assert.equal((await call(accessToken)).status, 200);
-  oauth.revokeGrant(oauth.grants()[0]!.id, new Date().toISOString());
+  oauth.revokeGrant(oauth.grants(ACCOUNT)[0]!.id, new Date().toISOString());
   const response = await call(accessToken);
   assert.equal(response.status, 401);
   assert.match(await response.text(), /revoked/);
