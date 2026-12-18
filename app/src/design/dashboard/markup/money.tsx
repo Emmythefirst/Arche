@@ -1,5 +1,6 @@
 // The Money screen: how to add money to the account, and how to send it out. Not in the design; drawn with its styles.
 import type { View } from "../view";
+import { Qr } from "./qr";
 
 export function Money({ v }: { v: View }) {
   return (
@@ -24,16 +25,24 @@ export function Money({ v }: { v: View }) {
             Send USDC on the Stellar testnet to your account’s address. A wallet that can pay a contract address (one that starts with C)
             can do it, and it arrives within a few seconds.
           </p>
-          <div style={{ marginTop: "12px", display: "flex", gap: "8px", alignItems: "stretch" }}>
-            <code
-              className="mono"
-              style={{ flex: "1", minWidth: "0", fontSize: "12px", lineHeight: "18px", background: "var(--s50)", color: "var(--s800)", borderRadius: "10px", padding: "9px 12px", overflowWrap: "anywhere" }}
-            >
-              {v.moneyAddress}
-            </code>
-            <button type="button" className="btn btn-s" onClick={v.copyAddress} aria-label="Copy the account address">
-              Copy
-            </button>
+          <div style={{ marginTop: "14px", display: "flex", gap: "16px", alignItems: "flex-start", flexWrap: "wrap" }}>
+            <Qr text={v.moneyAddress} label="QR code of the account address" />
+            <div style={{ flex: "1", minWidth: "240px", display: "flex", flexDirection: "column", gap: "8px" }}>
+              <code
+                className="mono"
+                style={{ fontSize: "12px", lineHeight: "18px", background: "var(--s50)", color: "var(--s800)", borderRadius: "10px", padding: "9px 12px", overflowWrap: "anywhere" }}
+              >
+                {v.moneyAddress}
+              </code>
+              <div>
+                <button type="button" className="btn btn-s" onClick={v.copyAddress} aria-label="Copy the account address">
+                  Copy
+                </button>
+              </div>
+              <p style={{ fontSize: "13px", lineHeight: "19px", color: "var(--sub)" }}>
+                Scan it from a wallet app, or copy it. It is the same address either way.
+              </p>
+            </div>
           </div>
           {v.testMoney && (
             <div style={{ marginTop: "16px", paddingTop: "14px", borderTop: "1px solid var(--line)", display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center", justifyContent: "space-between" }}>
