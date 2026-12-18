@@ -1,12 +1,13 @@
 import "server-only";
 import { fromRoot, keyFromEnv } from "@arche/core";
 import { AuthError } from "@arche/backend/oauth/server";
+import { publicUrlFrom } from "@arche/backend/owner-auth";
 import { SignIn } from "@arche/backend/oauth/signin";
 import { OAuthStore } from "@arche/backend/oauth/store";
 import { store } from "./context";
 
 /** Where this app is reached. Tokens are issued for, and accepted only at, this address. */
-export const publicUrl = (): string => (process.env.ARCHE_PUBLIC_URL || "http://localhost:3000").replace(/\/+$/, "");
+export const publicUrl = (): string => publicUrlFrom(process.env);
 
 const shared = globalThis as unknown as { archeOAuth?: OAuthStore; archeSignIn?: SignIn };
 

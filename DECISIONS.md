@@ -168,3 +168,11 @@ A rule's terms cannot be edited on-chain. **Change** opens the dialog with the m
 ## 2026-12-18: the database waits for its other users
 
 The app, the MCP server and the command-line scripts share one SQLite file. By default SQLite fails at once when another process is writing (`database is locked`). The stores now use write-ahead logging and wait up to five seconds.
+
+## 2026-12-18: the connect card shows one assistant's steps at a time, and each connection has its own row
+
+Claude Code, ChatGPT and other apps need different clicks, so the Agents screen has a choice of the three with the shared server address above it, and a list of what is connected with a Revoke on each row. All connections still spend with the one assistant key and share its mandates, and the card says so; a key for each connection would separate them. Grok has no entry: how its connector page signs in could not be confirmed.
+
+## 2026-12-18: a Dockerfile for hosting
+
+Keys come from environment variables, the records live in `/app/data` (a volume), and the server listens on every interface at `$PORT`. Hosting needs demo mode off. Because the app loads `.env` if one exists, the image excludes it.

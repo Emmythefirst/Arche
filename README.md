@@ -54,7 +54,7 @@ claude mcp add --transport http arche http://localhost:3000/mcp
 claude mcp login arche      # or /mcp inside Claude Code
 ```
 
-(The app's **Agents** tab, on the assistant's tab, shows these steps with copy buttons for the command and the address.) The browser opens a consent page. Allow it, then in the app create a mandate and pick the assistant as its agent, and ask the assistant something like *"Use Arche: what can you buy, and get me the uptime signals."* Use `localhost`, not `127.0.0.1`: tokens are issued for that exact address (`ARCHE_PUBLIC_URL` changes it).
+(The app's **Agents** tab, on the assistant's tab, shows these steps with copy buttons.) The browser opens a consent page. Allow it, then in the app create a mandate and pick the assistant as its agent, and ask the assistant something like *"Use Arche: what can you buy, and get me the uptime signals."* Use `localhost`, not `127.0.0.1`: tokens are issued for that exact address (`ARCHE_PUBLIC_URL` changes it).
 
 | Tool | What it does |
 |---|---|
@@ -67,20 +67,50 @@ claude mcp login arche      # or /mcp inside Claude Code
 
 - The assistant has **its own key** (`ASSISTANT_SECRET`), never the owner's. The contracts hold it to its mandates even if the MCP server misbehaves. Freeze and pause stop it whatever its token says.
 - **OAuth** follows the MCP authorization specification: protected resource and server metadata, dynamic client registration, PKCE, resource indicators, issuer in the response, 15 minute access tokens, rotating refresh tokens. Only hashes of codes and tokens are stored. The owner signs in by signing a SEP-10 challenge with their wallet, or through demo mode.
-- **Revoke** (Agents tab) ends every connection; the next call is refused.
+- **Revoke** (Agents tab) ends one connection, or all of them; the next call is refused.
 - Services can only be ones in `list_services`, so the server never fetches an address the assistant made up. What a seller returns is cut to 4,000 characters and labelled untrusted.
 - Everything connected shares one assistant key and therefore its mandates.
 
-### ChatGPT and Grok
+### ChatGPT and other apps
 
-**Not tested with the real ChatGPT or Grok.** They are built to what their documentation asks, and everything below the first step is tested with stand-in clients. A website assistant connects from the internet, so it cannot reach `localhost`.
+On the Agents screen, **Add Arche to an assistant** has a choice for Claude Code, ChatGPT and other apps, each with its own short steps, and a list of what is connected with a **Revoke** on every row.
 
-1. **Make the app reachable over https**, for example with a tunnel (`cloudflared tunnel --url http://127.0.0.1:3000` or `ngrok http 3000`), or by hosting it. Put the public address in `.env` as `ARCHE_PUBLIC_URL=https://...` and restart the app. Tokens are issued for that exact address.
-2. **Use your wallet, not demo mode.** Requests from outside never get demo mode. Make a wallet the owner (`pnpm deploy:testnet --fresh --owner G...`, or import the `.env` owner key into Freighter) and press **Connect Freighter** in the app: you sign one message to sign in. Without that, an outside visitor cannot turn down a request, revoke an assistant or make a token.
-3. **ChatGPT:** Settings, Apps & Connectors, Advanced settings, Developer mode, then Create. Paste `<your address>/mcp` and choose OAuth. ChatGPT registers itself; allow it on the consent page that opens.
-4. **Grok:** we could not find how Grok's own connector page signs in. xAI's API remote MCP tool takes a fixed token instead: on the Agents tab press **Create access token**, and put it in the tool's `authorization` field with the server address as its URL. The token spends only inside the assistant's mandates, expires (up to 90 days), and **Revoke** ends it.
+**Not tested with the real ChatGPT.** It is built to what OpenAI documents (streamable HTTP, dynamic client registration, PKCE, the resource and issuer in every response, tools marked read-only or not) and tested with stand-in clients. A website assistant connects from the internet, so it cannot reach `localhost`: the app must be [hosted](#hosting-the-app) or behind a tunnel first.
 
-Anyone who can reach a public address can still **read** the account's state (balances, receipts, mandates). It is a testnet account; do not point a tunnel at one you would not show.
+- **ChatGPT:** Settings, Apps & Connectors, Advanced settings, Developer mode, then Create. Paste `<your address>/mcp` and choose OAuth. ChatGPT registers itself; allow it on the consent page that opens.
+- **Apps that read a config file** (Cursor, VS Code and similar) take `{"mcpServers": {"arche": {"url": "<your address>/mcp"}}}`.
+- **Bots and scripts** cannot sign in, so on the Agents screen choose **Other app** and **Create access token**. It is shown once, expires (up to 90 days), spends only inside the assistant's mandates, and **Revoke** ends it. Send it as `Authorization: Bearer <token>`.
+- **Grok** is not supported yet: we could not confirm how its connector page signs in.
+
+Anyone who can reach a public address can still **read** the account's state (balances, receipts, mandates). It is a testnet account; do not host one you would not show.
+
+### Hosting the app
+
+```sh
+docker build -t arche-app .
+docker run -p 3000:3000 -v arche-data:/app/data \
+  -e FACILITATOR_SECRET=... -e ASSISTANT_SECRET=... -e AGENT_SECRET=... \
+  -e ARCHE_DEMO_MODE=0 -e ARCHE_PUBLIC_URL=https://your.address arche-app
+```
+
+Without Docker: `pnpm app:build && PORT=3000 pnpm app:serve` (listens on every interface).
+
+- **Keys** come from environment variables (testnet keys; `pnpm setup:testnet` makes them in `.env`). The server needs only those three. It never needs `OWNER_SECRET` unless demo mode is on.
+- **Turn demo mode off** (`ARCHE_DEMO_MODE=0`) and do not put a `.env` in the image: the app loads `.env` when one exists, which would switch demo mode back on. Even then demo mode is only honoured for requests addressed to the machine itself, never for ones that arrive on your public address.
+- **The owner signs in with a wallet** (Freighter), so the account's owner must be a wallet you hold: deploy with `--owner G...`, or import the `.env` owner key into Freighter.
+- **Mount a volume at `/app/data`**: it holds the records of your mandates, receipts and connections. The chain is the source of truth for payments, but the names of your mandates live only here.
+- **`ARCHE_PUBLIC_URL`** is the address people reach the app at, with `https`. Assistant tokens are issued for exactly that address. On Railway it is taken from the service's domain, so you can leave it out.
+**On Railway** (steps from [Railway's documentation](https://docs.railway.com); the root `Dockerfile` is detected automatically):
+
+1. New Project, then Deploy from GitHub repo, and choose this repository.
+2. In the service's **Variables**, add `FACILITATOR_SECRET`, `ASSISTANT_SECRET`, `AGENT_SECRET` (from your `.env`) and `ARCHE_DEMO_MODE=0`.
+3. Add a **Volume** (command palette, or right-click the canvas), attach it to the service and mount it at `/app/data`. Volumes are mounted when the container starts, so they are not there at build time.
+4. In **Settings, Networking, Public Networking** press **Generate Domain**. The app listens on Railway's `PORT`; if it asks for the port, use the one the deploy log shows.
+5. Open `https://<that domain>/app`, press **Connect Freighter** and sign once. The owner must be a wallet you hold (see below).
+
+Re-deploying a service with a volume has a short downtime, because Railway will not run two copies on one volume.
+
+- The account in `deployments/testnet.json` belongs to the repository's owner; to host your own, run `pnpm deploy:testnet --fresh --owner G...` first.
 
 A [log of a full run with Claude Code](docs/gate2-test-log.txt) shows it paying inside a mandate, being refused outside it, proposing a mandate, and being cut off.
 

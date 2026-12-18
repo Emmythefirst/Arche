@@ -1,0 +1,16 @@
+# Nothing private and nothing that is rebuilt goes into the image.
+.git
+.env
+.env.*
+!.env.example
+data
+design
+progress.md
+CLAUDE.local.md
+.claude
+node_modules
+**/node_modules
+**/.next
+contracts/target
+**/test_snapshots
+docs

@@ -19,3 +19,15 @@ export function cookieValue(header: string | null, name: string): string | undef
   }
   return undefined;
 }
+
+/**
+ * The address the app is reached at, which assistants' tokens are issued for.
+ * `ARCHE_PUBLIC_URL` if set; otherwise the domain Railway gives a service, so a
+ * Railway deployment needs no setting; otherwise this machine.
+ */
+export function publicUrlFrom(env: Record<string, string | undefined>): string {
+  const set = env.ARCHE_PUBLIC_URL?.trim();
+  if (set) return set.replace(/\/+$/, "");
+  const railway = env.RAILWAY_PUBLIC_DOMAIN?.trim();
+  return railway ? `https://${railway}` : "http://localhost:3000";
+}

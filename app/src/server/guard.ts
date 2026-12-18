@@ -1,4 +1,5 @@
 import "server-only";
+import { publicUrlFrom } from "@arche/backend/owner-auth";
 
 const LOCAL = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -12,7 +13,7 @@ export function refuseForeignRequest(request: Request): string | undefined {
   const host = request.headers.get("host");
   if (!origin || !host) return "Requests must come from the Arche app";
 
-  const published = process.env.ARCHE_PUBLIC_URL ? [new URL(process.env.ARCHE_PUBLIC_URL).hostname] : [];
+  const published = [new URL(publicUrlFrom(process.env)).hostname];
   const allowed = [...LOCAL, ...published, ...(process.env.ARCHE_ALLOWED_HOSTS?.split(",") ?? [])];
   const { hostname, host: originHost } = new URL(origin);
   // Checking the host as well defeats a domain re-pointed at this machine.

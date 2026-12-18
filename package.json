@@ -20,7 +20,8 @@
     "test": "node --test \"**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json && tsc -p app/tsconfig.json",
     "app": "pnpm --filter @arche/app dev",
-    "app:build": "pnpm --filter @arche/app build"
+    "app:build": "pnpm --filter @arche/app build",
+    "app:serve": "pnpm --filter @arche/app start:public"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
