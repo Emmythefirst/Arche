@@ -82,3 +82,19 @@ test("retries a reply that is cut off or empty", async () => {
   assert.deepEqual(await (await fetch(RPC_URL)).json(), { ok: true });
   assert.equal(calls, 3);
 });
+
+test("retries the RPC's queue-full reply, and hands back its other errors", async () => {
+  const full = () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32004, message: "preflight queue full; retry later" } }));
+  const refused = () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: "bad transaction" } }));
+
+  let calls = 0;
+  const replies = [full(), full(), new Response('{"result":{}}')];
+  const busy = retrying(async () => replies[calls++]!, async () => {});
+  assert.deepEqual(await (await busy(RPC_URL)).json(), { result: {} });
+  assert.equal(calls, 3);
+
+  calls = 0;
+  const final = retrying(async () => (calls++, refused()), async () => {});
+  assert.equal((await (await final(RPC_URL)).json()).error.code, -32602);
+  assert.equal(calls, 1);
+});

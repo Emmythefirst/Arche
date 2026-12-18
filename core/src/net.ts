@@ -15,9 +15,21 @@ const RETRIED_HOSTS = new Set([RPC_URL, HORIZON_URL, FRIENDBOT_URL].map((url) =>
 const BUSY = new Set([429, 502, 503, 504]);
 /** Statuses a `Response` may not carry a body with. */
 const BODILESS = new Set([204, 205, 304]);
+/** The RPC's JSON-RPC error "preflight queue full; retry later", sent with status 200. */
+const RPC_QUEUE_FULL = -32004;
 const TRIES = 6;
 /** A request with no reply after this long is given up and sent again. */
 const ATTEMPT_MS = 30_000;
+
+/** Whether the reply is the RPC asking to be tried again later. Such replies are small. */
+function queueFull(body: ArrayBuffer): boolean {
+  if (body.byteLength > 1_000) return false;
+  try {
+    return (JSON.parse(new TextDecoder().decode(body)) as { error?: { code?: number } }).error?.code === RPC_QUEUE_FULL;
+  } catch {
+    return false;
+  }
+}
 
 export function retrying(
   transport: typeof fetch,
@@ -39,7 +51,7 @@ export function retrying(
         // The whole reply is read here, so that one cut off halfway is retried.
         // The Stellar SDK swallows that error and then crashes on the gap.
         const body = await response.arrayBuffer();
-        const unusable = BUSY.has(response.status) || (response.ok && body.byteLength === 0);
+        const unusable = BUSY.has(response.status) || (response.ok && (body.byteLength === 0 || queueFull(body)));
         if (last || !unusable) {
           const { status, statusText, headers } = response;
           return new Response(BODILESS.has(status) ? null : body, { status, statusText, headers });
