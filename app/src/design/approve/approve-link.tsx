@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import type { RequestInfo } from "@/lib/snapshot";
+import { signInWithPasskey } from "@/lib/passkey";
 import { connectWallet, ownerAction, walletRemembered } from "@/lib/wallet";
 import { css } from "./styles";
 
@@ -15,6 +16,8 @@ interface Loaded {
   request: RequestInfo;
   demo: boolean;
   owner: string;
+  /** `passkey` when the person signed in with a passkey, whose approval it is. */
+  accountKind?: "passkey" | "app";
 }
 
 const SAMPLE: Loaded = {
@@ -160,6 +163,8 @@ export default function ApproveLink({ id }: { id?: string }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [wallet, setWallet] = useState<string | null>(null);
+  /** The request is on a passkey account this browser is not signed in to yet. */
+  const [signInNeeded, setSignInNeeded] = useState(false);
   /** Whether this visit made the decision, which is not the same as reopening it. */
   const [mine, setMine] = useState(false);
 
@@ -168,10 +173,15 @@ export default function ApproveLink({ id }: { id?: string }) {
     if (!id) return true;
     try {
       const response = await fetch(`/api/requests/${encodeURIComponent(id)}`, { cache: "no-store" });
-      const body = (await response.json()) as Loaded & { error?: string };
+      const body = (await response.json()) as Loaded & { error?: string; passkeys?: boolean; signedIn?: boolean };
       if (response.ok) {
         setLoaded(body);
+        setSignInNeeded(false);
         setProblem((shown) => (shown.endsWith("Trying again…") ? "" : shown));
+      } else if (response.status === 404 && body.passkeys && !body.signedIn) {
+        // It may be on someone's own account: signing in with their passkey finds it.
+        setSignInNeeded(true);
+        setProblem("");
       } else setProblem(body.error ?? "Could not load this request");
       return response.status < 500;
     } catch {
@@ -198,9 +208,22 @@ export default function ApproveLink({ id }: { id?: string }) {
   }, [load]);
 
   const request = loaded?.request;
-  const signer = wallet ?? (loaded?.demo ? "demo" : null);
+  // Someone signed in with a passkey approves with it, on any device that holds it.
+  const signer = loaded?.accountKind === "passkey" ? "passkey" : (wallet ?? (loaded?.demo ? "demo" : null));
 
   const connect = () => connectWallet().then(setWallet, (error: Error) => setProblem(error.message));
+
+  async function signIn() {
+    setProblem("");
+    setBusy(true);
+    try {
+      await signInWithPasskey();
+      await load();
+    } catch (error) {
+      setProblem((error as Error).message);
+    }
+    setBusy(false);
+  }
 
   async function decide(type: "approve-request" | "reject-request") {
     setProblem("");
@@ -298,7 +321,7 @@ export default function ApproveLink({ id }: { id?: string }) {
             <h1
               style={{ fontSize: "22px", lineHeight: "28px", fontWeight: "500", letterSpacing: "-.02em", color: "var(--ink2)" }}
             >
-              {wallet ? "Confirm in your wallet" : "Signing your approval"}
+              {signer === "passkey" ? "Confirm with your device" : wallet ? "Confirm in your wallet" : "Signing your approval"}
             </h1>
             <p style={{ fontSize: "15px", lineHeight: "22px", color: "var(--sub)", maxWidth: "280px" }}>
               Adding a one-off rule for {request?.service} on your account.
@@ -306,7 +329,23 @@ export default function ApproveLink({ id }: { id?: string }) {
           </div>
         )}
 
-        {!busy && !request && !problem && <p style={{ marginTop: "56px", color: "var(--sub)" }}>Opening your request…</p>}
+        {!busy && !request && !problem && !signInNeeded && <p style={{ marginTop: "56px", color: "var(--sub)" }}>Opening your request…</p>}
+
+        {!busy && !request && signInNeeded && (
+          <div className="scr" style={{ flex: "1", display: "flex", flexDirection: "column" }}>
+            <h1 style={{ marginTop: "56px", fontSize: "30px", lineHeight: "34px", fontWeight: "500", letterSpacing: "-.03em", color: "var(--ink2)" }}>
+              Sign in to see this request
+            </h1>
+            <p style={{ marginTop: "10px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
+              It is on your Arche account. Use your passkey (your fingerprint, face or device PIN) to open it.
+            </p>
+            <div style={{ marginTop: "auto", paddingTop: "28px" }}>
+              <button type="button" className="btn btn-p" onClick={() => void signIn()}>
+                Sign in with a passkey
+              </button>
+            </div>
+          </div>
+        )}
 
         {!busy && request?.state === "pending" && (
           <div className="scr" style={{ flex: "1", display: "flex", flexDirection: "column" }}>

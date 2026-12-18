@@ -31,6 +31,7 @@ const SCREENS: Record<Screen, string> = {
   approvals: "Approvals",
   agents: "Agents",
   dryrun: "Dry run",
+  security: "Security",
 };
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const APPROVAL_SECONDS = 15 * 60;
@@ -44,6 +45,7 @@ const NOTHING: Snapshot = {
   demo: false,
   signedIn: false,
   accountKind: "app" as const,
+  signers: [],
   passkeys: false,
   balance: 0,
   paused: false,
@@ -672,18 +674,21 @@ export function buildView(app: Dashboard) {
     onApp: on("approvals"),
     onAg: on("agents"),
     onDry: on("dryrun"),
+    onSec: on("security"),
     curOv: current("overview"),
     curMan: current("mandates"),
     curAct: current("activity"),
     curApp: current("approvals"),
     curAg: current("agents"),
     curDry: current("dryrun"),
+    curSec: current("security"),
     goOv: () => app.go("overview"),
     goMan: () => app.go("mandates"),
     goAct: () => app.go("activity"),
     goApp: () => app.go("approvals"),
     goAg: () => app.go("agents"),
     goDry: () => app.go("dryrun"),
+    goSec: () => app.go("security"),
     navY: index * 38,
     isOv: S.screen === "overview",
     isMan: S.screen === "mandates",
@@ -691,6 +696,7 @@ export function buildView(app: Dashboard) {
     isApp: S.screen === "approvals",
     isAg: S.screen === "agents",
     isDry: S.screen === "dryrun",
+    isSec: S.screen === "security",
     screenTitle: SCREENS[S.screen],
     notice: S.error || (S.data ? "" : "Reading your account from testnet…"),
     rateNote:
@@ -764,8 +770,32 @@ export function buildView(app: Dashboard) {
     recent: data.receipts.slice(0, 5).map(receiptView),
     noRecent: S.data !== null && data.receipts.length === 0,
 
+    // Security: the passkeys that own the account.
+    showSecurity: passkeyAccount,
+    signers: data.signers.map((signer) => ({
+      id: signer.credentialId,
+      label: signer.label,
+      added: when(signer.createdAt, data.now),
+      current: signer.current,
+      canRemove: data.signers.length > 1 && !signer.current,
+      remove: () => void app.act("remove-signer", { credentialId: signer.credentialId }, `${signer.label} was removed. It can no longer act on the account.`),
+    })),
+    onlyOneKey: passkeyAccount && data.signers.length === 1,
+    needsBackup: passkeyAccount && S.data !== null && data.signers.length === 1,
+    backupLabel: S.backupLabel,
+    setBackupLabel: (event: { target: { value: string } }) => set({ backupLabel: event.target.value }),
+    addBackup: () => void app.addBackup(),
+    startSecurity: () => app.go("security"),
     // Live demo: the app's own showcase, not something a person's own account has.
     showLive: !passkeyAccount,
+    // A new account with nothing running is told what to do first.
+    getStarted: passkeyAccount && S.data !== null && data.mandates.every((m) => m.kind !== "mandate"),
+    startBalance: money(data.balance),
+    startConnect: () => {
+      set({ agentSel: "claude" });
+      app.go("agents");
+    },
+    startMandate: () => set({ create: true }),
     liveDotCls: live.running ? "live-dot" : "live-dot idle",
     liveTitle: live.running ? `Live · ${liveName} is working` : `${liveName} · research agent`,
     liveMsg:

@@ -53,23 +53,33 @@ const SESSION_SECONDS = 8 * 60 * 60;
  * replayed as a cookie.
  */
 export class Sessions {
-  readonly #open = new Map<string, { expiresAt: number; account?: string }>();
+  readonly #open = new Map<string, { expiresAt: number; account?: string; credential?: string }>();
 
   /**
    * Returns the secret to give the browser. A session made by signing in with a
    * passkey is for that person's `account`; one made with the owner's wallet is
    * for the app's own account and names none.
    */
-  open(now: number, account?: string): string {
+  open(now: number, account?: string, credential?: string): string {
     for (const [hash, entry] of this.#open) if (entry.expiresAt <= now) this.#open.delete(hash);
     const secret = randomBytes(32).toString("base64url");
-    this.#open.set(sha(secret), { expiresAt: now + SESSION_SECONDS * 1000, ...(account ? { account } : {}) });
+    this.#open.set(sha(secret), {
+      expiresAt: now + SESSION_SECONDS * 1000,
+      ...(account ? { account } : {}),
+      ...(credential ? { credential } : {}),
+    });
     return secret;
   }
 
   valid(secret: string | undefined, now: number): boolean {
     const entry = secret ? this.#open.get(sha(secret)) : undefined;
     return entry !== undefined && entry.expiresAt > now;
+  }
+
+  /** The passkey a session was opened with, which is the one that signs for it. */
+  credential(secret: string | undefined, now: number): string | undefined {
+    const entry = secret ? this.#open.get(sha(secret)) : undefined;
+    return entry && entry.expiresAt > now ? entry.credential : undefined;
   }
 
   /** The account a passkey session is for, if it is one. */

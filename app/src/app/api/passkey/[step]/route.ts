@@ -5,32 +5,17 @@ import { PasskeyError, verifyAssertion, verifyRegistration } from "@arche/backen
 import { deployment, store } from "@/server/context";
 import { challenges, createAccount, mayCreateAccount, origins, passkeysAvailable, rpId } from "@/server/accounts";
 import { refuseForeignRequest } from "@/server/guard";
-import { sessionCookie, sessions } from "@/server/owner";
+import { bytes, challengeOf } from "@/server/passkey-input";
+import { passkeyAccount, sessionCookie, sessions } from "@/server/owner";
 
 export const dynamic = "force-dynamic";
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status });
-const bytes = (value: unknown): Uint8Array => {
-  if (typeof value !== "string" || value.length > 8_000) throw new PasskeyError("The browser's answer was not complete");
-  return new Uint8Array(Buffer.from(value, "base64url"));
-};
-
 /** Who is asking, as far as limits go: the address behind any proxy, or this machine. */
 const who = (request: Request) => request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
 
-/** The challenge a browser's answer says it is for. */
-function challengeOf(clientDataJSON: Uint8Array): string {
-  try {
-    const { challenge } = JSON.parse(Buffer.from(clientDataJSON).toString("utf8")) as { challenge?: unknown };
-    if (typeof challenge === "string") return challenge;
-  } catch {
-    // Reported below.
-  }
-  throw new PasskeyError("The browser's answer could not be read");
-}
-
-const signedIn = (account: string, extra: Record<string, unknown> = {}) =>
-  Response.json({ account, ...extra }, { headers: { "set-cookie": sessionCookie(sessions().open(Date.now(), account), SESSION_MAX_AGE) } });
+const signedIn = (account: string, credential: string, extra: Record<string, unknown> = {}) =>
+  Response.json({ account, ...extra }, { headers: { "set-cookie": sessionCookie(sessions().open(Date.now(), account, credential), SESSION_MAX_AGE) } });
 
 export async function POST(request: Request, { params }: { params: Promise<{ step: string }> }): Promise<Response> {
   const foreign = refuseForeignRequest(request);
@@ -50,6 +35,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ ste
       });
     }
 
+    if (step === "backup-options") {
+      // Only someone signed in can add a passkey, and the ones the account already has are not offered again.
+      const person = passkeyAccount(request);
+      if (!person) return fail("Sign in first", 401);
+      return Response.json({
+        challenge: challenges().issue("backup", Date.now()),
+        rpId: rpId(),
+        userId: randomBytes(16).toString("base64url"),
+        exclude: store().signersOf(person.id).map((signer) => signer.credentialId),
+      });
+    }
+
     if (step === "login-options") return Response.json({ challenge: challenges().issue("login", Date.now()), rpId: rpId() });
 
     if (step === "register") {
@@ -65,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ste
 
       const credentialId = Buffer.from(input.credentialId).toString("base64url");
       const existing = store().accountByCredential(credentialId);
-      if (existing) return signedIn(existing.id, { existing: true });
+      if (existing) return signedIn(existing.id, credentialId, { existing: true });
       // Creating an account costs the sponsor money, so only so many an hour.
       if (!mayCreateAccount(who(request))) return fail("Too many new accounts from here. Try again in an hour.", 429);
 
@@ -77,7 +74,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ste
         ledger: created.ledger,
         createdAt: new Date().toISOString(),
       });
-      return signedIn(created.id, { funded: created.funded });
+      return signedIn(created.id, credentialId, { funded: created.funded });
     }
 
     if (step === "login") {
@@ -88,10 +85,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ ste
       };
       const challenge = challengeOf(input.clientDataJSON);
       if (!challenges().consume(challenge, "login", Date.now())) return fail("That sign-in expired. Try again.");
-      const account = store().accountByCredential(Buffer.from(bytes(body.credentialId)).toString("base64url"));
-      if (!account) return fail("No Arche account uses this passkey", 404);
-      verifyAssertion(input, new Uint8Array(Buffer.from(account.publicKey, "hex")), { rpId: rpId(), origins: origins(), challenge });
-      return signedIn(account.id);
+      // Any passkey on an account signs in: the first, or a backup.
+      const credentialId = Buffer.from(bytes(body.credentialId)).toString("base64url");
+      const signer = store().signerByCredential(credentialId);
+      if (!signer) return fail("No Arche account uses this passkey", 404);
+      verifyAssertion(input, new Uint8Array(Buffer.from(signer.publicKey, "hex")), { rpId: rpId(), origins: origins(), challenge });
+      return signedIn(signer.account, credentialId);
     }
 
     return fail("Unknown step", 404);

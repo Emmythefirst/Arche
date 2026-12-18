@@ -6,6 +6,7 @@ import { Activity } from "./activity";
 import { Approvals } from "./approvals";
 import { Agents } from "./agents";
 import { DryRun } from "./dry-run";
+import { Security } from "./security";
 import { CreateMandate } from "./create-mandate";
 import { PauseDialog } from "./pause-dialog";
 import { CommandPalette } from "./command-palette";
@@ -194,6 +195,24 @@ export function Shell({ v }: { v: View }) {
               </svg>
               Dry run
             </button>
+            {v.showSecurity && (
+              <button type="button" className={`nav ${v.onSec}`} onClick={v.goSec} aria-current={v.curSec}>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M10 3 4.500 5.500v4c0 3.200 2.300 5.800 5.500 7 3.200-1.200 5.500-3.800 5.500-7v-4L10 3Z" />
+                </svg>
+                Security
+              </button>
+            )}
           </nav>
           <div style={{ marginTop: "auto", paddingTop: "24px", display: "flex", flexDirection: "column", gap: "12px" }}>
             <div style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: "12px", padding: "12px 14px" }}>
@@ -329,6 +348,8 @@ export function Shell({ v }: { v: View }) {
             {v.isAg && <Agents v={v} />}
             {/* DRY RUN */}
             {v.isDry && <DryRun v={v} />}
+            {/* SECURITY */}
+            {v.isSec && <Security v={v} />}
           </main>
         </div>
         {/* CREATE MANDATE */}

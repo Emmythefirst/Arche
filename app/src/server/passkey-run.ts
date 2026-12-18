@@ -34,11 +34,12 @@ export class PasskeyRun {
   readonly #steps: Step[] = [];
   #waiting?: (step: Step) => void;
 
-  constructor(signer: xdr.ScVal, credentialId: string, account: string) {
+  constructor(signer: xdr.ScVal, credentialId: string, account: string, ruleId: number) {
     this.#credentialId = credentialId;
     this.account = account;
     this.authorizer = {
       signer,
+      ruleId,
       sign: (digest) =>
         new Promise<Uint8Array>((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error("You did not approve in time")), WAIT_MS);

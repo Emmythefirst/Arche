@@ -11,9 +11,11 @@ import { NETWORK_PASSPHRASE, Rejected, describeRefusal, keyFromEnv, runFlow, sen
 import { BadRequest, prepareAction, unsignedAction } from "@/server/actions";
 import type { Action } from "@/server/actions";
 import { deployment } from "@/server/context";
-import { passkeySigner } from "@arche/core";
-import { passkeysAvailable, rpId, sponsorKey } from "@/server/accounts";
-import { demoAllowed, deploymentFor, ownerAuthorized, passkeyAccount } from "@/server/owner";
+import { passkeySigner as passkeySignerValue } from "@arche/core";
+import { PasskeyError, verifyRegistration } from "@arche/backend/passkey/verify";
+import { challenges, origins, passkeysAvailable, rpId, sponsorKey } from "@/server/accounts";
+import { bytes, challengeOf } from "@/server/passkey-input";
+import { demoAllowed, deploymentFor, ownerAuthorized, passkeyAccount, passkeySigner } from "@/server/owner";
 import { PasskeyRun, findRun } from "@/server/passkey-run";
 import type { Step } from "@/server/passkey-run";
 import { refuseForeignRequest } from "@/server/guard";
@@ -28,7 +30,6 @@ const pending = (shared.archePending ??= new Map());
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status });
 
-const bytes = (value: unknown): Uint8Array => new Uint8Array(Buffer.from(typeof value === "string" ? value : "", "base64url"));
 
 /** What a passkey run tells the browser next. */
 function reply(step: Step): Response {
@@ -125,12 +126,38 @@ export async function POST(request: Request): Promise<Response> {
     if (body.signer === "passkey") {
       const sponsor = sponsorKey();
       if (!person || !sponsor || !passkeysAvailable(current)) return fail("Sign in with your passkey to do this", 401);
+      // Whichever of the account's passkeys signed in is the one that approves.
+      const signer = passkeySigner(request)!;
       const run = new PasskeyRun(
-        passkeySigner(current.contracts.webauthnVerifier!.id, new Uint8Array(Buffer.from(person.publicKey, "hex"))),
-        person.credentialId,
+        passkeySignerValue(current.contracts.webauthnVerifier!.id, new Uint8Array(Buffer.from(signer.publicKey, "hex"))),
+        signer.credentialId,
         person.id,
+        signer.ruleId,
       );
-      action = prepareAction(body.type, params, scoped, sponsor.publicKey(), run.authorizer);
+      let approved = params;
+      if (body.type === "add-backup") {
+        // The new passkey is checked here, so only what was verified reaches the account.
+        const registration = (params.registration ?? {}) as Record<string, unknown>;
+        const input = {
+          credentialId: bytes(registration.credentialId),
+          spki: bytes(registration.spki),
+          authenticatorData: bytes(registration.authenticatorData),
+          clientDataJSON: bytes(registration.clientDataJSON),
+        };
+        const challenge = challengeOf(input.clientDataJSON);
+        if (!challenges().consume(challenge, "backup", Date.now())) return fail("That step expired. Try again.");
+        const publicKey = verifyRegistration(input, { rpId: rpId(), origins: origins(), challenge });
+        approved = {
+          credentialId: Buffer.from(input.credentialId).toString("base64url"),
+          publicKey: Buffer.from(publicKey).toString("hex"),
+          label: params.label,
+        };
+      }
+      // A passkey cannot remove itself: sign in with another one to do that.
+      if (body.type === "remove-signer" && params.credentialId === signer.credentialId) {
+        return fail("Sign in with another passkey to remove this one", 400);
+      }
+      action = prepareAction(body.type, approved, scoped, sponsor.publicKey(), run.authorizer);
       run.start(action, sponsor);
       // The action is the run's now; its own failures are reported through it.
       action = undefined;
@@ -151,7 +178,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ done: true });
   } catch (error) {
     action?.abandon?.();
-    if (error instanceof BadRequest) return fail(error.message);
+    if (error instanceof BadRequest || error instanceof PasskeyError) return fail(error.message);
     if (error instanceof Rejected) return fail(`Refused: ${describeRefusal(error.code)}.`, 409);
     console.error(error);
     return fail("Something went wrong talking to testnet. Try again.", 502);

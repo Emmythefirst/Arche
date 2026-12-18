@@ -57,3 +57,12 @@ test("a session is good until it lapses or is closed, and only for the secret it
   assert.equal(sessions.valid(again, 1_000), false);
   assert.equal(sessions.valid(secret, 1_000), true);
 });
+
+test("a passkey session remembers which passkey opened it", () => {
+  const sessions = new Sessions();
+  const secret = sessions.open(0, "CPERSON", "cred-1");
+  assert.equal(sessions.credential(secret, 1_000), "cred-1");
+  assert.equal(sessions.credential(secret, 9 * 60 * 60 * 1000), undefined, "not after it lapses");
+  assert.equal(sessions.credential(sessions.open(0, "CPERSON"), 1_000), undefined);
+  assert.equal(sessions.credential("guess", 1_000), undefined);
+});

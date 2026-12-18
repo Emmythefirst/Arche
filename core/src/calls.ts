@@ -78,6 +78,25 @@ export function addTokenRule(account: string, rule: NewRule): Invocation {
   };
 }
 
+/**
+ * A second owner: a rule that covers any call, held by `signer`, with no limits
+ * and no end. Either owner can then act alone, and either can remove the other.
+ */
+export function addOwnerRule(account: string, name: string, signer: xdr.ScVal): Invocation {
+  return {
+    contract: account,
+    method: "add_context_rule",
+    args: [
+      xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Default")]),
+      xdr.ScVal.scvString(name),
+      // No last ledger: an owner does not expire.
+      xdr.ScVal.scvVoid(),
+      xdr.ScVal.scvVec([signer]),
+      xdr.ScVal.scvMap([]),
+    ],
+  };
+}
+
 export function removeRule(account: string, ruleId: number): Invocation {
   return { contract: account, method: "remove_context_rule", args: [xdr.ScVal.scvU32(ruleId)] };
 }

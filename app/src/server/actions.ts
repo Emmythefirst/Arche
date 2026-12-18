@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  addBackupFlow,
   createApprovalFlow,
   createMandateFlow,
   endMandateFlow,
@@ -8,6 +9,7 @@ import {
   keyFromEnv,
   pauseFlow,
   publicKeyBytes,
+  removeOwnerFlow,
   toStroops,
 } from "@arche/core";
 import type { Deployment, OwnerAuthorizer, OwnerFlow } from "@arche/core";
@@ -225,6 +227,40 @@ function approveRequest(
   };
 }
 
+const MAX_PASSKEYS = 5;
+
+/** Adds a second passkey as an owner. The registration was checked before this was called. */
+function addBackup(params: Record<string, unknown>, deployment: Deployment, owner: string, authorizer?: OwnerAuthorizer): Action {
+  if (!authorizer) throw new BadRequest("A passkey is added with a passkey");
+  const account = deployment.contracts.account.id;
+  const credentialId = String(params.credentialId ?? "");
+  const publicKey = String(params.publicKey ?? "");
+  const label = typeof params.label === "string" && params.label.trim() ? params.label.trim().slice(0, 30) : "Backup passkey";
+  if (store().signersOf(account).length >= MAX_PASSKEYS) throw new BadRequest(`An account can have at most ${MAX_PASSKEYS} passkeys`);
+  if (store().signerByCredential(credentialId)) throw new BadRequest("That passkey is already on an account");
+  return {
+    flow: addBackupFlow(deployment, "backup", new Uint8Array(Buffer.from(publicKey, "hex")), owner, authorizer),
+    done: (result) => {
+      const { ruleId } = result as { ruleId: number };
+      store().addSigner({ credentialId, account, publicKey, ruleId, label, createdAt: now() });
+    },
+  };
+}
+
+/** Removes one of an account's passkeys, as long as another remains. */
+function removeSigner(params: Record<string, unknown>, deployment: Deployment, owner: string, authorizer?: OwnerAuthorizer): Action {
+  if (!authorizer) throw new BadRequest("A passkey is removed with a passkey");
+  const account = deployment.contracts.account.id;
+  const signers = store().signersOf(account);
+  const target = signers.find((signer) => signer.credentialId === String(params.credentialId));
+  if (!target) throw new BadRequest("Unknown passkey");
+  if (signers.length < 2) throw new BadRequest("Add another passkey first: an account must keep one");
+  return {
+    flow: removeOwnerFlow(deployment, target.ruleId, owner, authorizer),
+    done: () => store().removeSigner(target.credentialId),
+  };
+}
+
 /**
  * Actions that change nothing on-chain need no signature of their own, but the
  * caller must still be the owner (see `owner.ts`). Returns undefined for any
@@ -302,6 +338,10 @@ export function prepareAction(
       return approveRequest(params, deployment, owner, authorizer);
     case "approve-proposal":
       return approveProposal(params, deployment, owner, authorizer);
+    case "add-backup":
+      return addBackup(params, deployment, owner, authorizer);
+    case "remove-signer":
+      return removeSigner(params, deployment, owner, authorizer);
     case "end-mandate": {
       const ruleId = Number(params.ruleId);
       // Rule 0 is the owner's own; ending it would lock the account.

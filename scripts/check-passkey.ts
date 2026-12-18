@@ -12,6 +12,7 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import {
+  addBackupFlow,
   assertionXdr,
   createMandateFlow,
   endMandateFlow,
@@ -21,6 +22,7 @@ import {
   passkeySigner,
   publicKeyFromSpki,
   readPaused,
+  removeOwnerFlow,
   requireDeployment,
   runFlow,
   toStroops,
@@ -137,5 +139,34 @@ const notMine: Deployment = { ...mine, contracts: { ...mine.contracts, account: 
 await assert.rejects(runFlow(pauseFlow(notMine, true, sponsor.publicKey(), authorizerFor(passkey)), sponsor));
 assert.equal(await readPaused(notMine, sponsor.publicKey()), false);
 step("refused: another passkey, no user verification, a different challenge, a different digest, another account");
+
+// 5. A backup: a second passkey as a second owner, so losing one device is not losing the account.
+const second = device();
+const backup = await runFlow(addBackupFlow(mine, "backup", second.point, sponsor.publicKey(), owner), sponsor);
+assert.ok(backup.ruleId > 0, "the backup has an owner rule of its own");
+assert.equal(await readRuleCount(mine, sponsor.publicKey()), 2);
+step(`the first passkey added a backup passkey as owner rule ${backup.ruleId}: ${backup.tx}`);
+
+const backupOwner: OwnerAuthorizer = { ...authorizerFor(second), ruleId: backup.ruleId };
+await runFlow(pauseFlow(mine, true, sponsor.publicKey(), backupOwner), sponsor);
+assert.equal(await readPaused(mine, sponsor.publicKey()), true);
+await runFlow(pauseFlow(mine, false, sponsor.publicKey(), backupOwner), sponsor);
+step("the backup alone paused and resumed the account");
+
+// Each passkey is good only on its own rule.
+await assert.rejects(runFlow(pauseFlow(mine, true, sponsor.publicKey(), { ...authorizerFor(second), ruleId: 0 }), sponsor));
+await assert.rejects(runFlow(pauseFlow(mine, true, sponsor.publicKey(), { ...authorizerFor(passkey), ruleId: backup.ruleId }), sponsor));
+await assert.rejects(runFlow(pauseFlow(mine, true, sponsor.publicKey(), { ...authorizerFor(stranger), ruleId: backup.ruleId }), sponsor));
+assert.equal(await readPaused(mine, sponsor.publicKey()), false);
+step("refused: the backup on the first rule, the first on the backup's, a stranger on either");
+
+// The device that held the first passkey is lost: the backup removes it.
+await runFlow(removeOwnerFlow(mine, 0, sponsor.publicKey(), backupOwner), sponsor);
+assert.equal(await readRuleCount(mine, sponsor.publicKey()), 1);
+await assert.rejects(runFlow(pauseFlow(mine, true, sponsor.publicKey(), owner), sponsor));
+await runFlow(pauseFlow(mine, true, sponsor.publicKey(), backupOwner), sponsor);
+assert.equal(await readPaused(mine, sponsor.publicKey()), true);
+await runFlow(pauseFlow(mine, false, sponsor.publicKey(), backupOwner), sponsor);
+step("the backup removed the lost passkey: it is refused now, and the backup still works");
 
 console.log("All passkey checks passed.");

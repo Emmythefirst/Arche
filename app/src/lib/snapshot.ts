@@ -95,6 +95,15 @@ export interface ConnectionInfo {
   revoked: boolean;
 }
 
+/** A passkey that can act as the account's owner. */
+export interface SignerInfo {
+  credentialId: string;
+  label: string;
+  createdAt: string;
+  /** The one this browser signed in with. */
+  current: boolean;
+}
+
 /** An assistant connected through MCP, and the key it spends with. */
 export interface AssistantInfo {
   address: string;
@@ -161,4 +170,6 @@ export interface Snapshot {
   live: LiveInfo;
   assistant: AssistantInfo | null;
   proposals: ProposalInfo[];
+  /** The passkeys that own a passkey account; empty for any other account. */
+  signers: SignerInfo[];
 }

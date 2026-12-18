@@ -15,7 +15,7 @@ import { mcpResource } from "@arche/backend/mcp/http";
 import type { AssistantInfo, RequestInfo, Snapshot } from "@/lib/snapshot";
 import { addressFromEnv, agentName, refreshPayments, registry, store } from "./context";
 import { passkeysAvailable } from "./accounts";
-import { demoAllowed, hasSession, passkeyAccount } from "./owner";
+import { demoAllowed, hasSession, passkeyAccount, passkeySigner } from "./owner";
 import { assistantKey, assistantName, oauthStore, publicUrl } from "./oauth";
 import { liveInfo } from "./live";
 
@@ -198,6 +198,16 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
     })),
     requests: requests.slice(0, 20).map((request) => requestInfo(request, views, receipts, now, nameOf)),
     live: person ? { running: false, step: 0, total: 0, message: "" } : liveInfo(),
+    signers: person
+      ? store()
+          .signersOf(account)
+          .map((signer) => ({
+            credentialId: signer.credentialId,
+            label: signer.label,
+            createdAt: signer.createdAt,
+            current: signer.credentialId === passkeySigner(request)?.credentialId,
+          }))
+      : [],
     assistant: assistant ? assistantInfo(assistant, account) : null,
     proposals: store()
       .proposals(account)

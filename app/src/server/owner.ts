@@ -2,7 +2,7 @@ import "server-only";
 import { cookieValue, isLocalHost } from "@arche/backend/owner-auth";
 import { Sessions } from "@arche/backend/oauth/signin";
 import type { Deployment } from "@arche/core";
-import type { AccountRecord } from "@arche/backend/store";
+import type { AccountRecord, SignerRecord } from "@arche/backend/store";
 import { sponsorKey } from "./accounts";
 import { demoModeAvailable, store } from "./context";
 import { publicUrl } from "./oauth";
@@ -48,6 +48,15 @@ export const sessionCookie = (value: string, seconds: number): string =>
 export function passkeyAccount(request: Request): AccountRecord | undefined {
   const id = sessions().account(sessionSecret(request), Date.now());
   return id ? store().account(id) : undefined;
+}
+
+/** The passkey this session signed in with: the one that approves its owner actions. */
+export function passkeySigner(request: Request): SignerRecord | undefined {
+  const account = passkeyAccount(request);
+  if (!account) return undefined;
+  const credential = sessions().credential(sessionSecret(request), Date.now());
+  const signers = store().signersOf(account.id);
+  return (credential && signers.find((signer) => signer.credentialId === credential)) || signers.find((signer) => signer.ruleId === 0) || signers[0];
 }
 
 /**

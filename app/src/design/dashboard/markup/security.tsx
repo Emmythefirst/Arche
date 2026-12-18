@@ -1,0 +1,89 @@
+// The Security screen: the passkeys that own a passkey account. Not in the design; drawn with its styles.
+import type { View } from "../view";
+
+export function Security({ v }: { v: View }) {
+  return (
+    <div className="page">
+      <h1 style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
+        Security
+      </h1>
+      <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
+        The passkeys that can act as the owners of this account.
+      </p>
+
+      {!v.showSecurity ? (
+        <div className="card" style={{ marginTop: "24px", maxWidth: "620px" }}>
+          <p style={{ fontSize: "15px", lineHeight: "22px", color: "var(--ink)" }}>
+            This account is signed by a Stellar wallet, so its keys are kept in that wallet. Passkeys appear here for accounts made with
+            one.
+          </p>
+        </div>
+      ) : (
+        <div style={{ marginTop: "24px", display: "flex", flexDirection: "column", gap: "16px", maxWidth: "680px" }}>
+          {v.onlyOneKey && (
+            <p
+              role="status"
+              style={{ fontSize: "14px", lineHeight: "21px", color: "#8A4B00", background: "#FFF1D6", borderRadius: "12px", padding: "12px 14px" }}
+            >
+              You have only one passkey. If you lose the device it lives on, and it is not synced to another, you lose this account.
+              Add a backup below.
+            </p>
+          )}
+
+          <div className="card" style={{ padding: "8px 24px 12px" }}>
+            {v.signers.map((signer) => (
+              <div
+                key={signer.id}
+                style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center", padding: "14px 0", borderTop: "1px solid var(--line)" }}
+              >
+                <div style={{ minWidth: "0" }}>
+                  <p style={{ fontSize: "15px", fontWeight: "500", color: "var(--ink2)", overflowWrap: "anywhere" }}>
+                    {signer.label}
+                    {signer.current && (
+                      <span className="badge b-ok" style={{ marginLeft: "8px" }}>
+                        Signed in with this
+                      </span>
+                    )}
+                  </p>
+                  <p style={{ fontSize: "13px", color: "var(--sub)" }}>Added {signer.added}</p>
+                </div>
+                {signer.canRemove && (
+                  <button type="button" className="btn btn-do" onClick={signer.remove} aria-label={`Remove ${signer.label}`}>
+                    Remove
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="card" style={{ padding: "24px" }}>
+            <h3 style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", color: "var(--ink2)" }}>Add a backup passkey</h3>
+            <p style={{ marginTop: "6px", fontSize: "14px", lineHeight: "21px", color: "var(--sub)" }}>
+              Make a second passkey on a phone, a security key or another computer. It becomes a full owner of the account, so keep it
+              somewhere safe. If you lose one, the other can still sign in, and can remove the lost one here.
+            </p>
+            <div style={{ marginTop: "14px", display: "flex", gap: "8px" }}>
+              <input
+                className="inp"
+                style={{ flex: "1", minWidth: "0" }}
+                placeholder="A name, for example My phone"
+                maxLength={30}
+                value={v.backupLabel}
+                onChange={v.setBackupLabel}
+                aria-label="Name of the backup passkey"
+              />
+              <button type="button" className="btn btn-p" disabled={v.passkeyBusy} onClick={v.addBackup}>
+                Add a backup passkey
+              </button>
+            </div>
+            {v.signerProblem && (
+              <p role="alert" style={{ marginTop: "10px", fontSize: "13px", color: "#B42318" }}>
+                {v.signerProblem}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

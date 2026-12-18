@@ -17,7 +17,7 @@ pnpm demo             # the story in the terminal: mandate, payments, refusals, 
 pnpm receipts         # reads new payments from testnet and prints every receipt
 pnpm check:mandates   # checks every mandate limit on testnet (a few minutes)
 pnpm check:approvals  # checks that an approval pays exactly once
-pnpm check:passkey    # checks that a passkey can own an account on testnet
+pnpm check:passkey    # checks that passkeys can own an account on testnet, including a backup passkey
 pnpm test && pnpm typecheck
 (cd contracts && cargo test)
 ```
@@ -124,7 +124,9 @@ Anyone can make an account with just their device, with no wallet, no secret key
 - **Fees and test money:** the server's sponsor key (`SPONSOR_SECRET`) pays the fees, and gives each new account a little test USDC (`ARCHE_FAUCET_USDC`, default 5). Sign-ups are limited per address (3 an hour) and overall.
 - **Each person has their own account:** their mandates, receipts, approvals and assistants are theirs alone. An assistant can send a newcomer straight to the consent page, where **Create an account and allow** makes their account and connects it in one step.
 - **The website is part of the passkey.** A passkey only works on the address it was made on (`ARCHE_RP_ID`, by default the app's own address). Moving to another domain later would strand every account, unless it also has a backup signer, so set the domain you will keep before inviting people. Passkeys made on `localhost` do not work on your hosted address.
-- **Losing every device loses the account** unless a backup signer has been added; backups are not built yet.
+- **Backup passkeys:** a second passkey (on a phone, a security key or another computer) can be added on the **Security** screen. It becomes a second owner rule, a full owner on its own: either passkey can sign in and approve, and either can remove the other, so losing one device is not losing the account. The app asks for a backup until there is one, and refuses to remove an account's last passkey. Losing *every* passkey still loses the account.
+- **Approval links on a phone:** the one-time link for a refused payment asks the person to sign in with their passkey (synced to their phone by iCloud, Google or a password manager), shows the request, and approves it with another touch.
+- **A welcome screen** greets a first-time visitor with Create your account, sign in, "I use a Stellar wallet" and "Look around first" (the app's own example account). A new account opens on a get-started card.
 - A wallet (Varial, formerly Freighter) is still the other way to own an account.
 
 ## How a mandate is enforced

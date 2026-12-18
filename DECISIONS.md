@@ -196,3 +196,17 @@ An assistant's key and its connections now belong to one account. The key is der
 A connection is made for the account of whoever says yes on the consent page: a person signed in with a passkey (or one who makes an account there and then), or the app's owner. The MCP server resolves the token's grant to its account and builds everything from that account alone: its mandates, its receipts, its drafts. Revoking, listing and making access tokens are scoped the same way, and an id from another account is simply unknown.
 
 The shape of the isolation test (two people, each with a passkey and an assistant, one account made on the consent page) is the check that matters; it is in the scratchpad as a browser script, and the underlying parts have unit tests.
+
+## 2026-12-19: a backup passkey is a second owner rule
+
+An owner rule with two signers would need both to sign. A backup is therefore a rule of its own (`Default` context, no policies, no end) holding the second passkey: either passkey authorizes alone, each on its own rule id, and either can remove the other's rule. The owner flows take the rule id from the authorizer, so a call is signed under the passkey's own rule. Checked on testnet: the backup alone paused and resumed the account, each passkey was refused on the other's rule, and the backup removed the lost first one.
+
+The server keeps each passkey with its rule id (`account_signers`), signs in with any of them, and remembers which one opened a session, since that one approves the session's owner actions. It refuses to remove the passkey a session is using and the account's last one, because the contract would allow both and lock the account. A second passkey is made first (on the new device), then approved by an existing one, so adding it takes a touch on each; the passkeys already on the account are excluded so the same device is not offered twice.
+
+## 2026-12-19: approval links sign in with a passkey
+
+The one-time link belongs to an account's request, so someone who is not signed in is asked to sign in with their passkey, which also works on a phone that holds it. A stranger sees only the sign-in. Approving is the same passkey owner action as anywhere else, and the link still works once.
+
+## 2026-12-19: a welcome screen for first-time visitors
+
+With nobody signed in and passkeys on offer, a visitor is welcomed instead of being dropped into the app's own example account, which stays one tap away ("Look around first"). Demo mode, a remembered wallet and a signed-in session skip it.

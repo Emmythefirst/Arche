@@ -20,6 +20,39 @@ export function Overview({ v }: { v: View }) {
             gap: "16px",
           }}
         >
+          {v.needsBackup && (
+            <div
+              className="card"
+              style={{ gridColumn: "1 / -1", padding: "18px 24px", background: "#FFF1D6", borderColor: "#F2D79A", display: "flex", flexWrap: "wrap", gap: "14px", justifyContent: "space-between", alignItems: "center" }}
+            >
+              <p style={{ fontSize: "15px", lineHeight: "22px", color: "#8A4B00", maxWidth: "640px" }}>
+                <strong style={{ fontWeight: "500" }}>Add a backup passkey.</strong> If you lose the device your passkey is on, a second one
+                keeps your account yours.
+              </p>
+              <button type="button" className="btn btn-s" onClick={v.startSecurity}>
+                Add a backup
+              </button>
+            </div>
+          )}
+          {v.getStarted && (
+            <div className="card" style={{ gridColumn: "1 / -1", padding: "22px 24px", background: "var(--s50)", borderColor: "var(--s200)" }}>
+              <p style={{ fontSize: "18px", lineHeight: "24px", fontWeight: "500", color: "var(--s800)" }}>
+                Your account is ready, with {v.startBalance} of test money
+              </p>
+              <p style={{ marginTop: "6px", fontSize: "15px", lineHeight: "22px", color: "var(--ink)", maxWidth: "620px" }}>
+                An agent can only spend inside a mandate you give it. The quickest way is to connect an assistant: it can propose a mandate
+                for you, and you approve it with your passkey. Or create one yourself.
+              </p>
+              <div style={{ marginTop: "14px", display: "flex", flexWrap: "wrap", gap: "10px" }}>
+                <button type="button" className="btn btn-p" onClick={v.startConnect}>
+                  Connect an assistant
+                </button>
+                <button type="button" className="btn btn-s" onClick={v.startMandate}>
+                  Create a mandate
+                </button>
+              </div>
+            </div>
+          )}
           {v.showLive && (
           <div
             className="card"

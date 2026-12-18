@@ -29,13 +29,15 @@ export type OwnerFlow<T> = AsyncGenerator<Transaction, T, Sent>;
 export interface OwnerAuthorizer {
   /** The owner as the account holds it, for example `Signer::External(verifier, key)`. */
   signer: xdr.ScVal;
+  /** The owner rule this signer is on: 0 for the account's first owner, another for a backup. */
+  ruleId?: number;
   /** Resolves with the signature bytes the signer's verifier expects, for `digest`. */
   sign(digest: Uint8Array): Promise<Uint8Array>;
 }
 
-/** One id per call the account is asked to authorize: all under the owner rule. */
-function ownerRuleIds(invocation: xdr.SorobanAuthorizedInvocation): number[] {
-  return [0, ...invocation.subInvocations.flatMap(ownerRuleIds)];
+/** One id per call the account is asked to authorize: all under the same owner rule. */
+function ownerRuleIds(invocation: xdr.SorobanAuthorizedInvocation, ruleId = 0): number[] {
+  return [ruleId, ...invocation.subInvocations.flatMap((inner) => ownerRuleIds(inner, ruleId))];
 }
 
 /**
@@ -83,7 +85,7 @@ async function authorizeWith(
   entry: xdr.SorobanAuthorizationEntry,
   validUntil: number,
 ): Promise<xdr.SorobanAuthorizationEntry[]> {
-  const ruleIds = ownerRuleIds(entry.rootInvocation);
+  const ruleIds = ownerRuleIds(entry.rootInvocation, authorizer.ruleId ?? 0);
   const signed = await authorizeEntry(
     entry,
     async (_preimage, payload) => {

@@ -1,5 +1,5 @@
 /** The owner app's screens, and the address each one has. */
-export type Screen = "overview" | "mandates" | "activity" | "approvals" | "agents" | "dryrun";
+export type Screen = "overview" | "mandates" | "activity" | "approvals" | "agents" | "dryrun" | "security";
 
 export const SCREEN_PATHS: Record<Screen, string> = {
   overview: "/app",
@@ -8,6 +8,7 @@ export const SCREEN_PATHS: Record<Screen, string> = {
   approvals: "/app/approvals",
   agents: "/app/agents",
   dryrun: "/app/dry-run",
+  security: "/app/security",
 };
 
 /** The screen at an address, if there is one. */

@@ -41,10 +41,17 @@ function understood(error: unknown): Error {
   return error instanceof Error ? error : new Error("The passkey step failed");
 }
 
-/** Makes a passkey and an account for it. Signs the person in. */
-export async function createAccountWithPasskey(): Promise<{ account: string; funded?: boolean }> {
+/** What a device returns when it makes a passkey, in the form the server checks. */
+interface Registration {
+  credentialId: string;
+  spki: string;
+  authenticatorData: string;
+  clientDataJSON: string;
+}
+
+/** Has the device make a passkey for this website. `exclude` are passkeys it must not duplicate. */
+async function makePasskey(options: { challenge: string; rpId: string; userId: string }, exclude: string[] = []): Promise<Registration> {
   if (!passkeysSupported()) throw new Error("This browser cannot make passkeys");
-  const options = await post<{ challenge: string; rpId: string; userId: string }>("register-options");
   let credential: Credential | null;
   try {
     credential = await navigator.credentials.create({
@@ -54,6 +61,7 @@ export async function createAccountWithPasskey(): Promise<{ account: string; fun
         user: { id: decode(options.userId), name: "Arche account", displayName: "Arche account" },
         // ES256, the P-256 curve the chain checks.
         pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+        excludeCredentials: exclude.map((id) => ({ type: "public-key" as const, id: decode(id) })),
         authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "required" },
         attestation: "none",
         timeout: 120_000,
@@ -66,12 +74,29 @@ export async function createAccountWithPasskey(): Promise<{ account: string; fun
   const response = credential.response as AuthenticatorAttestationResponse;
   const key = response.getPublicKey();
   if (!key) throw new Error("This device did not share the passkey's public key");
-  return post("register", {
+  return {
     credentialId: encode(credential.rawId),
     spki: encode(key),
     authenticatorData: encode(response.getAuthenticatorData()),
     clientDataJSON: encode(response.clientDataJSON),
-  });
+  };
+}
+
+/** Makes a passkey and an account for it. Signs the person in. */
+export async function createAccountWithPasskey(): Promise<{ account: string; funded?: boolean }> {
+  const options = await post<{ challenge: string; rpId: string; userId: string }>("register-options");
+  return post("register", await makePasskey(options));
+}
+
+/**
+ * Makes another passkey for the account the person is signed in to: on this
+ * device, a phone or a security key, whichever the browser offers. Passkeys the
+ * account already has are not offered again. Returns what the server needs to
+ * add it; adding it is an owner action the existing passkey approves.
+ */
+export async function makeBackupPasskey(): Promise<Registration> {
+  const options = await post<{ challenge: string; rpId: string; userId: string; exclude: string[] }>("backup-options");
+  return makePasskey(options, options.exclude);
 }
 
 /** Signs in with whichever Arche passkey the person chooses. */

@@ -78,6 +78,9 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS accounts (
     id TEXT PRIMARY KEY, credentialId TEXT NOT NULL UNIQUE, publicKey TEXT NOT NULL,
     ledger INTEGER NOT NULL, createdAt TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS account_signers (
+    credentialId TEXT PRIMARY KEY, account TEXT NOT NULL, publicKey TEXT NOT NULL,
+    ruleId INTEGER NOT NULL, label TEXT NOT NULL, createdAt TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS proposals (
     id TEXT PRIMARY KEY, account TEXT NOT NULL, agent TEXT NOT NULL, proposedBy TEXT NOT NULL, task TEXT NOT NULL,
     budget TEXT NOT NULL, maxPayment TEXT NOT NULL, durationLedgers INTEGER NOT NULL, recipients TEXT NOT NULL,
@@ -124,6 +127,17 @@ export interface AccountRecord {
   createdAt: string;
 }
 
+/** A passkey that can act as an account's owner, and the owner rule it holds. */
+export interface SignerRecord {
+  credentialId: string;
+  account: string;
+  /** 65 bytes as hex. */
+  publicKey: string;
+  ruleId: number;
+  label: string;
+  createdAt: string;
+}
+
 export type ProposalStatus = "pending" | "approving" | "approved" | "rejected";
 
 /** A mandate an assistant suggests. It does nothing until the owner approves it. */
@@ -166,6 +180,9 @@ export class Store {
     // The app, the scripts and the MCP server share one file: wait for each other instead of failing.
     this.#db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     this.#db.exec(SCHEMA);
+    // An account's first passkey is its owner rule 0. Accounts made before backups existed have no row for it.
+    this.#db.exec(`INSERT OR IGNORE INTO account_signers
+      SELECT credentialId, id, publicKey, 0, 'First passkey', createdAt FROM accounts`);
   }
 
   recordRule(rule: RuleRecord): void {
@@ -311,6 +328,10 @@ export class Store {
     this.#db
       .prepare("INSERT INTO accounts VALUES (?, ?, ?, ?, ?)")
       .run(account.id, account.credentialId, account.publicKey, account.ledger, account.createdAt);
+    // Its first passkey is its owner rule 0.
+    this.#db
+      .prepare("INSERT OR IGNORE INTO account_signers VALUES (?, ?, ?, 0, 'First passkey', ?)")
+      .run(account.credentialId, account.id, account.publicKey, account.createdAt);
   }
 
   account(id: string): AccountRecord | undefined {
@@ -319,6 +340,25 @@ export class Store {
 
   accountByCredential(credentialId: string): AccountRecord | undefined {
     return this.#all("SELECT * FROM accounts WHERE credentialId = ?", credentialId)[0] as unknown as AccountRecord | undefined;
+  }
+
+  addSigner(signer: SignerRecord): void {
+    this.#db
+      .prepare("INSERT INTO account_signers VALUES (?, ?, ?, ?, ?, ?)")
+      .run(signer.credentialId, signer.account, signer.publicKey, signer.ruleId, signer.label, signer.createdAt);
+  }
+
+  signerByCredential(credentialId: string): SignerRecord | undefined {
+    return this.#all("SELECT * FROM account_signers WHERE credentialId = ?", credentialId)[0] as unknown as SignerRecord | undefined;
+  }
+
+  /** An account's passkeys, oldest first. */
+  signersOf(account: string): SignerRecord[] {
+    return this.#all("SELECT * FROM account_signers WHERE account = ? ORDER BY createdAt, ruleId", account) as unknown as SignerRecord[];
+  }
+
+  removeSigner(credentialId: string): void {
+    this.#db.prepare("DELETE FROM account_signers WHERE credentialId = ?").run(credentialId);
   }
 
   accountCount(): number {
