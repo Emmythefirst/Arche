@@ -355,7 +355,7 @@ export default function ApproveLink({ id }: { id?: string }) {
                 />
               ) : (
                 <button type="button" className="btn btn-p" onClick={() => void connect()}>
-                  Connect Freighter to approve
+                  Connect your wallet to approve
                 </button>
               )}
               <button

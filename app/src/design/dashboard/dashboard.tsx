@@ -291,7 +291,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   async act(type: string, params: Record<string, unknown>, done: string): Promise<Reply | false> {
     const signer = this.signer();
     if (!signer && !UNSIGNED.has(type)) {
-      this.say("Connect Freighter to sign this.");
+      this.say("Connect your wallet to sign this.");
       return false;
     }
     if (signer !== "demo" && signer && !UNSIGNED.has(type)) this.say("Approve in your wallet…");

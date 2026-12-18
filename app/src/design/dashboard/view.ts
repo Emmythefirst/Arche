@@ -707,7 +707,7 @@ export function buildView(app: Dashboard) {
       : data.demo
         ? "Demo mode signs for you."
         : "Connect your wallet to make changes.",
-    signerActionLabel: S.wallet ? "Disconnect" : "Connect Freighter",
+    signerActionLabel: S.wallet ? "Disconnect" : "Connect wallet",
     signerAction: S.wallet ? app.disconnect : () => void app.connect(),
     signerProblem: S.signerProblem,
 

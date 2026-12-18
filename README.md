@@ -12,6 +12,7 @@ Prerequisites: Node 22.18+, pnpm 11, Rust 1.91+ with the `wasm32v1-none` target,
 pnpm install
 pnpm setup:testnet    # creates .env, funds testnet accounts with XLM and USDC
 pnpm deploy:testnet --fresh   # builds and deploys your own contracts and account (first build takes a few minutes)
+pnpm top-up          # tops the account up with testnet USDC (pnpm top-up 25 for 25)
 pnpm demo             # the story in the terminal: mandate, payments, refusals, an approval, pause, done
 pnpm receipts         # reads new payments from testnet and prints every receipt
 pnpm check:mandates   # checks every mandate limit on testnet (a few minutes)
@@ -41,7 +42,7 @@ pnpm app              # http://localhost:3000
 
 Press **Watch Atlas work live** on the overview. Our scripted agent buys from five test services inside a mandate, is refused twice, and asks for one payment to be approved. Every step is a real payment or refusal on testnet (about two minutes).
 
-**Signing.** The owner is an ordinary Stellar account. Connect Freighter (on testnet) with that account to sign yourself. For anyone without it, **demo mode** (`ARCHE_DEMO_MODE=1`, on by default in `.env.example`) signs on the server with the testnet key, and says so on screen. The server listens on this machine only and refuses requests from other websites.
+**Signing.** The owner is an ordinary Stellar account. Connect a Stellar wallet ([Varial](https://varialwallet.com), formerly Freighter, on Test Net) holding that account to sign yourself. For anyone without it, **demo mode** (`ARCHE_DEMO_MODE=1`, on by default in `.env.example`) signs on the server with the testnet key, and says so on screen. The server listens on this machine only and refuses requests from other websites.
 
 The screens follow our design. `pnpm check:app` (with the app running) drives its actions and checks each on testnet.
 
@@ -97,7 +98,7 @@ Without Docker: `pnpm app:build && PORT=3000 pnpm app:serve` (listens on every i
 
 - **Keys** come from environment variables (testnet keys; `pnpm setup:testnet` makes them in `.env`). The server needs only those three. It never needs `OWNER_SECRET` unless demo mode is on.
 - **Turn demo mode off** (`ARCHE_DEMO_MODE=0`) and do not put a `.env` in the image: the app loads `.env` when one exists, which would switch demo mode back on. Even then demo mode is only honoured for requests addressed to the machine itself, never for ones that arrive on your public address.
-- **The owner signs in with a wallet** (Freighter), so the account's owner must be a wallet you hold: deploy with `--owner G...`, or import the `.env` owner key into Freighter.
+- **The owner signs in with a wallet** (Varial, formerly Freighter), so the account's owner must be a wallet you hold: deploy with `--owner G...`, or import the `.env` owner key into Freighter.
 - **Mount a volume at `/app/data`**: it holds the records of your mandates, receipts and connections. The chain is the source of truth for payments, but the names of your mandates live only here.
 - **`ARCHE_PUBLIC_URL`** is the address people reach the app at, with `https`. Assistant tokens are issued for exactly that address. On Railway it is taken from the service's domain, so you can leave it out.
 **On Railway** (steps from [Railway's documentation](https://docs.railway.com); the root `Dockerfile` is detected automatically):
@@ -106,7 +107,7 @@ Without Docker: `pnpm app:build && PORT=3000 pnpm app:serve` (listens on every i
 2. In the service's **Variables**, add `FACILITATOR_SECRET`, `ASSISTANT_SECRET`, `AGENT_SECRET` (from your `.env`) and `ARCHE_DEMO_MODE=0`.
 3. Add a **Volume** (command palette, or right-click the canvas), attach it to the service and mount it at `/app/data`. Volumes are mounted when the container starts, so they are not there at build time.
 4. In **Settings, Networking, Public Networking** press **Generate Domain**. The app listens on Railway's `PORT`; if it asks for the port, use the one the deploy log shows.
-5. Open `https://<that domain>/app`, press **Connect Freighter** and sign once. The owner must be a wallet you hold (see below).
+5. Open `https://<that domain>/app`, press **Connect wallet** and sign once. The owner must be a wallet you hold (see below).
 
 Re-deploying a service with a volume has a short downtime, because Railway will not run two copies on one volume.
 

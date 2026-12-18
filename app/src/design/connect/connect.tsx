@@ -162,12 +162,12 @@ export default function Connect() {
                     Allow (demo mode signs)
                   </button>
                   <button type="button" className="btn btn-s" disabled={busy} onClick={() => void withWallet()}>
-                    Sign with Freighter instead
+                    Sign with your wallet instead
                   </button>
                 </>
               ) : (
                 <button type="button" className="btn btn-p" disabled={busy} onClick={() => void withWallet()}>
-                  Sign with Freighter and allow
+                  Sign with your wallet and allow
                 </button>
               )}
               <button type="button" className="btn btn-g" disabled={busy} onClick={() => void run(() => send("deny"))}>

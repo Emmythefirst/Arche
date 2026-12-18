@@ -15,6 +15,7 @@
     "check:approvals": "node scripts/check-approvals.ts",
     "check:app": "node scripts/check-app.ts",
     "demo": "node scripts/demo.ts",
+    "top-up": "node scripts/top-up.ts",
     "receipts": "node scripts/receipts.ts",
     "check:clean-clone": "bash scripts/clean-clone.sh",
     "test": "node --test \"**/*.test.ts\"",

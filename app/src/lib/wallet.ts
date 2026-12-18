@@ -1,4 +1,4 @@
-/** Freighter, and the loop that signs one owner action. Browser only. */
+/** The Stellar wallet extension (Varial, formerly Freighter), and the loop that signs one owner action. Browser only. */
 import { getNetwork, isConnected, requestAccess, signTransaction } from "@stellar/freighter-api";
 
 const TESTNET = "Test SDF Network ; September 2015";
@@ -30,11 +30,11 @@ async function signInAsOwner(address: string): Promise<void> {
 }
 
 export async function connectWallet(): Promise<string> {
-  if (!(await isConnected()).isConnected) throw new Error("Freighter is not installed in this browser");
+  if (!(await isConnected()).isConnected) throw new Error("No Stellar wallet found in this browser. Install Varial (formerly Freighter)");
   const access = await requestAccess();
-  if (access.error) throw new Error("Freighter did not share an address");
+  if (access.error) throw new Error("The wallet did not share an address");
   const { network } = await getNetwork();
-  if (network !== "TESTNET") throw new Error("Switch Freighter to Testnet, then connect again");
+  if (network !== "TESTNET") throw new Error("Switch your wallet to Test Net, then connect again");
   await signInAsOwner(access.address);
   localStorage.setItem(REMEMBERED, "1");
   return access.address;
