@@ -1,7 +1,7 @@
 // A QR code drawn as one SVG path, so a phone wallet can scan the account's address.
 import qrcode from "qrcode-generator";
 
-export function Qr({ text, label }: { text: string; label: string }) {
+export function Qr({ text, label, size: pixels = 148 }: { text: string; label: string; size?: number }) {
   const code = qrcode(0, "M");
   code.addData(text);
   code.make();
@@ -19,8 +19,8 @@ export function Qr({ text, label }: { text: string; label: string }) {
       role="img"
       aria-label={label}
       viewBox={`0 0 ${total} ${total}`}
-      width="148"
-      height="148"
+      width={pixels}
+      height={pixels}
       shapeRendering="crispEdges"
       style={{ flex: "none", borderRadius: "10px", border: "1px solid var(--line)" }}
     >

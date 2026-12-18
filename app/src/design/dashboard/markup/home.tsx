@@ -1,25 +1,31 @@
-// The design's markup for this part of the app.
+// Home: the balance, what is running, and what just happened. A centred column, as one account's front page.
 import { Fragment } from "react";
 import type { View } from "../view";
 
-export function Overview({ v }: { v: View }) {
+export function Home({ v }: { v: View }) {
   return (
-    <>
-      <div className="page">
-        <h1 style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
-          <span className="sc-interp">{v.greeting}</span>
-        </h1>
-        <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
-          <span className="sc-interp">{v.ovLine}</span>
-        </p>
-        <div
-          style={{
-            marginTop: "24px",
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit,minmax(min(340px,100%),1fr))",
-            gap: "16px",
-          }}
-        >
+    <div className="page home">
+      <section className="hero" aria-label="Balance">
+        <p className="hero-l">Balance</p>
+        <p className="num hero-n">{v.balanceT}</p>
+        <p className="hero-s">Test USDC on Stellar</p>
+        <div className="hero-b">
+          <button type="button" className="btn btn-p btn-xl" onClick={v.goMoney}>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M10 4v12M4 10h12" />
+            </svg>
+            Add money
+          </button>
+          <button type="button" className="btn btn-s btn-xl" onClick={v.goMoney}>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M17 3 9 11M17 3l-5 14-3-6-6-3 14-5Z" />
+            </svg>
+            Send
+          </button>
+        </div>
+      </section>
+
+      <div className="notices">
           {v.needsBackup && (
             <div
               className="card"
@@ -62,6 +68,56 @@ export function Overview({ v }: { v: View }) {
               </div>
             </div>
           )}
+        {v.hasPending && (
+          <>
+            <div
+              style={{
+                marginTop: "24px",
+                background: "#FFF8E8",
+                border: "1px solid #F1D9A8",
+                borderRadius: "16px",
+                padding: "18px 20px",
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "16px",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <div style={{ display: "flex", gap: "14px", alignItems: "center", minWidth: "0" }}>
+                <div className="ic" style={{ width: "36px", height: "36px", background: "#FFF1D6" }}>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="#8A4B00"
+                    strokeWidth="1.700"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="10" cy="10" r="7" />
+                    <path d="M10 6v4.200l2.600 1.500" />
+                  </svg>
+                </div>
+                <div>
+                  <p style={{ fontSize: "15px", fontWeight: "500", color: "var(--ink2)" }}>
+                    <span className="sc-interp">{v.waitingTitle}</span>
+                  </p>
+                  <p style={{ fontSize: "14px", color: "var(--ink)" }}>
+                    <span className="sc-interp">{v.waitingLine}</span>
+                  </p>
+                </div>
+              </div>
+              <button type="button" className="btn btn-p" onClick={v.goApp}>
+                Review request
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="notices">
           {v.showLive && (
           <div
             className="card"
@@ -115,178 +171,26 @@ export function Overview({ v }: { v: View }) {
             </div>
           </div>
           )}
-          <div className="card" style={{ padding: "18px 22px 14px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "12px" }}>
-              <p style={{ fontSize: "13px", color: "var(--sub)" }}>Latest payments, green paid and red refused</p>
-              <p className="num" style={{ fontSize: "13px", color: "var(--sub)" }}>
-                <span className="sc-interp">{v.nPaidActive}</span>
-                {" paid"}
-              </p>
-            </div>
-            <div
-              role="img"
-              aria-label="Payments from oldest to newest. Green is paid, red is blocked."
-              style={{ marginTop: "12px", height: "84px", display: "flex", alignItems: "flex-end", gap: "6px" }}
-            >
-              {v.bars.map((b, index) => (
-                <Fragment key={b.id ?? index}>
-                  <div
-                    style={{
-                      flex: "1",
-                      minWidth: "0",
-                      height: `${b.h}%`,
-                      borderRadius: "6px 6px 2px 2px",
-                      background: b.bg,
-                      borderTop: b.bt,
-                      transition: "height 600ms var(--ease)",
-                      transformOrigin: "bottom",
-                      animation: "grow 700ms var(--ease) both",
-                    }}
-                    title={b.title}
-                  />
-                </Fragment>
-              ))}
-            </div>
-          </div>
-        </div>
-        {v.hasPending && (
-          <>
-            <div
-              style={{
-                marginTop: "24px",
-                background: "#FFF8E8",
-                border: "1px solid #F1D9A8",
-                borderRadius: "16px",
-                padding: "18px 20px",
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "16px",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <div style={{ display: "flex", gap: "14px", alignItems: "center", minWidth: "0" }}>
-                <div className="ic" style={{ width: "36px", height: "36px", background: "#FFF1D6" }}>
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    stroke="#8A4B00"
-                    strokeWidth="1.700"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="10" cy="10" r="7" />
-                    <path d="M10 6v4.200l2.600 1.500" />
-                  </svg>
-                </div>
-                <div>
-                  <p style={{ fontSize: "15px", fontWeight: "500", color: "var(--ink2)" }}>
-                    <span className="sc-interp">{v.waitingTitle}</span>
-                  </p>
-                  <p style={{ fontSize: "14px", color: "var(--ink)" }}>
-                    <span className="sc-interp">{v.waitingLine}</span>
-                  </p>
-                </div>
-              </div>
-              <button type="button" className="btn btn-p" onClick={v.goApp}>
-                Review request
-              </button>
-            </div>
-          </>
-        )}
-        <div
-          style={{
-            marginTop: "24px",
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit,minmax(min(240px,100%),1fr))",
-            gap: "16px",
-          }}
-        >
-          <div className="card">
-            <p style={{ fontSize: "13px", color: "var(--sub)" }}>Spent on active mandates</p>
-            <p
-              className="num"
-              style={{
-                marginTop: "8px",
-                fontSize: "32px",
-                lineHeight: "36px",
-                fontWeight: "500",
-                letterSpacing: "-.025em",
-                color: "var(--ink2)",
-              }}
-            >
-              <span className="sc-interp">{v.spentActiveT}</span>
-            </p>
-            <p style={{ marginTop: "4px", fontSize: "13px", color: "var(--sub)" }}>
-              {"of "}
-              <span className="num">
-                <span className="sc-interp">{v.budgetActiveT}</span>
-              </span>
-              {" budgeted"}
-            </p>
-          </div>
-          <div className="card">
-            <p style={{ fontSize: "13px", color: "var(--sub)" }}>Running mandates</p>
-            <p
-              className="num"
-              style={{
-                marginTop: "8px",
-                fontSize: "32px",
-                lineHeight: "36px",
-                fontWeight: "500",
-                letterSpacing: "-.025em",
-                color: "var(--ink2)",
-              }}
-            >
-              <span className="sc-interp">{v.nActive}</span>
-            </p>
-            <p style={{ marginTop: "4px", fontSize: "13px", color: "var(--sub)" }}>
-              {"across "}
-              <span className="sc-interp">{v.nAgents}</span>
-            </p>
-          </div>
-          <div className="card">
-            <p style={{ fontSize: "13px", color: "var(--sub)" }}>Refused today</p>
-            <p
-              className="num"
-              style={{
-                marginTop: "8px",
-                fontSize: "32px",
-                lineHeight: "36px",
-                fontWeight: "500",
-                letterSpacing: "-.025em",
-                color: "var(--ink2)",
-              }}
-            >
-              <span className="sc-interp">{v.nBlockedT}</span>
-            </p>
-            <p style={{ marginTop: "4px", fontSize: "13px", color: "var(--sub)" }}>by the contract, nothing was paid</p>
-          </div>
-        </div>
-        <div style={{ marginTop: "36px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h2 style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", letterSpacing: "-.01em", color: "var(--ink2)" }}>
-            Running mandates
-          </h2>
+      </div>
+
+      <section className="blk">
+        <div className="blk-h">
+          <h2>Running mandates</h2>
           <button type="button" className="btn btn-g" onClick={v.goMan}>
             See all
           </button>
         </div>
-        <div
-          style={{
-            marginTop: "12px",
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill,minmax(min(300px,100%),1fr))",
-            gap: "16px",
-          }}
-        >
+        <div className="stack">
           {v.noPasses && (
-            <div className="card" style={{ color: "var(--sub)" }}>
-              No mandates are running, so no agent can spend.
+            <div className="card empty">
+              <p className="empty-t">No mandates are running</p>
+              <p className="empty-s">An agent can only spend inside a mandate, so none can spend right now.</p>
+              <button type="button" className="btn btn-p" onClick={v.openCreate}>
+                New mandate
+              </button>
             </div>
           )}
-          {v.passes.map((p, index) => (
+          {v.passes.slice(0, 3).map((p, index) => (
             <Fragment key={p.id ?? index}>
               <button type="button" className={p.cls} onClick={p.open} aria-label={p.aria}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -345,78 +249,22 @@ export function Overview({ v }: { v: View }) {
             </Fragment>
           ))}
         </div>
-        <div
-          style={{
-            marginTop: "36px",
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit,minmax(min(420px,100%),1fr))",
-            gap: "24px",
-            alignItems: "start",
-          }}
-        >
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h2
-                style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", letterSpacing: "-.01em", color: "var(--ink2)" }}
-              >
-                Heads-up
-              </h2>
-              <span style={{ fontSize: "13px", color: "var(--sub)" }}>Warnings only, nothing here stops a payment</span>
+      </section>
+
+      <section className="blk">
+        <div className="blk-h">
+          <h2>Activity</h2>
+          <button type="button" className="btn btn-g" onClick={v.goAct}>
+            See all
+          </button>
+        </div>
+        <div className="card list">
+          {v.noRecent && (
+            <div className="empty">
+              <p className="empty-t">No activity yet</p>
+              <p className="empty-s">Payments your agents make, and ones the contract refuses, land here.</p>
             </div>
-            <div style={{ marginTop: "12px", display: "flex", flexDirection: "column", gap: "12px" }}>
-              {v.warns.map((w, index) => (
-                <Fragment key={w.id ?? index}>
-                  <div className="card" style={{ padding: "16px 18px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "flex-start" }}>
-                      <div>
-                        <span className="badge b-warn">
-                          <span className="sc-interp">{w.kind}</span>
-                        </span>
-                        <p style={{ marginTop: "8px", fontSize: "14px", lineHeight: "20px", color: "var(--ink2)" }}>
-                          <span className="sc-interp">{w.body}</span>
-                        </p>
-                        <p className="num" style={{ marginTop: "4px", fontSize: "12px", color: "var(--sub)" }}>
-                          <span className="sc-interp">{w.nums}</span>
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-g"
-                        style={{ flex: "none" }}
-                        onClick={w.dismiss}
-                        aria-label={w.aria}
-                      >
-                        Got it
-                      </button>
-                    </div>
-                  </div>
-                </Fragment>
-              ))}
-              {v.noWarns && (
-                <>
-                  <div className="card" style={{ textAlign: "center", padding: "28px" }}>
-                    <p style={{ fontSize: "15px", fontWeight: "500", color: "var(--ink2)" }}>Nothing unusual right now</p>
-                    <p style={{ marginTop: "4px", color: "var(--sub)" }}>
-                      New warnings appear here with the numbers behind them.
-                    </p>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h2
-                style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", letterSpacing: "-.01em", color: "var(--ink2)" }}
-              >
-                Latest receipts
-              </h2>
-              <button type="button" className="btn btn-g" onClick={v.goAct}>
-                All activity
-              </button>
-            </div>
-            <div className="card" style={{ marginTop: "12px", padding: "8px 12px" }}>
-              {v.noRecent && <p style={{ padding: "10px 4px", color: "var(--sub)" }}>No payments yet.</p>}
+          )}
               {v.recent.map((r, index) => (
                 <Fragment key={r.id ?? index}>
                   <div
@@ -492,10 +340,47 @@ export function Overview({ v }: { v: View }) {
                   </div>
                 </Fragment>
               ))}
-            </div>
-          </div>
         </div>
-      </div>
-    </>
+      </section>
+
+      {!v.noWarns && (
+        <section className="blk">
+          <div className="blk-h">
+            <h2>Heads-up</h2>
+            <span className="blk-s">Warnings only, nothing here stops a payment</span>
+          </div>
+          <div className="stack">
+              {v.warns.map((w, index) => (
+                <Fragment key={w.id ?? index}>
+                  <div className="card" style={{ padding: "16px 18px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "flex-start" }}>
+                      <div>
+                        <span className="badge b-warn">
+                          <span className="sc-interp">{w.kind}</span>
+                        </span>
+                        <p style={{ marginTop: "8px", fontSize: "14px", lineHeight: "20px", color: "var(--ink2)" }}>
+                          <span className="sc-interp">{w.body}</span>
+                        </p>
+                        <p className="num" style={{ marginTop: "4px", fontSize: "12px", color: "var(--sub)" }}>
+                          <span className="sc-interp">{w.nums}</span>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-g"
+                        style={{ flex: "none" }}
+                        onClick={w.dismiss}
+                        aria-label={w.aria}
+                      >
+                        Got it
+                      </button>
+                    </div>
+                  </div>
+                </Fragment>
+              ))}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }

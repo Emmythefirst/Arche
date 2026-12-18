@@ -14,6 +14,7 @@ import { Loading, Welcome } from "../welcome/welcome";
 import { Shell } from "./markup/shell";
 import { SCREEN_PATHS, screenAt } from "./screens";
 import type { Screen } from "./screens";
+import { appTheme } from "./app-theme";
 import { css } from "./styles";
 import { buildView } from "./view";
 
@@ -544,7 +545,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Geist+Mono:wght@400;500&display=swap"
           precedence="default"
         />
-        <style dangerouslySetInnerHTML={{ __html: css }} />
+        <style dangerouslySetInnerHTML={{ __html: css + appTheme }} />
         {this.welcoming() ? (
           <Welcome
             passkeys={!!(this.state.data ?? this.state.me)?.passkeys}
