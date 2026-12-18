@@ -147,6 +147,8 @@ export class Store {
 
   constructor(path: string) {
     this.#db = new DatabaseSync(path);
+    // The app, the scripts and the MCP server share one file: wait for each other instead of failing.
+    this.#db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     this.#db.exec(SCHEMA);
   }
 
