@@ -67,9 +67,9 @@ export function TopBar({ v }: { v: View }) {
       <header className="topbar">
         <a className="brand" href="/" aria-label="Arche home page">
           <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-            <rect width="26" height="26" rx="8" fill="#111" />
-            <path d="M7 19V12.5a6 6 0 0 1 12 0V19" stroke="#fff" strokeWidth="2.200" strokeLinecap="round" />
-            <circle cx="13" cy="13" r="1.800" fill="#fff" />
+            <rect width="26" height="26" rx="8" fill="#445941" />
+            <path d="M7 19V12.5a6 6 0 0 1 12 0V19" stroke="#EBFDE8" strokeWidth="2.200" strokeLinecap="round" />
+            <circle cx="13" cy="13" r="1.800" fill="#EBFDE8" />
           </svg>
           <span>arche</span>
         </a>
