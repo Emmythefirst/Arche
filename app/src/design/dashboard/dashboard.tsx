@@ -8,10 +8,12 @@ import { Component } from "react";
 import { connectWallet, forgetWallet, ownerAction, walletRemembered } from "@/lib/wallet";
 import type { Snapshot } from "@/lib/snapshot";
 import { Shell } from "./markup/shell";
+import { SCREEN_PATHS, screenAt } from "./screens";
+import type { Screen } from "./screens";
 import { css } from "./styles";
 import { buildView } from "./view";
 
-export type Screen = "overview" | "mandates" | "activity" | "approvals" | "agents" | "dryrun";
+export type { Screen } from "./screens";
 
 export interface State {
   data: Snapshot | null;
@@ -58,11 +60,11 @@ export const DURATIONS = { 1: 720, 6: 4_320, 24: 17_280, 168: 120_960 } as const
 
 const emptyForm = (): State["cf"] => ({ name: "", budget: 5, max: 1, dur: 24, agent: "", services: null });
 
-export default class Dashboard extends Component<Record<string, never>, State> {
+export default class Dashboard extends Component<{ screen?: Screen }, State> {
   state: State = {
     data: null,
     error: "",
-    screen: "overview",
+    screen: this.props.screen ?? "overview",
     cur: "usd",
     wallet: null,
     signerProblem: "",
@@ -106,6 +108,7 @@ export default class Dashboard extends Component<Record<string, never>, State> {
     this.setState({ dismissed: JSON.parse(localStorage.getItem(DISMISSED) ?? "[]") as string[] });
     if (walletRemembered()) void this.connect();
     window.addEventListener("keydown", this.onKey);
+    window.addEventListener("popstate", this.onBack);
     this.animate();
     void this.poll();
   }
@@ -116,7 +119,22 @@ export default class Dashboard extends Component<Record<string, never>, State> {
     Object.values(this.timers).forEach(clearTimeout);
     clearInterval(this.timers.dry);
     window.removeEventListener("keydown", this.onKey);
+    window.removeEventListener("popstate", this.onBack);
   }
+
+  /** Every change of screen puts its address in the browser, so back and refresh work. */
+  componentDidUpdate(_: unknown, before: State) {
+    const { screen } = this.state;
+    if (before.screen !== screen && window.location.pathname !== SCREEN_PATHS[screen]) {
+      window.history.pushState(null, "", SCREEN_PATHS[screen]);
+    }
+  }
+
+  /** The browser's back and forward buttons. */
+  private onBack = () => {
+    const screen = screenAt(window.location.pathname);
+    if (screen && screen !== this.state.screen) this.go(screen);
+  };
 
   private onKey = (event: KeyboardEvent) => {
     const state = this.state;

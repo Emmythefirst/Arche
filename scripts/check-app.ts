@@ -80,10 +80,11 @@ async function refusal(ruleId: number): Promise<number | null> {
   }
 }
 
-for (const path of ["/", "/app", "/approve"]) {
+for (const path of ["/", "/app", "/app/mandates", "/app/activity", "/app/approvals", "/app/agents", "/app/dry-run", "/approve"]) {
   assert.equal((await fetch(APP + path)).status, 200, `${path} must load`);
 }
-step("all screens load");
+assert.equal((await fetch(`${APP}/app/nothing-here`)).status, 404, "an unknown address must be a 404");
+step("all screens load, each at its own address");
 
 const name = `check-${Date.now() % 100_000}`;
 const terms = {

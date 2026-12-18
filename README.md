@@ -34,7 +34,7 @@ pnpm app              # http://localhost:3000
 | Page | What it is |
 |---|---|
 | `/` | Landing page. Its examples are illustrations, not live data |
-| `/app` | The owner's screens: overview, mandates, activity, approvals, agents, dry run |
+| `/app` | The owner's screens. Each has its own address, so refresh and the back button work: `/app`, `/app/mandates`, `/app/activity`, `/app/approvals`, `/app/agents`, `/app/dry-run` |
 | `/approve/<token>` | The one-time link for a refused payment, made for a phone |
 | `/connect` | Where the owner lets an assistant in, or does not |
 | `/mcp` | The MCP server an assistant talks to |
