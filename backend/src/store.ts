@@ -80,7 +80,7 @@ const SCHEMA = `
     ledger INTEGER NOT NULL, createdAt TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS account_signers (
     credentialId TEXT PRIMARY KEY, account TEXT NOT NULL, publicKey TEXT NOT NULL,
-    ruleId INTEGER NOT NULL, label TEXT NOT NULL, createdAt TEXT NOT NULL);
+    ruleId INTEGER NOT NULL, label TEXT NOT NULL, createdAt TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'passkey');
   CREATE TABLE IF NOT EXISTS proposals (
     id TEXT PRIMARY KEY, account TEXT NOT NULL, agent TEXT NOT NULL, proposedBy TEXT NOT NULL, task TEXT NOT NULL,
     budget TEXT NOT NULL, maxPayment TEXT NOT NULL, durationLedgers INTEGER NOT NULL, recipients TEXT NOT NULL,
@@ -127,11 +127,13 @@ export interface AccountRecord {
   createdAt: string;
 }
 
-/** A passkey that can act as an account's owner, and the owner rule it holds. */
+/** An owner of an account besides the first: a passkey or a Stellar wallet, and the owner rule it holds. */
 export interface SignerRecord {
+  /** A passkey's id, or `wallet:` and the wallet's address. */
   credentialId: string;
   account: string;
-  /** 65 bytes as hex. */
+  kind: "passkey" | "wallet";
+  /** A passkey's public key (65 bytes as hex), or a wallet's address. */
   publicKey: string;
   ruleId: number;
   label: string;
@@ -180,8 +182,13 @@ export class Store {
     // The app, the scripts and the MCP server share one file: wait for each other instead of failing.
     this.#db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     this.#db.exec(SCHEMA);
+    // Databases made before wallets could be owners lack the column.
+    const signerColumns = this.#db.prepare("PRAGMA table_info(account_signers)").all() as { name: string }[];
+    if (!signerColumns.some((column) => column.name === "kind")) {
+      this.#db.exec("ALTER TABLE account_signers ADD COLUMN kind TEXT NOT NULL DEFAULT 'passkey'");
+    }
     // An account's first passkey is its owner rule 0. Accounts made before backups existed have no row for it.
-    this.#db.exec(`INSERT OR IGNORE INTO account_signers
+    this.#db.exec(`INSERT OR IGNORE INTO account_signers (credentialId, account, publicKey, ruleId, label, createdAt)
       SELECT credentialId, id, publicKey, 0, 'First passkey', createdAt FROM accounts`);
   }
 
@@ -330,7 +337,7 @@ export class Store {
       .run(account.id, account.credentialId, account.publicKey, account.ledger, account.createdAt);
     // Its first passkey is its owner rule 0.
     this.#db
-      .prepare("INSERT OR IGNORE INTO account_signers VALUES (?, ?, ?, 0, 'First passkey', ?)")
+      .prepare("INSERT OR IGNORE INTO account_signers (credentialId, account, publicKey, ruleId, label, createdAt) VALUES (?, ?, ?, 0, 'First passkey', ?)")
       .run(account.credentialId, account.id, account.publicKey, account.createdAt);
   }
 
@@ -344,8 +351,8 @@ export class Store {
 
   addSigner(signer: SignerRecord): void {
     this.#db
-      .prepare("INSERT INTO account_signers VALUES (?, ?, ?, ?, ?, ?)")
-      .run(signer.credentialId, signer.account, signer.publicKey, signer.ruleId, signer.label, signer.createdAt);
+      .prepare("INSERT INTO account_signers (credentialId, account, publicKey, ruleId, label, createdAt, kind) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(signer.credentialId, signer.account, signer.publicKey, signer.ruleId, signer.label, signer.createdAt, signer.kind);
   }
 
   signerByCredential(credentialId: string): SignerRecord | undefined {

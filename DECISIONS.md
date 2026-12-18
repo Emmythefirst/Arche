@@ -210,3 +210,13 @@ The one-time link belongs to an account's request, so someone who is not signed 
 ## 2026-12-19: a welcome screen for first-time visitors
 
 With nobody signed in and passkeys on offer, a visitor is welcomed instead of being dropped into the app's own example account, which stays one tap away ("Look around first"). Demo mode, a remembered wallet and a signed-in session skip it.
+
+## 2026-12-19: a wallet is another kind of backup owner
+
+A Stellar wallet is added as an owner rule holding `Signer::Delegated(address)`, the same kind of signer the app's own account has. Under it the wallet signs the transaction itself and approves the account's authorization by being its source, so it pays its own fee; the owner flows take a rule id for it, as they do for a second passkey. Checked on testnet: the wallet alone paused and resumed the account, was refused on the passkey's rule (and another wallet on its own), and removed the passkey that held the other rule.
+
+A wallet that owns an account signs in with the same SEP-10 challenge as the app's own owner; the server finds the account it owns from the wallet's address and opens a session for it that remembers the wallet, so its actions go the wallet's way. Passkey sign-in is only for passkeys. An owner cannot remove itself, nor the account's last owner, and a wallet session cannot act as a passkey.
+
+## 2026-12-19: the page decides what to show before the account has loaded
+
+Loading an account reads testnet and takes seconds, and the app's empty shell used to show meanwhile, then give way to the welcome screen. A quick answer to "who is asking" (`/api/me`, no chain reads) now decides first, and until an account has loaded the page shows only a plain loading screen, never the dashboard. A recording of every paint on a first visit checks that.

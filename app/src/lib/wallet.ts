@@ -14,7 +14,7 @@ export const forgetWallet = () => localStorage.removeItem(REMEMBERED);
  * the wallet to sign only if the browser is not already signed in.
  */
 async function signInAsOwner(address: string): Promise<void> {
-  const state = (await (await fetch("/api/session", { cache: "no-store" })).json()) as {
+  const state = (await (await fetch(`/api/session?address=${address}`, { cache: "no-store" })).json()) as {
     signedIn: boolean;
     challenge?: string;
   };
@@ -24,10 +24,20 @@ async function signInAsOwner(address: string): Promise<void> {
   const reply = await fetch("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ signedXdr: signed.signedTxXdr }),
+    body: JSON.stringify({ signedXdr: signed.signedTxXdr, address }),
   });
   // Another wallet than the owner's is not an error here: it can connect, but not change anything.
   if (!reply.ok && reply.status !== 403) throw new Error("Could not sign in");
+}
+
+/** The wallet's address, without signing in: for adding it to an account as another owner. */
+export async function walletAddress(): Promise<string> {
+  if (!(await isConnected()).isConnected) throw new Error("No Stellar wallet found in this browser. Install Varial (formerly Freighter)");
+  const access = await requestAccess();
+  if (access.error) throw new Error("The wallet did not share an address");
+  const { network } = await getNetwork();
+  if (network !== "TESTNET") throw new Error("Switch your wallet to Test Net, then try again");
+  return access.address;
 }
 
 export async function connectWallet(): Promise<string> {

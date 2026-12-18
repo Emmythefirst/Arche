@@ -123,17 +123,12 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ done: true, ...unsigned() });
     }
 
-    if (body.signer === "passkey") {
+    if (person) {
       const sponsor = sponsorKey();
-      if (!person || !sponsor || !passkeysAvailable(current)) return fail("Sign in with your passkey to do this", 401);
-      // Whichever of the account's passkeys signed in is the one that approves.
       const signer = passkeySigner(request)!;
-      const run = new PasskeyRun(
-        passkeySignerValue(current.contracts.webauthnVerifier!.id, new Uint8Array(Buffer.from(signer.publicKey, "hex"))),
-        signer.credentialId,
-        person.id,
-        signer.ruleId,
-      );
+      if (!sponsor || !passkeysAvailable(current)) return fail("Sign in to do this", 401);
+
+      // Another owner can be added or removed by whichever owner is signed in.
       let approved = params;
       if (body.type === "add-backup") {
         // The new passkey is checked here, so only what was verified reaches the account.
@@ -153,18 +148,32 @@ export async function POST(request: Request): Promise<Response> {
           label: params.label,
         };
       }
-      // A passkey cannot remove itself: sign in with another one to do that.
+      // An owner cannot remove itself: sign in with another one to do that.
       if (body.type === "remove-signer" && params.credentialId === signer.credentialId) {
-        return fail("Sign in with another passkey to remove this one", 400);
+        return fail("Sign in with another owner to remove this one", 400);
       }
+
+      if (signer.kind === "wallet") {
+        // A wallet owner signs the transaction itself, on its own rule, and pays its own fee.
+        if (body.signer !== signer.publicKey) return fail("This account is approved with the wallet you signed in with", 403);
+        action = prepareAction(body.type, approved, scoped, signer.publicKey, { ruleId: signer.ruleId });
+        return await advance(action, await action.flow.next());
+      }
+
+      if (body.signer !== "passkey") return fail("This account is approved with its passkey", 403);
+      // Whichever of the account's passkeys signed in is the one that approves.
+      const run = new PasskeyRun(
+        passkeySignerValue(current.contracts.webauthnVerifier!.id, new Uint8Array(Buffer.from(signer.publicKey, "hex"))),
+        signer.credentialId,
+        person.id,
+        signer.ruleId,
+      );
       action = prepareAction(body.type, approved, scoped, sponsor.publicKey(), run.authorizer);
       run.start(action, sponsor);
       // The action is the run's now; its own failures are reported through it.
       action = undefined;
       return reply(await run.next());
     }
-    // A passkey account has no wallet and no demo key.
-    if (person) return fail("This account is approved with its passkey", 403);
 
     const demo = body.signer === "demo";
     if (demo && !demoAllowed(current, request)) return fail("Demo mode is not available here", 403);

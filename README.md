@@ -118,6 +118,8 @@ A [log of a full run with Claude Code](docs/gate2-test-log.txt) shows it paying 
 
 ## Accounts with a passkey
 
+**What you get:** an Arche account. It is a *smart wallet* on Stellar: a contract that holds your USDC and your mandates, with its own address (`C...`). Your passkey is the key that controls it, so there is no separate wallet app, no seed phrase and no secret key to keep. (Sending money out of the account to another address is not built yet.)
+
 Anyone can make an account with just their device, with no wallet, no secret key and no XLM: **Create account with a passkey**, then confirm with a fingerprint, face or the device PIN. The passkey becomes the account's owner on-chain, and every owner action (creating a mandate, approving a payment, pausing) is approved by touching it again. Arche never sees the key. A returning person chooses **Sign in with a passkey**.
 
 - **On-chain:** the account's owner is a passkey signer checked by our verifier contract, which uses OpenZeppelin's WebAuthn checks and insists that the device verified the person. Pause and freeze, mandates and all their limits work the same as for a wallet owner.
@@ -127,7 +129,7 @@ Anyone can make an account with just their device, with no wallet, no secret key
 - **Backup passkeys:** a second passkey (on a phone, a security key or another computer) can be added on the **Security** screen. It becomes a second owner rule, a full owner on its own: either passkey can sign in and approve, and either can remove the other, so losing one device is not losing the account. The app asks for a backup until there is one, and refuses to remove an account's last passkey. Losing *every* passkey still loses the account.
 - **Approval links on a phone:** the one-time link for a refused payment asks the person to sign in with their passkey (synced to their phone by iCloud, Google or a password manager), shows the request, and approves it with another touch.
 - **A welcome screen** greets a first-time visitor with Create your account, sign in, "I use a Stellar wallet" and "Look around first" (the app's own example account). A new account opens on a get-started card.
-- A wallet (Varial, formerly Freighter) is still the other way to own an account.
+- **A Stellar wallet as another owner:** on the **Security** screen, **Add my Stellar wallet** adds a wallet (such as Varial, on Test Net) as one more owner, approved by the passkey you are signed in with. The wallet can then sign in on its own (**I use a Stellar wallet** on the welcome screen), approve actions by signing the transaction itself (so it pays its own small fee), and remove a lost passkey. A wallet is the other way to own an account: the app's own account is a wallet's.
 
 ## How a mandate is enforced
 

@@ -9,7 +9,7 @@ import { addTokenRule, oneTimeParams } from "./calls.ts";
 import type { Deployment } from "./deployments.ts";
 import { rpcServer } from "./network.ts";
 import { ownerCall, runFlow } from "./owner.ts";
-import type { OwnerAuthorizer } from "./owner.ts";
+import type { OwnerAuthority } from "./owner.ts";
 import { rentPayment } from "./rent.ts";
 
 export interface ApprovalTerms {
@@ -24,7 +24,7 @@ export async function* createApprovalFlow(
   deployment: Deployment,
   terms: ApprovalTerms,
   owner: string,
-  authorizer?: OwnerAuthorizer,
+  authorizer?: OwnerAuthority,
 ) {
   const { account, ed25519Verifier, oneTimePaymentPolicy } = deployment.contracts;
   const validUntil = (await rpcServer.getLatestLedger()).sequence + terms.durationLedgers;

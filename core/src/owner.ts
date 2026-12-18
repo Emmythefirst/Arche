@@ -21,6 +21,17 @@ const WALLET_TIMEOUT_SECONDS = 600;
 export type OwnerFlow<T> = AsyncGenerator<Transaction, T, Sent>;
 
 /**
+ * An owner that signs the transaction itself, as a wallet does, but under an owner
+ * rule other than the account's first: a wallet added as a backup.
+ */
+export interface WalletRule {
+  ruleId: number;
+}
+
+/** Who approves an owner action: a passkey through the server, or a wallet signing the transaction. */
+export type OwnerAuthority = OwnerAuthorizer | WalletRule;
+
+/**
  * An owner that is not a Stellar account, such as a passkey. The account is told
  * who the owner is (`signer`) and is given that owner's signature over a digest,
  * which `sign` fetches: from the owner's device, however long that takes.
@@ -50,8 +61,9 @@ async function authorizeAsOwner(
   owner: string,
   entry: xdr.SorobanAuthorizationEntry,
   validUntil: number,
+  ruleId = 0,
 ): Promise<xdr.SorobanAuthorizationEntry[]> {
-  const ruleIds = ownerRuleIds(entry.rootInvocation);
+  const ruleIds = ownerRuleIds(entry.rootInvocation, ruleId);
   let digestPreimage: xdr.ScVal | undefined;
   const signed = await authorizeEntry(
     entry,
@@ -108,9 +120,12 @@ export async function buildOwnerCall(
   account: string,
   source: string,
   invocation: Invocation,
-  authorizer?: OwnerAuthorizer,
+  authority?: OwnerAuthority,
 ): Promise<Transaction> {
   const owner = source;
+  // A passkey's answer comes from its device; a wallet's own rule only says which rule the wallet is on.
+  const authorizer = authority && "sign" in authority ? authority : undefined;
+  const walletRule = authority && !("sign" in authority) ? authority.ruleId : 0;
   const { contract, method, args } = invocation;
   const call = (auth?: xdr.SorobanAuthorizationEntry[]) =>
     Operation.invokeContractFunction({ contract, function: method, args, ...(auth ? { auth } : {}) });
@@ -122,7 +137,7 @@ export async function buildOwnerCall(
   for (const entry of recording.result?.auth ?? []) {
     if (entry.credentials.type === "sorobanCredentialsSourceAccount") auth.push(entry);
     else if (authorizer) auth.push(...(await authorizeWith(account, authorizer, entry, validUntil)));
-    else auth.push(...(await authorizeAsOwner(account, owner, entry, validUntil)));
+    else auth.push(...(await authorizeAsOwner(account, owner, entry, validUntil, walletRule)));
   }
 
   // Simulating again runs the account's checks. The signature is still to come.
@@ -135,9 +150,9 @@ export async function* ownerCall(
   account: string,
   owner: string,
   invocation: Invocation,
-  authorizer?: OwnerAuthorizer,
+  authority?: OwnerAuthority,
 ): OwnerFlow<Sent> {
-  return yield await buildOwnerCall(account, owner, invocation, authorizer);
+  return yield await buildOwnerCall(account, owner, invocation, authority);
 }
 
 /** Signs and sends each step of a flow with a key. */

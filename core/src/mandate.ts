@@ -12,7 +12,7 @@ import { Address, xdr } from "@stellar/stellar-sdk";
 import type { Keypair } from "@stellar/stellar-sdk";
 import { addTokenRule, allowlistParams, removeRule, spendingLimitParams, txMaxParams } from "./calls.ts";
 import { ownerCall, runFlow } from "./owner.ts";
-import type { OwnerAuthorizer, OwnerFlow } from "./owner.ts";
+import type { OwnerAuthority, OwnerFlow } from "./owner.ts";
 import type { Deployment } from "./deployments.ts";
 import type { Invocation, Sent } from "./invoke.ts";
 import { rpcServer } from "./network.ts";
@@ -74,7 +74,7 @@ export async function* createMandateFlow(
   deployment: Deployment,
   terms: MandateTerms,
   owner: string,
-  authorizer?: OwnerAuthorizer,
+  authorizer?: OwnerAuthority,
 ) {
   const { sequence } = await rpcServer.getLatestLedger();
   const account = deployment.contracts.account.id;
@@ -93,7 +93,7 @@ export function endMandateFlow(
   deployment: Deployment,
   ruleId: number,
   owner: string,
-  authorizer?: OwnerAuthorizer,
+  authorizer?: OwnerAuthority,
 ): OwnerFlow<Sent> {
   const account = deployment.contracts.account.id;
   return ownerCall(account, owner, removeRule(account, ruleId), authorizer);

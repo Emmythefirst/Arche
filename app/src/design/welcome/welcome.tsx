@@ -17,7 +17,7 @@ export interface WelcomeProps {
   look: () => void;
 }
 
-function Mark() {
+export function Mark() {
   return (
     <svg width="28" height="28" viewBox="0 0 26 26" fill="none" aria-hidden="true">
       <rect width="26" height="26" rx="8" fill="#445941" />
@@ -144,6 +144,18 @@ export function Welcome({ busy, problem, create, signIn, wallet, look }: Welcome
         <p style={{ marginTop: "auto", paddingTop: "40px", fontSize: "13px", lineHeight: "18px", color: "var(--sub)" }}>
           Testnet only. A new account starts with a little test money, and nothing here is real money.
         </p>
+      </div>
+    </main>
+  );
+}
+
+/** Shown while the page finds out who is asking, so nothing of the app flashes first. */
+export function Loading({ message = "" }: { message?: string }) {
+  return (
+    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--surf)" }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "14px" }}>
+        <Mark />
+        {message && <p style={{ fontSize: "14px", color: "var(--sub)" }}>{message}</p>}
       </div>
     </main>
   );

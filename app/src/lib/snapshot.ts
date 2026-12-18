@@ -98,6 +98,9 @@ export interface ConnectionInfo {
 /** A passkey that can act as the account's owner. */
 export interface SignerInfo {
   credentialId: string;
+  kind: "passkey" | "wallet";
+  /** A wallet's address; empty for a passkey. */
+  address: string;
   label: string;
   createdAt: string;
   /** The one this browser signed in with. */
@@ -170,6 +173,8 @@ export interface Snapshot {
   live: LiveInfo;
   assistant: AssistantInfo | null;
   proposals: ProposalInfo[];
-  /** The passkeys that own a passkey account; empty for any other account. */
+  /** The owners of a passkey account (passkeys and wallets); empty for any other account. */
   signers: SignerInfo[];
+  /** What signs for this browser's session on a person's account. */
+  signingWith: "passkey" | "wallet" | null;
 }

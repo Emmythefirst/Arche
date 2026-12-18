@@ -8,7 +8,7 @@ export function Security({ v }: { v: View }) {
         Security
       </h1>
       <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
-        The passkeys that can act as the owners of this account.
+        Who can act as an owner of this account: passkeys, and Stellar wallets you add.
       </p>
 
       {!v.showSecurity ? (
@@ -25,8 +25,8 @@ export function Security({ v }: { v: View }) {
               role="status"
               style={{ fontSize: "14px", lineHeight: "21px", color: "#8A4B00", background: "#FFF1D6", borderRadius: "12px", padding: "12px 14px" }}
             >
-              You have only one passkey. If you lose the device it lives on, and it is not synced to another, you lose this account.
-              Add a backup below.
+              You have only one owner. If you lose the device your passkey is on, and it is not synced to another, you lose this
+              account. Add a backup below.
             </p>
           )}
 
@@ -45,7 +45,9 @@ export function Security({ v }: { v: View }) {
                       </span>
                     )}
                   </p>
-                  <p style={{ fontSize: "13px", color: "var(--sub)" }}>Added {signer.added}</p>
+                  <p style={{ fontSize: "13px", color: "var(--sub)" }}>
+                    {signer.kind} · added {signer.added}
+                  </p>
                 </div>
                 {signer.canRemove && (
                   <button type="button" className="btn btn-do" onClick={signer.remove} aria-label={`Remove ${signer.label}`}>
@@ -74,6 +76,16 @@ export function Security({ v }: { v: View }) {
               />
               <button type="button" className="btn btn-p" disabled={v.passkeyBusy} onClick={v.addBackup}>
                 Add a backup passkey
+              </button>
+            </div>
+            <div style={{ marginTop: "18px", paddingTop: "16px", borderTop: "1px solid var(--line)" }}>
+              <h3 style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", color: "var(--ink2)" }}>Or add a Stellar wallet</h3>
+              <p style={{ marginTop: "6px", fontSize: "14px", lineHeight: "21px", color: "var(--sub)" }}>
+                Use a wallet such as Varial as another owner, set to Test Net. It signs its own transactions, so it pays its own small
+                network fee, and it can sign in here without any passkey.
+              </p>
+              <button type="button" className="btn btn-s" style={{ marginTop: "12px" }} disabled={v.passkeyBusy} onClick={v.addWallet}>
+                Add my Stellar wallet
               </button>
             </div>
             {v.signerProblem && (

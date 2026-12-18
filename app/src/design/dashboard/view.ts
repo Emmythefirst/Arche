@@ -46,6 +46,7 @@ const NOTHING: Snapshot = {
   signedIn: false,
   accountKind: "app" as const,
   signers: [],
+  signingWith: null,
   passkeys: false,
   balance: 0,
   paused: false,
@@ -709,7 +710,7 @@ export function buildView(app: Dashboard) {
     // Who owns and who signs.
     accountTitle: data.ownerName && !passkeyAccount ? `${data.ownerName}’s account` : "Your account",
     accountKey: short(data.account),
-    signerText: passkeyAccount
+    signerText: passkeyAccount && data.signingWith === "passkey"
       ? "Signed in with your passkey."
       : S.wallet
         ? S.wallet === data.owner || !data.owner
@@ -775,6 +776,7 @@ export function buildView(app: Dashboard) {
     signers: data.signers.map((signer) => ({
       id: signer.credentialId,
       label: signer.label,
+      kind: signer.kind === "wallet" ? `Stellar wallet ${short(signer.address)}` : "Passkey",
       added: when(signer.createdAt, data.now),
       current: signer.current,
       canRemove: data.signers.length > 1 && !signer.current,
@@ -785,6 +787,7 @@ export function buildView(app: Dashboard) {
     backupLabel: S.backupLabel,
     setBackupLabel: (event: { target: { value: string } }) => set({ backupLabel: event.target.value }),
     addBackup: () => void app.addBackup(),
+    addWallet: () => void app.addWallet(),
     startSecurity: () => app.go("security"),
     // Live demo: the app's own showcase, not something a person's own account has.
     showLive: !passkeyAccount,

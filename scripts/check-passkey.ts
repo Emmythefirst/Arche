@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import {
   addBackupFlow,
+  addWalletBackupFlow,
   assertionXdr,
   createMandateFlow,
   endMandateFlow,
@@ -168,5 +169,29 @@ await runFlow(pauseFlow(mine, true, sponsor.publicKey(), backupOwner), sponsor);
 assert.equal(await readPaused(mine, sponsor.publicKey()), true);
 await runFlow(pauseFlow(mine, false, sponsor.publicKey(), backupOwner), sponsor);
 step("the backup removed the lost passkey: it is refused now, and the backup still works");
+
+// 6. A Stellar wallet as another owner. It signs its own transactions, under its own rule.
+const wallet = keyFromEnv("AGENT_SECRET"); // a funded Stellar account standing in for a wallet
+const bystander = keyFromEnv("MERCHANT_SECRET");
+const walletRule = await runFlow(addWalletBackupFlow(mine, "wallet", wallet.publicKey(), sponsor.publicKey(), backupOwner), sponsor);
+assert.equal(await readRuleCount(mine, sponsor.publicKey()), 2);
+step(`the passkey added a Stellar wallet as owner rule ${walletRule.ruleId}: ${walletRule.tx}`);
+
+await runFlow(pauseFlow(mine, true, wallet.publicKey(), { ruleId: walletRule.ruleId }), wallet);
+assert.equal(await readPaused(mine, sponsor.publicKey()), true);
+await runFlow(pauseFlow(mine, false, wallet.publicKey(), { ruleId: walletRule.ruleId }), wallet);
+assert.equal(await readPaused(mine, sponsor.publicKey()), false);
+step("the wallet alone paused and resumed the account");
+
+await assert.rejects(runFlow(pauseFlow(mine, true, wallet.publicKey(), { ruleId: backup.ruleId }), wallet), "the wallet is not the passkey's rule");
+await assert.rejects(runFlow(pauseFlow(mine, true, bystander.publicKey(), { ruleId: walletRule.ruleId }), bystander), "another wallet on the wallet's rule");
+await assert.rejects(runFlow(pauseFlow(mine, true, wallet.publicKey(), { ruleId: 0 }), wallet), "a rule that no longer exists");
+assert.equal(await readPaused(mine, sponsor.publicKey()), false);
+step("refused: the wallet on the passkey's rule, another wallet on the wallet's, the wallet on a removed rule");
+
+await runFlow(removeOwnerFlow(mine, backup.ruleId, wallet.publicKey(), { ruleId: walletRule.ruleId }), wallet);
+assert.equal(await readRuleCount(mine, sponsor.publicKey()), 1);
+await assert.rejects(runFlow(pauseFlow(mine, true, sponsor.publicKey(), backupOwner), sponsor));
+step("the wallet removed the passkey that held the other rule: the passkey is refused now");
 
 console.log("All passkey checks passed.");

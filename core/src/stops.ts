@@ -3,7 +3,7 @@ import { freeze, pause, unfreeze, unpause } from "./calls.ts";
 import type { Deployment } from "./deployments.ts";
 import { read } from "./invoke.ts";
 import { ownerCall } from "./owner.ts";
-import type { OwnerAuthorizer } from "./owner.ts";
+import type { OwnerAuthority } from "./owner.ts";
 import { externalSigner } from "./smart-account.ts";
 
 export async function readPaused(deployment: Deployment, reader: string): Promise<boolean> {
@@ -17,7 +17,7 @@ export async function readFrozen(deployment: Deployment, agentPublicKey: Uint8Ar
   return (await read(reader, { contract: account.id, method: "is_frozen", args: [signer] })) as boolean;
 }
 
-export function pauseFlow(deployment: Deployment, paused: boolean, owner: string, authorizer?: OwnerAuthorizer) {
+export function pauseFlow(deployment: Deployment, paused: boolean, owner: string, authorizer?: OwnerAuthority) {
   const account = deployment.contracts.account.id;
   return ownerCall(account, owner, paused ? pause(account) : unpause(account), authorizer);
 }
@@ -27,7 +27,7 @@ export function freezeFlow(
   agentPublicKey: Uint8Array,
   frozen: boolean,
   owner: string,
-  authorizer?: OwnerAuthorizer,
+  authorizer?: OwnerAuthority,
 ) {
   const { account, ed25519Verifier } = deployment.contracts;
   const change = frozen ? freeze : unfreeze;

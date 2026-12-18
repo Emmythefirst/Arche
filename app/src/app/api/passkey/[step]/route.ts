@@ -88,7 +88,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ste
       // Any passkey on an account signs in: the first, or a backup.
       const credentialId = Buffer.from(bytes(body.credentialId)).toString("base64url");
       const signer = store().signerByCredential(credentialId);
-      if (!signer) return fail("No Arche account uses this passkey", 404);
+      if (!signer || signer.kind !== "passkey") return fail("No Arche account uses this passkey", 404);
       verifyAssertion(input, new Uint8Array(Buffer.from(signer.publicKey, "hex")), { rpId: rpId(), origins: origins(), challenge });
       return signedIn(signer.account, credentialId);
     }

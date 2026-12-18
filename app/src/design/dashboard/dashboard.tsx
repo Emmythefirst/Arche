@@ -6,10 +6,10 @@
  */
 import { Component } from "react";
 import { createAccountWithPasskey, makeBackupPasskey, signInWithPasskey } from "@/lib/passkey";
-import { connectWallet, forgetWallet, ownerAction, signOut, walletRemembered } from "@/lib/wallet";
+import { connectWallet, forgetWallet, ownerAction, signOut, walletAddress, walletRemembered } from "@/lib/wallet";
 import type { Reply } from "@/lib/wallet";
 import type { Snapshot } from "@/lib/snapshot";
-import { Welcome } from "../welcome/welcome";
+import { Loading, Welcome } from "../welcome/welcome";
 import { Shell } from "./markup/shell";
 import { SCREEN_PATHS, screenAt } from "./screens";
 import type { Screen } from "./screens";
@@ -18,8 +18,17 @@ import { buildView } from "./view";
 
 export type { Screen } from "./screens";
 
+/** Who is asking, known before the account has loaded. */
+export interface Me {
+  passkeys: boolean;
+  accountKind: "passkey" | "app";
+  signedIn: boolean;
+  demo: boolean;
+}
+
 export interface State {
   data: Snapshot | null;
+  me: Me | null;
   error: string;
   screen: Screen;
   cur: "usd" | "ngn";
@@ -81,6 +90,7 @@ export const emptyForm = (): State["cf"] => ({ name: "", budget: 5, max: 1, dur:
 export default class Dashboard extends Component<{ screen?: Screen }, State> {
   state: State = {
     data: null,
+    me: null,
     error: "",
     screen: this.props.screen ?? "overview",
     cur: "usd",
@@ -131,6 +141,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
 
   componentDidMount() {
     this.alive = true;
+    void this.loadMe();
     this.setState({ dismissed: JSON.parse(localStorage.getItem(DISMISSED) ?? "[]") as string[] });
     // Someone who connected a wallet before, or who chose to look around, goes straight in.
     if (walletRemembered() || sessionStorage.getItem(LOOK) === "1") this.setState({ look: true });
@@ -194,6 +205,16 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
       if (this.alive) this.timers.poll = setTimeout(this.poll, POLL_MS);
     }
   };
+
+  /** Who is asking. Quick, so the welcome screen (or the app) is chosen before the account has loaded. */
+  async loadMe() {
+    try {
+      const response = await fetch("/api/me", { cache: "no-store" });
+      if (response.ok && this.alive) this.setState({ me: (await response.json()) as Me });
+    } catch {
+      // The account's own load decides, a little later.
+    }
+  }
 
   async refresh() {
     try {
@@ -283,7 +304,12 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   connect = async () => {
     this.setState({ signerProblem: "" });
     try {
-      this.setState({ wallet: await connectWallet() });
+      const address = await connectWallet();
+      // A wallet that owns someone's account signs in to it: the page must show that account, not the one before.
+      const switching = !(this.state.data?.signedIn || this.state.data?.accountKind === "passkey");
+      this.setState({ wallet: address });
+      if (switching) this.setState({ data: null });
+      void this.refresh();
     } catch (error) {
       forgetWallet();
       this.setState({ signerProblem: (error as Error).message });
@@ -298,8 +324,9 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
 
   /** The wallet if one is connected, otherwise the server in demo mode. */
   private signer(): string | null {
-    // Someone signed in with a passkey approves with it, whatever else is connected.
-    if (this.state.data?.accountKind === "passkey") return "passkey";
+    // On a person's account, whichever owner signed in approves: their passkey, or their wallet.
+    const { data } = this.state;
+    if (data?.accountKind === "passkey") return data.signingWith === "wallet" ? this.state.wallet : "passkey";
     return this.state.wallet ?? (this.state.data?.demo ? "demo" : null);
   }
 
@@ -311,7 +338,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     try {
       const result = how === "create" ? await createAccountWithPasskey() : await signInWithPasskey();
       // Another account's screens must not linger while this one loads.
-      this.setState({ data: null });
+      this.setState({ data: null, me: null });
       await this.refresh();
       const funded = "funded" in result && result.funded;
       this.say(
@@ -321,6 +348,24 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
       );
     } catch (error) {
       this.setState({ signerProblem: (error as Error).message });
+    } finally {
+      this.setState({ passkeyBusy: false });
+    }
+  }
+
+  /** Adds the person's Stellar wallet as another owner, approved by the owner signed in now. */
+  async addWallet() {
+    if (this.state.passkeyBusy) return;
+    this.setState({ passkeyBusy: true, signerProblem: "" });
+    try {
+      const address = await walletAddress();
+      const label = this.state.backupLabel.trim() || "Stellar wallet";
+      if (await this.act("add-wallet-backup", { address, label }, "Wallet added. It can now sign in and approve on its own.")) {
+        this.setState({ backupLabel: "" });
+      }
+    } catch (error) {
+      this.setState({ signerProblem: (error as Error).message });
+      this.say((error as Error).message);
     } finally {
       this.setState({ passkeyBusy: false });
     }
@@ -357,7 +402,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
 
   async signOutPasskey() {
     await signOut();
-    this.setState({ data: null, tab: "active", sel: null, screen: "overview" });
+    this.setState({ data: null, me: null, tab: "active", sel: null, screen: "overview" });
+    void this.loadMe();
     await this.refresh();
   }
 
@@ -445,8 +491,10 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
    * rather than dropped into the app's own example account.
    */
   private welcoming(): boolean {
-    const { data, wallet, look } = this.state;
-    return !!data && data.passkeys && data.accountKind === "app" && !data.demo && !data.signedIn && !wallet && !look;
+    const { data, me, wallet, look } = this.state;
+    // The account's own answer wins once it has loaded; until then the quick one does.
+    const who = data ?? me;
+    return !!who && who.passkeys && who.accountKind === "app" && !who.demo && !who.signedIn && !wallet && !look;
   }
 
   render() {
@@ -467,8 +515,11 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
             wallet={this.useWallet}
             look={this.lookAround}
           />
-        ) : (
+        ) : this.state.data ? (
           <Shell v={buildView(this)} />
+        ) : (
+          // Not the app's empty shell: it would flash before the welcome, or before the real numbers.
+          <Loading message={this.state.error || (this.state.me ? "Reading your account from testnet…" : "")} />
         )}
       </>
     );

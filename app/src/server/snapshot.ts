@@ -203,11 +203,14 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
           .signersOf(account)
           .map((signer) => ({
             credentialId: signer.credentialId,
+            kind: signer.kind,
+            address: signer.kind === "wallet" ? signer.publicKey : "",
             label: signer.label,
             createdAt: signer.createdAt,
             current: signer.credentialId === passkeySigner(request)?.credentialId,
           }))
       : [],
+    signingWith: person ? (passkeySigner(request)?.kind ?? null) : null,
     assistant: assistant ? assistantInfo(assistant, account) : null,
     proposals: store()
       .proposals(account)

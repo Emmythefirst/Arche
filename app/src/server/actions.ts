@@ -1,6 +1,7 @@
 import "server-only";
 import {
   addBackupFlow,
+  addWalletBackupFlow,
   createApprovalFlow,
   createMandateFlow,
   endMandateFlow,
@@ -12,7 +13,7 @@ import {
   removeOwnerFlow,
   toStroops,
 } from "@arche/core";
-import type { Deployment, OwnerAuthorizer, OwnerFlow } from "@arche/core";
+import type { Deployment, OwnerAuthority, OwnerFlow } from "@arche/core";
 import { purchase } from "@arche/backend/purchase";
 import { requestState } from "@arche/backend/requests";
 import { addressFromEnv, store } from "./context";
@@ -85,7 +86,7 @@ interface Terms {
 }
 
 /** Adds a mandate to the account and records what it is for. */
-function addMandate(terms: Terms, deployment: Deployment, owner: string, authorizer?: OwnerAuthorizer): Action {
+function addMandate(terms: Terms, deployment: Deployment, owner: string, authorizer?: OwnerAuthority): Action {
   const { task, name, agent, budget, maxPayment, durationLedgers, recipients } = terms;
   return {
     flow: createMandateFlow(
@@ -115,7 +116,7 @@ function createMandate(
   params: Record<string, unknown>,
   deployment: Deployment,
   owner: string,
-  authorizer?: OwnerAuthorizer,
+  authorizer?: OwnerAuthority,
 ): Action {
   const task = text(params.task, "Task", 200);
   const name = params.name ? text(params.name, "Name", 20) : ruleName(task);
@@ -138,7 +139,7 @@ function approveProposal(
   params: Record<string, unknown>,
   deployment: Deployment,
   owner: string,
-  authorizer?: OwnerAuthorizer,
+  authorizer?: OwnerAuthority,
 ): Action {
   const account = deployment.contracts.account.id;
   const proposal = store()
@@ -164,7 +165,7 @@ function approveRequest(
   params: Record<string, unknown>,
   deployment: Deployment,
   owner: string,
-  authorizer?: OwnerAuthorizer,
+  authorizer?: OwnerAuthority,
 ): Action {
   const account = deployment.contracts.account.id;
   const request = store().request(String(params.id));
@@ -230,8 +231,8 @@ function approveRequest(
 const MAX_PASSKEYS = 5;
 
 /** Adds a second passkey as an owner. The registration was checked before this was called. */
-function addBackup(params: Record<string, unknown>, deployment: Deployment, owner: string, authorizer?: OwnerAuthorizer): Action {
-  if (!authorizer) throw new BadRequest("A passkey is added with a passkey");
+function addBackup(params: Record<string, unknown>, deployment: Deployment, owner: string, authorizer?: OwnerAuthority): Action {
+  if (!authorizer) throw new BadRequest("Backup owners are for accounts made with a passkey");
   const account = deployment.contracts.account.id;
   const credentialId = String(params.credentialId ?? "");
   const publicKey = String(params.publicKey ?? "");
@@ -242,19 +243,36 @@ function addBackup(params: Record<string, unknown>, deployment: Deployment, owne
     flow: addBackupFlow(deployment, "backup", new Uint8Array(Buffer.from(publicKey, "hex")), owner, authorizer),
     done: (result) => {
       const { ruleId } = result as { ruleId: number };
-      store().addSigner({ credentialId, account, publicKey, ruleId, label, createdAt: now() });
+      store().addSigner({ credentialId, account, kind: "passkey", publicKey, ruleId, label, createdAt: now() });
     },
   };
 }
 
-/** Removes one of an account's passkeys, as long as another remains. */
-function removeSigner(params: Record<string, unknown>, deployment: Deployment, owner: string, authorizer?: OwnerAuthorizer): Action {
-  if (!authorizer) throw new BadRequest("A passkey is removed with a passkey");
+/** Adds a Stellar wallet as another owner. It signs its own transactions, so it pays its own fees. */
+function addWalletBackup(params: Record<string, unknown>, deployment: Deployment, owner: string, authorizer?: OwnerAuthority): Action {
+  if (!authorizer) throw new BadRequest("Backup owners are for accounts made with a passkey");
+  const account = deployment.contracts.account.id;
+  const wallet = address(params.address, "Wallet", "account");
+  const label = typeof params.label === "string" && params.label.trim() ? params.label.trim().slice(0, 30) : "Stellar wallet";
+  if (store().signersOf(account).length >= MAX_PASSKEYS) throw new BadRequest(`An account can have at most ${MAX_PASSKEYS} owners`);
+  if (store().signerByCredential(`wallet:${wallet}`)) throw new BadRequest("That wallet already owns an account");
+  return {
+    flow: addWalletBackupFlow(deployment, "wallet", wallet, owner, authorizer),
+    done: (result) => {
+      const { ruleId } = result as { ruleId: number };
+      store().addSigner({ credentialId: `wallet:${wallet}`, account, kind: "wallet", publicKey: wallet, ruleId, label, createdAt: now() });
+    },
+  };
+}
+
+/** Removes one of an account's owners, as long as another remains. */
+function removeSigner(params: Record<string, unknown>, deployment: Deployment, owner: string, authorizer?: OwnerAuthority): Action {
+  if (!authorizer) throw new BadRequest("Owners can only be removed from accounts made with a passkey");
   const account = deployment.contracts.account.id;
   const signers = store().signersOf(account);
   const target = signers.find((signer) => signer.credentialId === String(params.credentialId));
-  if (!target) throw new BadRequest("Unknown passkey");
-  if (signers.length < 2) throw new BadRequest("Add another passkey first: an account must keep one");
+  if (!target) throw new BadRequest("Unknown owner");
+  if (signers.length < 2) throw new BadRequest("Add another owner first: an account must keep one");
   return {
     flow: removeOwnerFlow(deployment, target.ruleId, owner, authorizer),
     done: () => store().removeSigner(target.credentialId),
@@ -329,7 +347,7 @@ export function prepareAction(
   params: Record<string, unknown>,
   deployment: Deployment,
   owner: string,
-  authorizer?: OwnerAuthorizer,
+  authorizer?: OwnerAuthority,
 ): Action {
   switch (type) {
     case "create-mandate":
@@ -340,6 +358,8 @@ export function prepareAction(
       return approveProposal(params, deployment, owner, authorizer);
     case "add-backup":
       return addBackup(params, deployment, owner, authorizer);
+    case "add-wallet-backup":
+      return addWalletBackup(params, deployment, owner, authorizer);
     case "remove-signer":
       return removeSigner(params, deployment, owner, authorizer);
     case "end-mandate": {
