@@ -81,6 +81,8 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS account_signers (
     credentialId TEXT PRIMARY KEY, account TEXT NOT NULL, publicKey TEXT NOT NULL,
     ruleId INTEGER NOT NULL, label TEXT NOT NULL, createdAt TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'passkey');
+  CREATE TABLE IF NOT EXISTS withdrawals (
+    txHash TEXT PRIMARY KEY, account TEXT NOT NULL, recipient TEXT NOT NULL, amount TEXT NOT NULL, at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS proposals (
     id TEXT PRIMARY KEY, account TEXT NOT NULL, agent TEXT NOT NULL, proposedBy TEXT NOT NULL, task TEXT NOT NULL,
     budget TEXT NOT NULL, maxPayment TEXT NOT NULL, durationLedgers INTEGER NOT NULL, recipients TEXT NOT NULL,
@@ -125,6 +127,15 @@ export interface AccountRecord {
   /** A ledger from just before it was created, where reading its payments can start. */
   ledger: number;
   createdAt: string;
+}
+
+/** Money the owner sent out of an account. Not an agent's payment, so it is kept out of receipts. */
+export interface Withdrawal {
+  txHash: string;
+  account: string;
+  recipient: string;
+  amount: bigint;
+  at: string;
 }
 
 /** An owner of an account besides the first: a passkey or a Stellar wallet, and the owner rule it holds. */
@@ -347,6 +358,19 @@ export class Store {
 
   accountByCredential(credentialId: string): AccountRecord | undefined {
     return this.#all("SELECT * FROM accounts WHERE credentialId = ?", credentialId)[0] as unknown as AccountRecord | undefined;
+  }
+
+  addWithdrawal(withdrawal: Withdrawal): void {
+    this.#db
+      .prepare("INSERT OR IGNORE INTO withdrawals VALUES (?, ?, ?, ?, ?)")
+      .run(withdrawal.txHash, withdrawal.account, withdrawal.recipient, withdrawal.amount.toString(), withdrawal.at);
+  }
+
+  /** The newest first. */
+  withdrawals(account: string): Withdrawal[] {
+    return this.#all("SELECT * FROM withdrawals WHERE account = ? ORDER BY at DESC", account).map(
+      (row) => ({ ...row, amount: BigInt(row.amount as string) }) as unknown as Withdrawal,
+    );
   }
 
   addSigner(signer: SignerRecord): void {

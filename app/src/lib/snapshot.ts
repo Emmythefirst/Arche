@@ -175,6 +175,10 @@ export interface Snapshot {
   proposals: ProposalInfo[];
   /** The owners of a passkey account (passkeys and wallets); empty for any other account. */
   signers: SignerInfo[];
+  /** Money the owner sent out, newest first. */
+  withdrawals: { txHash: string; to: string; amount: number; at: string }[];
+  /** The sponsor can give this account more test money (testnet). */
+  testMoney: boolean;
   /** What signs for this browser's session on a person's account. */
   signingWith: "passkey" | "wallet" | null;
 }

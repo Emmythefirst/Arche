@@ -6,6 +6,7 @@ import { Activity } from "./activity";
 import { Approvals } from "./approvals";
 import { Agents } from "./agents";
 import { DryRun } from "./dry-run";
+import { Money } from "./money";
 import { Security } from "./security";
 import { CreateMandate } from "./create-mandate";
 import { PauseDialog } from "./pause-dialog";
@@ -195,6 +196,22 @@ export function Shell({ v }: { v: View }) {
               </svg>
               Dry run
             </button>
+            <button type="button" className={`nav ${v.onMoney}`} onClick={v.goMoney} aria-current={v.curMoney}>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3.500 6.500h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2ZM3.500 6.500l9-3v3M13.500 11.500h.01" />
+              </svg>
+              Money
+            </button>
             {v.showSecurity && (
               <button type="button" className={`nav ${v.onSec}`} onClick={v.goSec} aria-current={v.curSec}>
                 <svg
@@ -349,6 +366,7 @@ export function Shell({ v }: { v: View }) {
             {/* DRY RUN */}
             {v.isDry && <DryRun v={v} />}
             {/* SECURITY */}
+            {v.isMoney && <Money v={v} />}
             {v.isSec && <Security v={v} />}
           </main>
         </div>

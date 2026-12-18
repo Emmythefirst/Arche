@@ -12,6 +12,7 @@ import {
   publicKeyBytes,
   removeOwnerFlow,
   toStroops,
+  withdrawFlow,
 } from "@arche/core";
 import type { Deployment, OwnerAuthority, OwnerFlow } from "@arche/core";
 import { purchase } from "@arche/backend/purchase";
@@ -248,6 +249,18 @@ function addBackup(params: Record<string, unknown>, deployment: Deployment, owne
   };
 }
 
+/** Sends money out of the account to any address. Only an owner can; an agent's mandates cannot. */
+function withdraw(params: Record<string, unknown>, deployment: Deployment, owner: string, authorizer?: OwnerAuthority): Action {
+  const account = deployment.contracts.account.id;
+  const to = address(params.to, "Address");
+  if (to === account) throw new BadRequest("That is this account's own address");
+  const sent = amount(params.amount, "Amount");
+  return {
+    flow: withdrawFlow(deployment, to, sent, owner, authorizer),
+    done: (result) => store().addWithdrawal({ txHash: (result as { hash: string }).hash, account, recipient: to, amount: sent, at: now() }),
+  };
+}
+
 /** Adds a Stellar wallet as another owner. It signs its own transactions, so it pays its own fees. */
 function addWalletBackup(params: Record<string, unknown>, deployment: Deployment, owner: string, authorizer?: OwnerAuthority): Action {
   if (!authorizer) throw new BadRequest("Backup owners are for accounts made with a passkey");
@@ -358,6 +371,8 @@ export function prepareAction(
       return approveProposal(params, deployment, owner, authorizer);
     case "add-backup":
       return addBackup(params, deployment, owner, authorizer);
+    case "withdraw":
+      return withdraw(params, deployment, owner, authorizer);
     case "add-wallet-backup":
       return addWalletBackup(params, deployment, owner, authorizer);
     case "remove-signer":

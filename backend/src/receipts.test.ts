@@ -145,3 +145,24 @@ test("amounts are exact", () => {
   assert.equal(usd(6_000_000n), "$0.60");
   assert.equal(usd(12_345_000_000n), "$1,234.50");
 });
+
+test("money the owner sent out is not shown as something an agent paid", () => {
+  const store = setup();
+  onChain(store, { txHash: "agent-payment" });
+  // The same kind of transfer event, but made by the owner (rule 0), and recorded as a withdrawal.
+  onChain(store, { txHash: "owner-sends", ruleId: 0, recipient: STRANGER, amount: 2_000_000n });
+  store.addWithdrawal({ txHash: "owner-sends", account: ACCOUNT, recipient: STRANGER, amount: 2_000_000n, at: "2026-12-17T10:00:00Z" });
+
+  const receipts = buildReceipts(store, registry, ACCOUNT);
+  assert.deepEqual(receipts.map((receipt) => receipt.txHash), ["agent-payment"]);
+  assert.deepEqual(store.withdrawals(ACCOUNT).map((w) => [w.txHash, w.amount]), [["owner-sends", 2_000_000n]]);
+  assert.deepEqual(store.withdrawals("COTHER"), []);
+});
+
+test("withdrawals are listed newest first, and recording one twice keeps one", () => {
+  const store = new Store(":memory:");
+  store.addWithdrawal({ txHash: "a", account: ACCOUNT, recipient: STRANGER, amount: 1n, at: "2026-12-17T10:00:00Z" });
+  store.addWithdrawal({ txHash: "b", account: ACCOUNT, recipient: STRANGER, amount: 2n, at: "2026-12-17T11:00:00Z" });
+  store.addWithdrawal({ txHash: "b", account: ACCOUNT, recipient: STRANGER, amount: 2n, at: "2026-12-17T11:00:00Z" });
+  assert.deepEqual(store.withdrawals(ACCOUNT).map((w) => w.txHash), ["b", "a"]);
+});

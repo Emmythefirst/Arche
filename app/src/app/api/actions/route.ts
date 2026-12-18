@@ -175,6 +175,8 @@ export async function POST(request: Request): Promise<Response> {
       return reply(await run.next());
     }
 
+    // A passkey request with no passkey session behind it is someone who has not signed in.
+    if (body.signer === "passkey") return fail("Sign in to do this", 401);
     const demo = body.signer === "demo";
     if (demo && !demoAllowed(current, request)) return fail("Demo mode is not available here", 403);
     const owner = scoped.contracts.account.owner;

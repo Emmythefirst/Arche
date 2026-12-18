@@ -45,6 +45,12 @@ export interface State {
   signingC: boolean;
   /** A passkey is being made or used to sign in. */
   passkeyBusy: boolean;
+  /** The send-money form, and whether it is waiting for a confirmation. */
+  sendTo: string;
+  sendAmount: string;
+  confirmSend: boolean;
+  sendingMoney: boolean;
+  gettingMoney: boolean;
   /** What to call the passkey about to be added. */
   backupLabel: string;
   /** The visitor chose to look around the example account instead of signing in. */
@@ -108,6 +114,11 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     passkeyBusy: false,
     look: false,
     backupLabel: "",
+    sendTo: "",
+    sendAmount: "",
+    confirmSend: false,
+    sendingMoney: false,
+    gettingMoney: false,
     changing: null,
     connectTab: "claude",
     tokenName: "",
@@ -350,6 +361,36 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
       this.setState({ signerProblem: (error as Error).message });
     } finally {
       this.setState({ passkeyBusy: false });
+    }
+  }
+
+  /** Sends money out of the account, approved by whoever owns it. */
+  async sendMoney() {
+    if (this.state.sendingMoney) return;
+    this.setState({ sendingMoney: true });
+    const sent = await this.act(
+      "withdraw",
+      { to: this.state.sendTo.trim(), amount: this.state.sendAmount.trim() },
+      "Sent. It can take a few seconds to show in your balance.",
+    );
+    this.setState({ sendingMoney: false });
+    if (sent) this.setState({ sendTo: "", sendAmount: "", confirmSend: false });
+  }
+
+  /** A little more test money from the faucet. */
+  async moreTestMoney() {
+    if (this.state.gettingMoney) return;
+    this.setState({ gettingMoney: true });
+    try {
+      const response = await fetch("/api/faucet", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      const body = (await response.json()) as { amount?: number; error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not get test money");
+      await this.refresh();
+      this.say(`Added $${(body.amount ?? 0).toFixed(2)} of test money.`);
+    } catch (error) {
+      this.say((error as Error).message);
+    } finally {
+      this.setState({ gettingMoney: false });
     }
   }
 

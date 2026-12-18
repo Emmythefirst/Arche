@@ -4,6 +4,7 @@ export * from "./mandate.ts";
 export * from "./owner.ts";
 export * from "./passkey.ts";
 export * from "./signers.ts";
+export * from "./withdraw.ts";
 export * from "./network.ts";
 export * from "./smart-account.ts";
 export * from "./deploy.ts";

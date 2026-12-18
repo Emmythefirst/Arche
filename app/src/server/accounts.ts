@@ -27,15 +27,19 @@ export const passkeysAvailable = (current: Deployment | undefined): boolean =>
 export const rpId = (): string => process.env.ARCHE_RP_ID?.trim() || new URL(publicUrl()).hostname;
 export const origins = (): string[] => [new URL(publicUrl()).origin];
 
-const shared = globalThis as unknown as { archePasskey?: { challenges: Challenges; signups: RateLimit } };
+const shared = globalThis as unknown as { archePasskey?: { challenges: Challenges; signups: RateLimit; faucet: RateLimit } };
 const state = () =>
   (shared.archePasskey ??= {
     challenges: new Challenges(),
     // Three accounts an hour from one address, a hundred a day from everywhere.
     signups: new RateLimit(3, 100, 3_600_000),
+    // More test money: once a day for each account, and 200 a day from everywhere.
+    faucet: new RateLimit(1, 200, 24 * 3_600_000),
   });
 export const challenges = (): Challenges => state().challenges;
 export const mayCreateAccount = (who: string): boolean => state().signups.allow(who, Date.now());
+export const mayGetTestMoney = (account: string): boolean => state().faucet.allow(account, Date.now());
+export const returnTestMoneySlot = (account: string): void => state().faucet.refund(account);
 
 /** Test USDC a new account starts with. */
 const STARTING_USDC = () => toStroops(process.env.ARCHE_FAUCET_USDC?.trim() || "5");
@@ -67,4 +71,13 @@ export async function createAccount(
     console.error("Could not give the new account its test USDC:", error);
   }
   return { id: created.id, ledger, funded };
+}
+
+/** Sends test USDC from the sponsor to an account. Returns how much, or undefined if the sponsor has none to give. */
+export async function giveTestMoney(current: Deployment, account: string): Promise<bigint | undefined> {
+  const sponsor = sponsorKey()!;
+  const amount = STARTING_USDC();
+  if ((await usdcHeld(current, sponsor.publicKey(), sponsor.publicKey())) < amount) return undefined;
+  await invoke(transfer(current.usdc, sponsor.publicKey(), account, amount), { source: sponsor });
+  return amount;
 }

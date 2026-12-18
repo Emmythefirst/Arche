@@ -26,3 +26,12 @@ test("a refused attempt does not count against the key", () => {
   for (let i = 0; i < 20; i++) assert.equal(limit.allow("a", 1), false);
   assert.equal(limit.allow("a", HOUR + 1), true);
 });
+
+test("a slot can be given back when the thing it was for did not happen", () => {
+  const limit = new RateLimit(1, 10, HOUR);
+  assert.equal(limit.allow("a", 0), true);
+  assert.equal(limit.allow("a", 1), false);
+  limit.refund("a");
+  assert.equal(limit.allow("a", 2), true, "it can try again");
+  assert.equal(limit.allow("a", 3), false);
+});

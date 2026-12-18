@@ -114,7 +114,9 @@ export function buildReceipts(
 ): Receipt[] {
   const rules = new Map(store.rules(account).map((rule) => [rule.ruleId, rule]));
   const attempts = store.attempts(account);
-  const payments = store.payments(account);
+  // Money the owner sent out is not something an agent paid.
+  const withdrawn = new Set(store.withdrawals(account).map((withdrawal) => withdrawal.txHash));
+  const payments = store.payments(account).filter((payment) => !withdrawn.has(payment.txHash));
   const reported = new Map(attempts.flatMap((attempt) => (attempt.txHash ? [[attempt.txHash, attempt]] : [])));
   const confirmed = new Set(payments.map((payment) => payment.txHash));
 

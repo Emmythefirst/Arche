@@ -220,3 +220,9 @@ A wallet that owns an account signs in with the same SEP-10 challenge as the app
 ## 2026-12-19: the page decides what to show before the account has loaded
 
 Loading an account reads testnet and takes seconds, and the app's empty shell used to show meanwhile, then give way to the welcome screen. A quick answer to "who is asking" (`/api/me`, no chain reads) now decides first, and until an account has loaded the page shows only a plain loading screen, never the dashboard. A recording of every paint on a first visit checks that.
+
+## 2026-12-19: money in and out of a passkey account
+
+A passkey account is a contract, so people put money in by sending USDC to its `C...` address, and get a little test money from a faucet (the sponsor key, once a day per account, the amount is `ARCHE_FAUCET_USDC`; a failed attempt gives the day's slot back). Money goes out as an owner action: a plain USDC `transfer` from the account, approved by whichever owner rule is signing (a passkey, or a wallet signing the transaction itself). No contract changed: the account already lets an owner call the token.
+
+Payments out are recorded in their own table and left out of the receipts the agents see, because they are not agent payments and do not belong in Activity or budgets. The page checks the address and amount before asking anything of the passkey, and asks to confirm, because a payment on a blockchain cannot be taken back. The token's refusal for an address with no USDC set up (contract error 13) is turned into a plain sentence. An anonymous request that claims to be a passkey now gets "sign in" (401) instead of a misleading 403.

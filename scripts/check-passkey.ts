@@ -27,6 +27,9 @@ import {
   requireDeployment,
   runFlow,
   toStroops,
+  topUp,
+  usdcHeld,
+  withdrawFlow,
 } from "@arche/core";
 import type { Deployment, OwnerAuthorizer, PasskeyAssertion } from "@arche/core";
 import { readRule, readRuleCount } from "@arche/core";
@@ -193,5 +196,32 @@ await runFlow(removeOwnerFlow(mine, backup.ruleId, wallet.publicKey(), { ruleId:
 assert.equal(await readRuleCount(mine, sponsor.publicKey()), 1);
 await assert.rejects(runFlow(pauseFlow(mine, true, sponsor.publicKey(), backupOwner), sponsor));
 step("the wallet removed the passkey that held the other rule: the passkey is refused now");
+
+// 7. Sending money out. The account has no USDC yet, so the sponsor gives it some.
+await topUp(mine, sponsor, toStroops("3"));
+const held = (who: string) => usdcHeld(mine, who, sponsor.publicKey());
+const account = mine.contracts.account.id;
+const shop = keyFromEnv("MERCHANT_SECRET").publicKey(); // has a USDC trustline
+assert.equal(await held(account), toStroops("3"));
+
+// The wallet is the account's only owner now, on its own rule, and sends money out.
+const before = await held(shop);
+const sent = await runFlow(withdrawFlow(mine, shop, toStroops("1.25"), wallet.publicKey(), { ruleId: walletRule.ruleId }), wallet);
+assert.equal(await held(account), toStroops("1.75"));
+assert.equal((await held(shop)) - before, toStroops("1.25"));
+step(`the wallet owner sent 1.25 USDC out of the account: ${sent.hash}`);
+
+// More than the account holds, and a destination that cannot hold USDC, are refused and change nothing.
+await assert.rejects(runFlow(withdrawFlow(mine, shop, toStroops("50"), wallet.publicKey(), { ruleId: walletRule.ruleId }), wallet));
+await assert.rejects(runFlow(withdrawFlow(mine, Keypair.random().publicKey(), toStroops("1"), wallet.publicKey(), { ruleId: walletRule.ruleId }), wallet));
+assert.equal(await held(account), toStroops("1.75"));
+step("refused: more than it holds, and an address that cannot hold USDC");
+
+// A passkey owner sends out too: the wallet adds one back, and the sponsor pays the fee.
+const returning = device();
+const added = await runFlow(addBackupFlow(mine, "second", returning.point, wallet.publicKey(), { ruleId: walletRule.ruleId }), wallet);
+const viaPasskey = await runFlow(withdrawFlow(mine, shop, toStroops("0.25"), sponsor.publicKey(), { ...authorizerFor(returning), ruleId: added.ruleId }), sponsor);
+assert.equal(await held(account), toStroops("1.5"));
+step(`a passkey owner sent 0.25 USDC out, with the sponsor paying the fee: ${viaPasskey.hash}`);
 
 console.log("All passkey checks passed.");

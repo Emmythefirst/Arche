@@ -31,6 +31,7 @@ const SCREENS: Record<Screen, string> = {
   approvals: "Approvals",
   agents: "Agents",
   dryrun: "Dry run",
+  money: "Money",
   security: "Security",
 };
 const EXPLORER = "https://stellar.expert/explorer/testnet";
@@ -46,6 +47,8 @@ const NOTHING: Snapshot = {
   signedIn: false,
   accountKind: "app" as const,
   signers: [],
+  withdrawals: [],
+  testMoney: false,
   signingWith: null,
   passkeys: false,
   balance: 0,
@@ -568,6 +571,17 @@ export function buildView(app: Dashboard) {
       ? "Pick at least one service."
       : "";
   const form = (change: Partial<State["cf"]>) => set({ cf: { ...cf, ...change } });
+  // Sending money out: checked here so the person is told before anything is asked of their passkey.
+  const sendAmountValue = Number.parseFloat(S.sendAmount);
+  const sendAddressOk = /^[GC][A-Z2-7]{55}$/.test(S.sendTo.trim());
+  const sendProblem = () => {
+    if (S.sendTo.trim() && !sendAddressOk) return "That does not look like a Stellar address: 56 letters and digits starting with G or C.";
+    if (S.sendTo.trim() === data.account) return "That is this account’s own address.";
+    if (S.sendAmount.trim() && !(sendAmountValue > 0)) return "Enter an amount above zero, for example 1.50.";
+    if (sendAmountValue > data.balance) return `Your account holds ${dollars(data.balance)}, which is less than that.`;
+    return "";
+  };
+  const sendReady = () => sendAddressOk && sendAmountValue > 0 && !sendProblem();
   const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
   /** Opens the dialog with the selected mandate's terms, to replace it. */
   const startChange = () => {
@@ -676,6 +690,7 @@ export function buildView(app: Dashboard) {
     onAg: on("agents"),
     onDry: on("dryrun"),
     onSec: on("security"),
+    onMoney: on("money"),
     curOv: current("overview"),
     curMan: current("mandates"),
     curAct: current("activity"),
@@ -683,6 +698,7 @@ export function buildView(app: Dashboard) {
     curAg: current("agents"),
     curDry: current("dryrun"),
     curSec: current("security"),
+    curMoney: current("money"),
     goOv: () => app.go("overview"),
     goMan: () => app.go("mandates"),
     goAct: () => app.go("activity"),
@@ -690,6 +706,7 @@ export function buildView(app: Dashboard) {
     goAg: () => app.go("agents"),
     goDry: () => app.go("dryrun"),
     goSec: () => app.go("security"),
+    goMoney: () => app.go("money"),
     navY: index * 38,
     isOv: S.screen === "overview",
     isMan: S.screen === "mandates",
@@ -698,6 +715,7 @@ export function buildView(app: Dashboard) {
     isAg: S.screen === "agents",
     isDry: S.screen === "dryrun",
     isSec: S.screen === "security",
+    isMoney: S.screen === "money",
     screenTitle: SCREENS[S.screen],
     notice: S.error || (S.data ? "" : "Reading your account from testnet…"),
     rateNote:
@@ -771,6 +789,32 @@ export function buildView(app: Dashboard) {
     recent: data.receipts.slice(0, 5).map(receiptView),
     noRecent: S.data !== null && data.receipts.length === 0,
 
+    // Money: adding to the account and sending out of it.
+    moneyAddress: data.account,
+    copyAddress: () => copy(data.account, "Address copied."),
+    testMoney: data.testMoney,
+    gettingMoney: S.gettingMoney,
+    getTestMoney: () => void app.moreTestMoney(),
+    sendTo: S.sendTo,
+    setSendTo: (event: { target: { value: string } }) => set({ sendTo: event.target.value, confirmSend: false }),
+    sendAmount: S.sendAmount,
+    setSendAmount: (event: { target: { value: string } }) => set({ sendAmount: event.target.value, confirmSend: false }),
+    sendAll: () => set({ sendAmount: (Math.floor(data.balance * 100) / 100).toFixed(2), confirmSend: false }),
+    sendProblem: sendProblem(),
+    canSend: sendReady(),
+    confirmSend: S.confirmSend && sendReady(),
+    confirmSendText: `Send ${dollars(Number.parseFloat(S.sendAmount) || 0)} to ${short(S.sendTo.trim())}? This cannot be undone.`,
+    askSend: () => set({ confirmSend: true }),
+    cancelSend: () => set({ confirmSend: false }),
+    sendGo: () => void app.sendMoney(),
+    sendingMoney: S.sendingMoney,
+    sends: data.withdrawals.map((sent) => ({
+      id: sent.txHash,
+      to: short(sent.to),
+      amountT: dollars(sent.amount),
+      at: when(sent.at, data.now),
+      link: `${EXPLORER}/tx/${sent.txHash}`,
+    })),
     // Security: the passkeys that own the account.
     showSecurity: passkeyAccount,
     signers: data.signers.map((signer) => ({

@@ -17,6 +17,12 @@ export class RateLimit {
     this.#windowMs = windowMs;
   }
 
+  /** Gives back the slot `key` last took, for when what it was for did not happen. */
+  refund(key: string): void {
+    this.#seen.get(key)?.pop();
+    this.#all.pop();
+  }
+
   /** True, and counts it, if `key` may go ahead now. */
   allow(key: string, now: number): boolean {
     const recent = (times: number[]) => times.filter((time) => now - time < this.#windowMs);

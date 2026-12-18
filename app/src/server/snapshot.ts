@@ -210,6 +210,11 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
             current: signer.credentialId === passkeySigner(request)?.credentialId,
           }))
       : [],
+    withdrawals: store()
+      .withdrawals(account)
+      .slice(0, 20)
+      .map((sent) => ({ txHash: sent.txHash, to: sent.recipient, amount: dollars(sent.amount), at: sent.at })),
+    testMoney: person !== undefined && passkeysAvailable(current),
     signingWith: person ? (passkeySigner(request)?.kind ?? null) : null,
     assistant: assistant ? assistantInfo(assistant, account) : null,
     proposals: store()
