@@ -9,6 +9,7 @@ import { createAccountWithPasskey, makeBackupPasskey, signInWithPasskey } from "
 import { connectWallet, forgetWallet, ownerAction, signOut, walletAddress, walletRemembered } from "@/lib/wallet";
 import type { Reply } from "@/lib/wallet";
 import type { Snapshot } from "@/lib/snapshot";
+import { markMember } from "@/lib/member";
 import { Loading, Welcome } from "../welcome/welcome";
 import { Shell } from "./markup/shell";
 import { SCREEN_PATHS, screenAt } from "./screens";
@@ -53,8 +54,10 @@ export interface State {
   gettingMoney: boolean;
   /** What to call the passkey about to be added. */
   backupLabel: string;
-  /** The visitor chose to look around the example account instead of signing in. */
-  look: boolean;
+  /** A wallet this browser used before is being reconnected, so the welcome screen should wait. */
+  resuming: boolean;
+  /** A wallet is being connected from the welcome screen. */
+  connecting: boolean;
   /** The mandate the New mandate dialog is replacing, if it is changing one. */
   changing: number | null;
   /** The access token being made, and the one just made (shown once). */
@@ -85,7 +88,6 @@ export interface State {
 }
 
 const DISMISSED = "arche.dismissedWarnings";
-const LOOK = "arche.lookAround";
 /** These only take something away, so there is nothing to sign. */
 const UNSIGNED = new Set(["reject-request", "reject-proposal", "revoke-assistant", "revoke-connection", "create-access-token"]);
 const POLL_MS = 2_500;
@@ -112,7 +114,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     create: false,
     signingC: false,
     passkeyBusy: false,
-    look: false,
+    resuming: false,
+    connecting: false,
     backupLabel: "",
     sendTo: "",
     sendAmount: "",
@@ -154,8 +157,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     this.alive = true;
     void this.loadMe();
     this.setState({ dismissed: JSON.parse(localStorage.getItem(DISMISSED) ?? "[]") as string[] });
-    // Someone who connected a wallet before, or who chose to look around, goes straight in.
-    if (walletRemembered() || sessionStorage.getItem(LOOK) === "1") this.setState({ look: true });
+    // Someone who connected a wallet before goes straight in, once the wallet answers.
+    if (walletRemembered()) this.setState({ resuming: true });
     // A link from an assistant's proposal opens the drafts, where the owner decides.
     if (new URLSearchParams(window.location.search).has("draft")) this.setState({ screen: "mandates", tab: "drafts" });
     if (walletRemembered()) void this.connect();
@@ -242,6 +245,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   private accept(data: Snapshot) {
     const before = this.state.data;
     this.setState({ data, error: "" });
+    if (data.signedIn || data.accountKind === "passkey") markMember();
     if (!before) return;
     const seen = new Set(before.receipts.map((receipt) => receipt.id));
     const [latest] = data.receipts.filter((receipt) => !seen.has(receipt.id));
@@ -313,7 +317,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   }
 
   connect = async () => {
-    this.setState({ signerProblem: "" });
+    this.setState({ signerProblem: "", connecting: true });
     try {
       const address = await connectWallet();
       // A wallet that owns someone's account signs in to it: the page must show that account, not the one before.
@@ -324,6 +328,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     } catch (error) {
       forgetWallet();
       this.setState({ signerProblem: (error as Error).message });
+    } finally {
+      this.setState({ resuming: false, connecting: false });
     }
   };
 
@@ -431,16 +437,6 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     }
   }
 
-  lookAround = () => {
-    sessionStorage.setItem(LOOK, "1");
-    this.setState({ look: true });
-  };
-
-  useWallet = () => {
-    this.lookAround();
-    void this.connect();
-  };
-
   async signOutPasskey() {
     await signOut();
     this.setState({ data: null, me: null, tab: "active", sel: null, screen: "overview" });
@@ -528,14 +524,14 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   }
 
   /**
-   * A first-time visitor, with nobody signed in and passkeys on offer, is welcomed
-   * rather than dropped into the app's own example account.
+   * Nobody gets into the app without an account: someone who is not signed in with a
+   * passkey or a wallet is welcomed, and asked to make one or connect one.
    */
   private welcoming(): boolean {
-    const { data, me, wallet, look } = this.state;
+    const { data, me, wallet, resuming } = this.state;
     // The account's own answer wins once it has loaded; until then the quick one does.
     const who = data ?? me;
-    return !!who && who.passkeys && who.accountKind === "app" && !who.demo && !who.signedIn && !wallet && !look;
+    return !!who && who.accountKind === "app" && !who.demo && !who.signedIn && !wallet && !resuming;
   }
 
   render() {
@@ -549,12 +545,12 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
         <style dangerouslySetInnerHTML={{ __html: css }} />
         {this.welcoming() ? (
           <Welcome
-            busy={this.state.passkeyBusy}
+            passkeys={!!(this.state.data ?? this.state.me)?.passkeys}
+            busy={this.state.passkeyBusy || this.state.connecting}
             problem={this.state.signerProblem}
             create={() => void this.passkey("create")}
             signIn={() => void this.passkey("signin")}
-            wallet={this.useWallet}
-            look={this.lookAround}
+            wallet={this.connect}
           />
         ) : this.state.data ? (
           <Shell v={buildView(this)} />

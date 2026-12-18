@@ -3,18 +3,19 @@
 /**
  * What someone sees the first time they open the app with nobody signed in. The
  * design has no such screen; it uses the app's own styles and the landing page's
- * words. A passkey is the way in; a Stellar wallet and a look around are there
- * for those who prefer them.
+ * words. Nothing in the app is open without an account: a passkey is the way in,
+ * and a Stellar wallet is there for those who prefer one.
  */
 import { passkeysSupported } from "@/lib/passkey";
 
 export interface WelcomeProps {
+  /** Whether this server can make passkey accounts. */
+  passkeys: boolean;
   busy: boolean;
   problem: string;
   create: () => void;
   signIn: () => void;
   wallet: () => void;
-  look: () => void;
 }
 
 export function Mark() {
@@ -33,8 +34,8 @@ const STEPS = [
   ["Read what it did", "The limits are enforced on Stellar, not by us. Every payment and every refusal is explained in plain words."],
 ] as const;
 
-export function Welcome({ busy, problem, create, signIn, wallet, look }: WelcomeProps) {
-  const supported = passkeysSupported();
+export function Welcome({ passkeys, busy, problem, create, signIn, wallet }: WelcomeProps) {
+  const supported = passkeys && passkeysSupported();
   return (
     <main
       style={{
@@ -117,12 +118,14 @@ export function Welcome({ busy, problem, create, signIn, wallet, look }: Welcome
             </>
           ) : (
             <p style={{ fontSize: "15px", lineHeight: "22px", color: "#8A4B00", background: "#FFF1D6", borderRadius: "12px", padding: "12px 14px" }}>
-              This browser cannot make passkeys. Try a current version of Chrome, Safari, Edge or Firefox, or use a Stellar wallet.
+              {passkeys
+                ? "This browser cannot make passkeys. Try a current version of Chrome, Safari, Edge or Firefox, or use a Stellar wallet."
+                : "Accounts with a passkey are not switched on here. Use a Stellar wallet."}
             </p>
           )}
           {busy && (
             <p role="status" style={{ textAlign: "center", fontSize: "14px", color: "var(--sub)" }}>
-              Confirm with your device…
+              Waiting for you to confirm…
             </p>
           )}
           {problem && (
@@ -133,9 +136,6 @@ export function Welcome({ busy, problem, create, signIn, wallet, look }: Welcome
         </div>
 
         <p style={{ marginTop: "20px", display: "flex", justifyContent: "center", gap: "20px", fontSize: "14px" }}>
-          <button type="button" onClick={look} style={{ border: "0", background: "none", padding: "0", color: "var(--s700)", textDecoration: "underline" }}>
-            Look around first
-          </button>
           <button type="button" onClick={wallet} style={{ border: "0", background: "none", padding: "0", color: "var(--s700)", textDecoration: "underline" }}>
             I use a Stellar wallet
           </button>

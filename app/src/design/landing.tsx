@@ -3,6 +3,7 @@
 // are the design's own. It runs on the design's sample data until wired to the backend.
 "use client";
 import React, { Component, Fragment } from "react";
+import { AppLink } from "./landing-cta";
 
 const css = `:root{--s50:#EBFDE8;--s100:#DEF2DB;--s200:#CADFC6;--s300:#AEC5AB;--s400:#90AA8D;--s500:#6E8A6A;--s600:#587457;--s700:#445941;--s800:#2E402C;--s900:#1A2818;--ink:#2B332A;--ink2:#111611;--sub:#5F6B5E;--line:#E4E8E1;--surf:#F6F8F5;--surf2:#EDF1EA;--ease:cubic-bezier(.23,1,.32,1);--ps:running}
 *{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
@@ -206,9 +207,7 @@ export default class Landing extends Component<Record<string, never>, any> {
                 <a className="lnk" href="#safe" style={{ marginRight: "4px" }}>
                   Docs
                 </a>
-                <a className="btn btn-p" href="/app" style={{ height: "40px", padding: "0 18px" }}>
-                  Open the app
-                </a>
+                <AppLink className="btn btn-p" style={{ height: "40px", padding: "0 18px" }} />
               </div>
             </div>
           </header>
@@ -270,9 +269,7 @@ export default class Landing extends Component<Record<string, never>, any> {
                   in plain words.
                 </p>
                 <div style={{ marginTop: "32px", display: "flex", flexWrap: "wrap", gap: "12px" }}>
-                  <a className="btn btn-p" href="/app">
-                    Open the app
-                  </a>
+                  <AppLink className="btn btn-p" />
                   <a className="btn btn-s" href="#try">
                     Try a payment first
                   </a>
@@ -2158,9 +2155,7 @@ export default class Landing extends Component<Record<string, never>, any> {
                   Create a mandate, hand it to an agent and watch the receipts come in. Testnet only.
                 </p>
                 <div style={{ marginTop: "36px", display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "center" }}>
-                  <a className="btn btn-l" href="/app" style={{ background: "#fff", color: "var(--s900)" }}>
-                    Open the app
-                  </a>
+                  <AppLink className="btn btn-l" style={{ background: "#fff", color: "var(--s900)" }} />
                   <a className="btn" href="#how" style={{ borderColor: "rgb(255 255 255/.3)", color: "#fff" }}>
                     See how it works
                   </a>
