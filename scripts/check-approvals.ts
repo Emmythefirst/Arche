@@ -87,7 +87,8 @@ step(`paid once: ${paid[0]!.hash}; the other copy failed on the ledger: ${blocke
 await refused(approval.ruleId, "0.8", ERROR.alreadyUsed);
 step("paying again refused");
 
-const short = await approve("0.1", 6);
+// Long enough to survive a slow network between the two owner transactions.
+const short = await approve("0.1", 20);
 while ((await rpcServer.getLatestLedger()).sequence <= short.validUntil) await sleep(2_000);
 await refused(short.ruleId, "0.1", ERROR.unvalidatedContext);
 step(`unused approval ${short.ruleId} lapsed`);
