@@ -71,6 +71,17 @@ claude mcp login arche      # or /mcp inside Claude Code
 - Services can only be ones in `list_services`, so the server never fetches an address the assistant made up. What a seller returns is cut to 4,000 characters and labelled untrusted.
 - Everything connected shares one assistant key and therefore its mandates.
 
+### ChatGPT and Grok
+
+**Not tested with the real ChatGPT or Grok.** They are built to what their documentation asks, and everything below the first step is tested with stand-in clients. A website assistant connects from the internet, so it cannot reach `localhost`.
+
+1. **Make the app reachable over https**, for example with a tunnel (`cloudflared tunnel --url http://127.0.0.1:3000` or `ngrok http 3000`), or by hosting it. Put the public address in `.env` as `ARCHE_PUBLIC_URL=https://...` and restart the app. Tokens are issued for that exact address.
+2. **Use your wallet, not demo mode.** Requests from outside never get demo mode. Make a wallet the owner (`pnpm deploy:testnet --fresh --owner G...`, or import the `.env` owner key into Freighter) and press **Connect Freighter** in the app: you sign one message to sign in. Without that, an outside visitor cannot turn down a request, revoke an assistant or make a token.
+3. **ChatGPT:** Settings, Apps & Connectors, Advanced settings, Developer mode, then Create. Paste `<your address>/mcp` and choose OAuth. ChatGPT registers itself; allow it on the consent page that opens.
+4. **Grok:** we could not find how Grok's own connector page signs in. xAI's API remote MCP tool takes a fixed token instead: on the Agents tab press **Create access token**, and put it in the tool's `authorization` field with the server address as its URL. The token spends only inside the assistant's mandates, expires (up to 90 days), and **Revoke** ends it.
+
+Anyone who can reach a public address can still **read** the account's state (balances, receipts, mandates). It is a testnet account; do not point a tunnel at one you would not show.
+
 A [log of a full run with Claude Code](docs/gate2-test-log.txt) shows it paying inside a mandate, being refused outside it, proposing a mandate, and being cut off.
 
 ## How a mandate is enforced

@@ -148,3 +148,23 @@ Every connected client spends with `ASSISTANT_SECRET`, so they share its mandate
 ## 2026-12-17: assistants pay only listed services
 
 `pay` accepts only the URLs from `list_services`. Fetching any address an assistant names would let it (or text it has read) reach things on the server's network.
+
+## 2026-12-18: who counts as the owner once the app can be reached from outside
+
+Demo mode signs with the testnet owner key for whoever reaches the page. That is fine on this machine and dangerous on a public address, so it now applies only to requests whose Host is this machine. Anything else (turning down a request, revoking an assistant, letting one in, making an access token, running the live demo) needs the owner to have signed in: connecting the wallet signs a SEP-10 challenge once and the server keeps an eight hour session (an HttpOnly, same-site cookie, held in memory as a hash). Changes that carry a transaction of their own were already proved by its signature. Reading the account's state is still open; it is a testnet account.
+
+## 2026-12-18: access tokens for clients that cannot sign in with OAuth
+
+xAI's API tool takes a fixed token in a header. The owner makes one in the app (name, 1 to 90 days); it is shown once, only its hash is kept, it has no refresh token, and it belongs to a grant of its own, so **Revoke** ends it like any connection. It reaches only the assistant's key and its mandates.
+
+## 2026-12-18: changing a mandate is an end and a new start
+
+A rule's terms cannot be edited on-chain. **Change** opens the dialog with the mandate's terms and, on confirm, creates the new mandate first and then ends the old one, so there is never a gap. If the second step fails the owner is told, and both run until they end the old one. The new mandate has a fresh budget; money already spent stays spent.
+
+## 2026-12-18: a proposal's link opens the draft and approves nothing
+
+`propose_mandate` returns a link to the app's drafts. Only the owner, signed in, can approve it there. A link in an assistant's hands is not an approval.
+
+## 2026-12-18: the database waits for its other users
+
+The app, the MCP server and the command-line scripts share one SQLite file. By default SQLite fails at once when another process is writing (`database is locked`). The stores now use write-ahead logging and wait up to five seconds.
