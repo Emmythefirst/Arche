@@ -288,7 +288,7 @@ export function Settings({ v }: { v: View }) {
             </>
           ) : (
             <div className="delwarn" role="status">
-              <p>Your account still holds {v.balanceT}. Send it out first.</p>
+              <p>Your account still holds {v.balanceT}. To delete it, send all of it out first.</p>
               <button
                 type="button"
                 className="btn btn-p"
