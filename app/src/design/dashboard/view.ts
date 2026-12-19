@@ -245,15 +245,16 @@ export function buildView(app: Dashboard) {
       left: left(mandate.secondsLeft),
       badge: label,
       badgeCls,
-      cls: "pass" + (S.flashM === mandate.id ? " newrow" : ""),
       on,
       // What the pass shows: what is left, when it ends, and where it can pay.
-      live: mandate.status === "active",
-      initial: (agentName(mandate.agent).trim()[0] ?? "A").toUpperCase(),
+      fresh: S.flashM === mandate.id,
+      maxT: money(mandate.max),
       leftT: money(Math.max(0, mandate.budget - drawn(`m${mandate.id}`))),
       remainPct: 100 - percent(mandate),
       endsT: mandate.status === "active" ? left(mandate.secondsLeft).replace(" left", "") : endings[mandate.status],
-      where: `${mandate.services.slice(0, 2).map(serviceName).join(", ")}${mandate.services.length > 2 ? ` and ${mandate.services.length - 2} more` : ""}, up to ${money(mandate.max)} a payment`,
+      where: `${mandate.services.slice(0, 2).map(serviceName).join(", ")}${mandate.services.length > 2 ? ` and ${mandate.services.length - 2} more` : ""}`,
+      // Brings this pass to the front of the fan without opening it.
+      show: () => set({ sel: mandate.id, confirmEnd: null }),
       pick: () => set({ sel: mandate.id, passOpen: true, confirmEnd: null, disp: {} }),
     };
   });

@@ -165,23 +165,63 @@ button.bn:hover{background:var(--surf)}.bn+.bn{border-top:1px solid var(--line);
 .bn-x{align-self:flex-end;margin-top:2px}
 .bell-empty{padding:18px 14px 20px;font-size:14px;line-height:20px;color:var(--sub);text-align:center}
 .mandates{max-width:640px;margin:0 auto}
-.passes{display:flex;flex-direction:column;gap:16px;margin-top:20px}
-.mandates .mrow+div:not(.passes){margin-top:20px}
-.pass{display:flex;flex-direction:column;width:100%;padding:0;overflow:hidden;border:0;border-radius:24px;background:var(--card);box-shadow:var(--lift);text-align:left;color:var(--ink2);transition:transform 200ms var(--ease),box-shadow 200ms var(--ease)}
-.pass:hover{transform:translateY(-2px);box-shadow:0 18px 34px -22px rgb(26 40 24/.45),var(--lift)}
-.pass-top{display:flex;justify-content:space-between;align-items:center;padding:20px 24px 0}
-.pass-brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-.02em}
-.pass-who{display:flex;align-items:center;gap:12px;padding:16px 24px 0}
-.pass-av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#445941;color:#EBFDE8;font-weight:500}
-.pass-t{min-width:0}.pass-name{display:block;font-size:19px;line-height:24px;font-weight:500;letter-spacing:-.015em}
-.pass-sub{display:block;font-size:13px;line-height:18px;color:var(--sub)}
-.pass-figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px 24px 0}.pass-figs>span:last-child{text-align:right}
-.pass-l{display:block;font-size:12px;line-height:16px;color:var(--sub)}.pass-n{display:block;font-size:24px;line-height:30px;font-weight:500;letter-spacing:-.02em}
-.pass-n.words{font-size:15px;line-height:30px;letter-spacing:0}
-.pass>.meter{display:block;height:8px;margin:12px 24px 0}.pass>.meter i{display:block}
-.pass-stub{position:relative;display:flex;justify-content:space-between;gap:16px;margin-top:18px;padding:14px 24px;border-top:2px dashed var(--s200);background:var(--surf2);font-size:13px;line-height:18px;color:var(--ink)}
-.pass-stub:before,.pass-stub:after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--surf)}.pass-stub:before{left:-10px}.pass-stub:after{right:-10px}
-.pass-stub b{flex:none;font-weight:600;color:var(--s700)}
+.mandates .mrow+div{margin-top:20px}
+.pass-l{display:block;font-size:12px;line-height:16px;color:var(--sub)}.pass-sub{display:block;font-size:13px;line-height:18px;color:var(--sub)}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* The running mandates, as boarding passes held in a fan. Each step back sits further right and leans a little more. */
+.fan{--w:290px;--h:clamp(430px,calc(100vh - 330px),470px);--x1:52px;--x2:88px;--x3:98px;--r1:3deg;--r2:6deg;--r3:9deg;--reach:var(--x3);--tail:76px;--bx:var(--x3);--br:var(--r3);margin-top:24px}
+.fan[data-n="1"]{--reach:0px;--tail:0px}
+.fan[data-n="2"]{--reach:var(--x1);--tail:28px;--bx:var(--x1);--br:var(--r1)}
+.fan[data-n="3"]{--reach:var(--x2);--tail:52px;--bx:var(--x2);--br:var(--r2)}
+.fan-hand{position:relative;width:calc(var(--w) + var(--reach) + var(--tail));max-width:100%;height:calc(var(--h) + 34px);margin:0 auto;touch-action:pan-y}
+.bp{position:absolute;left:0;top:6px;width:var(--w);height:var(--h);padding:0;border:0;border-radius:24px;background:transparent;text-align:left;color:var(--ink2);transform-origin:50% 100%;filter:drop-shadow(0 1px 1px rgb(17 22 17/.1)) drop-shadow(0 10px 14px rgb(26 40 24/.16));transition:transform 420ms var(--ease),opacity 300ms,translate 200ms var(--ease);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.bp[data-d="1"]{transform:translateX(var(--x1)) rotate(var(--r1))}
+.bp[data-d="2"]{transform:translateX(var(--x2)) rotate(var(--r2))}
+.bp[data-d="3"]{transform:translateX(var(--x3)) rotate(var(--r3))}
+.bp[data-out]{opacity:0;pointer-events:none}
+.bp:focus-visible{outline:none}.bp:focus-visible .bp-in{box-shadow:inset 0 0 0 3px #6FA86A}
+@media(hover:hover){.bp:not([data-d="0"]):hover{translate:0 -10px}}
+/* The notches are cut out of the card itself, so whatever is behind shows through them. */
+.bp-in{--tear:136px;position:relative;display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;border-radius:24px;background:var(--card);-webkit-mask:radial-gradient(circle at 0 calc(100% - var(--tear)),#0000 11px,#000 11.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% calc(100% - var(--tear)),#0000 11px,#000 11.5px) right/51% 100% no-repeat;mask:radial-gradient(circle at 0 calc(100% - var(--tear)),#0000 11px,#000 11.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% calc(100% - var(--tear)),#0000 11px,#000 11.5px) right/51% 100% no-repeat}
+.bp-band{display:flex;flex:none;justify-content:space-between;align-items:center;height:56px;padding:0 20px;background:#2E402C;color:#EBFDE8;transition:background 300ms}
+.bp[data-d="1"] .bp-band{background:#4A6347}.bp[data-d="2"] .bp-band{background:#668262}.bp[data-d="3"] .bp-band{background:#819C7D}
+.bp-brand{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;letter-spacing:-.02em}
+.bp-status{height:24px;padding:0 10px;border-radius:999px;background:rgb(235 253 232/.16);font-size:12px;line-height:24px;transition:opacity 200ms}
+.bp-body{display:flex;flex:1;min-height:0;flex-direction:column;justify-content:space-between;padding:16px 20px 16px;transition:opacity 260ms}
+.bp-name{display:-webkit-box;min-height:48px;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:19px;line-height:24px;font-weight:500;letter-spacing:-.015em}
+.bp-route{display:flex;align-items:flex-end;gap:12px}
+.bp-route>span:not(.bp-path){display:block;min-width:0}.bp-route b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.025em}
+.bp-route>.bp-to{text-align:right;max-width:62%}
+.bp-path{display:flex;flex:1;min-width:34px;align-items:center;height:28px;color:var(--s700)}
+.bp-path:before,.bp-path:after{content:"";flex:1;border-top:2px dotted var(--s200)}.bp-path svg{flex:none;margin:0 6px}
+.bp-left{display:block;font-size:42px;line-height:48px;font-weight:500;letter-spacing:-.04em}
+.bp-body .meter{display:block;height:8px;margin-top:6px}.bp-body .meter i{display:block}
+.bp-figs{display:flex;justify-content:space-between;gap:8px}.bp-figs>span>span{display:block}.bp-figs .num{font-size:15px;line-height:22px;font-weight:500}.bp-figs>span:last-child{text-align:right}
+.bp-stub{display:flex;flex:none;flex-direction:column;justify-content:space-between;height:var(--tear);padding:14px 20px 16px;border-top:2px dashed var(--s200);background:var(--surf2)}
+.bp-where,.bp-bars{transition:opacity 260ms}.bp-where>span:last-child{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:13px;line-height:18px}
+.bp-bars{display:flex;justify-content:space-between;height:36px;overflow:hidden}.bp-bars i{flex:none;height:100%;background:var(--ink2);opacity:.85}
+.bp-spine{position:absolute;right:11px;top:70px;bottom:calc(var(--tear) + 14px);display:flex;gap:12px;overflow:hidden;writing-mode:vertical-rl;white-space:nowrap;font-size:14px;line-height:18px;opacity:0;transition:opacity 260ms}
+.bp-spine>span{overflow:hidden;text-overflow:ellipsis;min-height:0}.bp-spine b{flex:none;font-weight:600}
+.bp[data-d="1"] .bp-spine,.bp[data-d="2"] .bp-spine{opacity:1}
+.app.dark .bp-in{box-shadow:inset 0 0 0 1px rgb(255 255 255/.11)}.app.dark .bp:focus-visible .bp-in{box-shadow:inset 0 0 0 3px #6FA86A}
+.bp:not([data-d="0"]) .bp-body,.bp:not([data-d="0"]) .bp-where,.bp:not([data-d="0"]) .bp-bars,.bp:not([data-d="0"]) .bp-status{opacity:0}
+.bp.fresh .bp-in{animation:flashbg 1800ms ease-out}
+/* Turning the hand: the front pass lifts, slides out to the left and drops to the back; drawing round is the reverse. */
+.bp.tuck{animation:tuck 460ms var(--ease)}
+.bp.draw{animation:draw 460ms var(--ease)}
+@keyframes tuck{0%{transform:translateX(var(--dx,0px));opacity:1;z-index:30}45%{transform:translate(-46%,-14px) rotate(-9deg);opacity:1;z-index:30}46%{z-index:0}}
+@keyframes draw{0%{transform:translateX(var(--bx)) rotate(var(--br));z-index:0}50%{transform:translate(-46%,-14px) rotate(-9deg);opacity:1;z-index:0}51%{z-index:30}}
+.fan-nav{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:6px}
+.app .fan-nav .round{width:38px;height:38px;background:var(--card);box-shadow:var(--lift)}
+.fan-dots{display:flex;align-items:center}.fan-dots button{display:grid;place-items:center;width:18px;height:28px;padding:0;border:0;background:transparent}
+.fan-dots button:before{content:"";width:7px;height:7px;border-radius:4px;background:var(--s200);transition:width 240ms var(--ease),background 240ms}.fan-dots button.on{width:30px}.fan-dots button.on:before{width:20px;background:var(--s700)}
+.fan-count{min-width:64px;text-align:center;font-size:13px;color:var(--sub)}
+.endl{margin-top:20px;padding:6px 20px!important}
+.endl>button{display:flex;align-items:center;gap:16px;width:100%;padding:14px 0;border:0;background:transparent;text-align:left;font-size:14px;line-height:20px;color:var(--ink2)}.endl>button+button{border-top:1px solid var(--line)}
+.endl .pw-t>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.endl-n{display:flex;flex:none;flex-direction:column;align-items:flex-end}.endl-n small{font-size:12px;color:var(--sub)}
+@media(max-width:640px){.fan{--w:min(268px,calc(100% - 92px));--x1:36px;--x2:60px;--x3:68px;--r1:2deg;--r2:4deg;--r3:6deg;--tail:46px;--h:430px}.bp-in{--tear:124px}.bp-bars{height:28px}.mandates .lead{font-size:14px;line-height:20px}.mandates .mrow{flex-wrap:nowrap;gap:8px;margin-top:16px}.mandates .seg{flex-wrap:nowrap}.app .mandates .seg button{padding:0 12px;white-space:nowrap}.mandates .mrow>.btn{flex:none;width:40px;height:40px;padding:0;font-size:0;justify-content:center;gap:0}.fan{margin-top:16px}.fan-hand{overflow-x:clip}.fan[data-n="1"]{--tail:0px}.fan[data-n="2"]{--tail:18px}.fan[data-n="3"]{--tail:32px}}
+@media(prefers-reduced-motion:reduce){.bp,.bp.tuck,.bp.draw{animation:none;transition:none}}
 .empty-i{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 14px;border-radius:50%;background:var(--surf2);color:var(--ink2)}
 .passwin{width:min(520px,100%);padding:22px 24px 24px}
 .pw-head{display:flex;justify-content:space-between;align-items:center}
@@ -194,7 +234,6 @@ button.bn:hover{background:var(--surf)}.bn+.bn{border-top:1px solid var(--line);
 .pw-confirm{margin-top:22px;padding:14px 16px;border-radius:16px;background:#FFF8E8;color:#2B332A;font-size:14px;line-height:20px}
 .app.dark .pw-confirm{background:#33290F;color:var(--ink2)}
 .pw-note{margin-top:12px;font-size:12px;line-height:18px;color:var(--sub);text-align:center}
-@media(max-width:480px){.pass-n{font-size:20px}.pass-top,.pass-who,.pass-figs{padding-left:18px;padding-right:18px}.pass>.meter{margin-left:18px;margin-right:18px}.pass-stub{padding:14px 18px}}
 .app .page>.scrim{animation:fadein 200ms var(--ease) both!important}
 @media(max-width:1180px){.qa-t,.qa-k{display:none}.qa{padding:0;width:46px}}
 @media(max-width:900px){.brand{display:none}.topbar{grid-template-columns:minmax(0,1fr) auto;padding:10px 16px;gap:10px}.pillnav{justify-self:start}.pn{justify-content:center;padding:0 14px}.wrap{padding:8px 16px 32px}}

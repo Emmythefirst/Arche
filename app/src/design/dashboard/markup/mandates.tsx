@@ -1,7 +1,8 @@
-// Mandates, as passes: each is a ticket an agent holds (who, what is left, until when, and where it can pay).
+// Mandates, as passes: the running ones are boarding passes held in a fan (pass-fan.tsx), the ended ones a plain list.
 // Opening one shows its limits, services, receipts and the owner's buttons in a window.
 import { Fragment } from "react";
 import type { View } from "../view";
+import { PassFan } from "./pass-fan";
 
 const Ticket = ({ size = 20 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -31,7 +32,7 @@ export function Mandates({ v }: { v: View }) {
               <span className="sc-interp">{v.nEnded}</span>
             </button>
           </div>
-          <button type="button" className="btn btn-p" onClick={v.openCreate}>
+          <button type="button" className="btn btn-p" onClick={v.openCreate} aria-label="New mandate">
             <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M10 4v12M4 10h12" />
             </svg>
@@ -104,79 +105,47 @@ export function Mandates({ v }: { v: View }) {
             </div>
           </>
         )}
-        {v.showList && (
-          <div className="passes">
-            {v.listRows.map((m) => (
-              <button key={m.id} type="button" className={m.cls} onClick={m.pick} aria-haspopup="dialog" aria-label={`Open ${m.name}`}>
-                <span className="pass-top">
-                  <span className="pass-brand">
-                    <svg width="20" height="20" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-                      <rect width="26" height="26" rx="8" fill="#445941" />
-                      <path d="M7 19V12.5a6 6 0 0 1 12 0V19" stroke="#EBFDE8" strokeWidth="2.200" strokeLinecap="round" />
-                      <circle cx="13" cy="13" r="1.800" fill="#EBFDE8" />
-                    </svg>
-                    arche
+        {v.showList &&
+          (v.noList ? (
+            <div className="card empty wide" style={{ marginTop: "20px" }}>
+              <span className="empty-i">
+                <Ticket size={24} />
+              </span>
+              {v.tabActiveCls === "on" ? (
+                <>
+                  <p className="empty-t">No running mandates</p>
+                  <p className="empty-s">An agent can only spend inside a mandate, so none can spend right now.</p>
+                  <button type="button" className="btn btn-p" onClick={v.openCreate}>
+                    New mandate
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="empty-t">Nothing here yet</p>
+                  <p className="empty-s">Ended mandates are kept so you can read their receipts.</p>
+                </>
+              )}
+            </div>
+          ) : v.tabActiveCls === "on" ? (
+            <PassFan rows={v.listRows} />
+          ) : (
+            <div className="card endl">
+              {v.listRows.map((m) => (
+                <button key={m.id} type="button" onClick={m.pick} aria-haspopup="dialog" aria-label={`Open ${m.name}`}>
+                  <span className="pw-t">
+                    <span>{m.name}</span>
+                    <small>
+                      {m.agent}, {m.endsT.toLowerCase()}
+                    </small>
                   </span>
-                  <span className={m.badgeCls}>
-                    <span className="dot" />
-                    {m.badge}
+                  <span className="endl-n num">
+                    <span>{m.spentT}</span>
+                    <small>of {m.budgetT}</small>
                   </span>
-                </span>
-                <span className="pass-who">
-                  <span className="pass-av" aria-hidden="true">{m.initial}</span>
-                  <span className="pass-t">
-                    <span className="pass-name">{m.name}</span>
-                    <span className="pass-sub">{m.live ? `${m.agent} can spend this` : `Held by ${m.agent}`}</span>
-                  </span>
-                </span>
-                <span className="pass-figs">
-                  <span>
-                    <span className="pass-l">{m.live ? "Left to spend" : "Spent"}</span>
-                    <span className="pass-n num">{m.live ? m.leftT : m.spentT}</span>
-                  </span>
-                  <span>
-                    <span className="pass-l">Budget</span>
-                    <span className="pass-n num">{m.budgetT}</span>
-                  </span>
-                  <span>
-                    <span className="pass-l">{m.live ? "Ends in" : "Ended"}</span>
-                    <span className={`pass-n num${m.live ? "" : " words"}`}>{m.endsT}</span>
-                  </span>
-                </span>
-                {m.live && (
-                  <span className="meter" aria-hidden="true">
-                    <i style={{ width: `${m.remainPct}%` }} />
-                  </span>
-                )}
-                <span className="pass-stub">
-                  <span>{m.where}</span>
-                  <b>Open</b>
-                </span>
-              </button>
-            ))}
-            {v.noList && (
-              <div className="card empty wide">
-                <span className="empty-i">
-                  <Ticket size={24} />
-                </span>
-                {v.tabActiveCls === "on" ? (
-                  <>
-                    <p className="empty-t">No running mandates</p>
-                    <p className="empty-s">An agent can only spend inside a mandate, so none can spend right now.</p>
-                    <button type="button" className="btn btn-p" onClick={v.openCreate}>
-                      New mandate
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <p className="empty-t">Nothing here yet</p>
-                    <p className="empty-s">Ended mandates are kept so you can read their receipts.</p>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+                </button>
+              ))}
+            </div>
+          ))}
         {v.passOpen && <PassWindow v={v} />}
     </div>
   );
