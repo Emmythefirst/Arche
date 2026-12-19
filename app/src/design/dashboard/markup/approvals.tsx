@@ -5,7 +5,6 @@ export function Approvals({ v }: { v: View }) {
   return (
     <>
       <div className="page">
-        <p className="eyebrow">Approvals</p>
         <h1 style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
           Decide once
         </h1>

@@ -4,7 +4,6 @@ import type { View } from "../view";
 export function Security({ v }: { v: View }) {
   return (
     <div className="page">
-      <p className="eyebrow">Security</p>
       <h1 style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
         Who can sign for you
       </h1>

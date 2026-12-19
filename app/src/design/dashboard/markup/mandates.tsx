@@ -8,7 +8,6 @@ export function Mandates({ v }: { v: View }) {
       <div className="page">
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div>
-            <p className="eyebrow">Mandates</p>
             <h1
               style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}
             >

@@ -146,11 +146,14 @@ button.tile{transition:transform 200ms var(--ease),box-shadow 200ms}button.tile:
 .sel-m{position:absolute;z-index:60;left:0;min-width:100%;top:calc(100% + 8px);max-height:280px;overflow:auto;margin:0;padding:6px;list-style:none;background:var(--card);border-radius:18px;box-shadow:0 20px 48px -14px rgb(26 40 24/.35),0 0 0 1px rgb(17 22 17/.06);animation:pop 160ms var(--ease);transform-origin:top left}
 .sel-o{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:40px;padding:0 12px;border-radius:12px;font-size:14px;color:var(--ink2);cursor:pointer;white-space:nowrap}
 .sel-o.at{background:var(--s100)}.sel-o.on{font-weight:500;color:var(--s800)}.sel-o svg{flex:none;color:var(--s700)}.sel-o.off{opacity:.4;cursor:not-allowed}
-.curlist{margin-top:10px;max-height:min(52vh,420px);overflow:auto;margin-right:-8px;padding-right:8px}.cur[disabled]{opacity:.45;cursor:not-allowed}.cur .sic{font-size:13px}
+.curlist{margin-top:10px;max-height:min(52vh,420px);overflow:auto;overscroll-behavior:contain;margin-right:-8px;padding-right:8px}.cur[disabled]{opacity:.45;cursor:not-allowed}.cur .sic{font-size:13px}
 .app .page>*:has(.sel-b[aria-expanded="true"]),.app .modal :has(.sel-b[aria-expanded="true"]){position:relative;z-index:30}
+html:has(.app){scrollbar-gutter:stable}
+body:has(.app .scrim){overflow:hidden}
+.app .modal,.sel-m{overscroll-behavior:contain}
 .app .page>.scrim{animation:fadein 200ms var(--ease) both!important}
 @media(max-width:1100px){.qa-t,.qa-k{display:none}.qa{padding:0;width:46px}}
-@media(max-width:900px){.brand{display:none}.topbar{grid-template-columns:minmax(0,1fr) auto;padding:10px 16px;gap:10px}.pillnav{justify-content:space-between}.pn{flex:1;justify-content:center;padding:0 12px}.wrap{padding:8px 16px 32px}}
-@media(max-width:720px){.pn span{display:none}.pn.on span{display:inline}.app .btn-xl{padding:0 12px}.tb-right{gap:8px}}
+@media(max-width:900px){.brand{display:none}.topbar{grid-template-columns:minmax(0,1fr) auto;padding:10px 16px;gap:10px}.pillnav{justify-self:start}.pn{justify-content:center;padding:0 14px}.wrap{padding:8px 16px 32px}}
+@media(max-width:720px){.pn{padding:0 13px}.pn span{display:none}.pn.on span{display:inline}.app .btn-xl{padding:0 12px}.tb-right{gap:8px}}
 @media(prefers-reduced-motion:reduce){.menu{animation:none}.pn,.round{transition:none}}
 `;
