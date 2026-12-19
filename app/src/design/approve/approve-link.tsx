@@ -329,7 +329,32 @@ export default function ApproveLink({ id }: { id?: string }) {
           </div>
         )}
 
-        {!busy && !request && !problem && !signInNeeded && <p style={{ marginTop: "56px", color: "var(--sub)" }}>Opening your request…</p>}
+        {!busy && !request && !problem && !signInNeeded && (
+          <div className="scr" role="status" aria-live="polite" aria-label="Opening your request">
+            <style
+              dangerouslySetInnerHTML={{
+                __html:
+                  ".skel{display:block;border-radius:10px;background:linear-gradient(90deg,#DFE5DC 25%,#EEF2EB 50%,#DFE5DC 75%);background-size:200% 100%;animation:skel 1.4s ease-in-out infinite}@keyframes skel{from{background-position:200% 0}to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.skel{animation:none}}",
+              }}
+            />
+            <h1 style={title}>Opening your request</h1>
+            <p style={{ marginTop: "8px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
+              Checking it against your account on Stellar. This takes a few seconds.
+            </p>
+            <div aria-hidden="true" style={{ marginTop: "28px", background: "var(--surf)", borderRadius: "20px", padding: "8px 20px" }}>
+              {[56, 44, 52, 40].map((width, index) => (
+                <div
+                  key={index}
+                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "16px", padding: "16px 0", borderTop: index ? "1px solid var(--line)" : "0" }}
+                >
+                  <span className="skel" style={{ width: "72px", height: "14px" }} />
+                  <span className="skel" style={{ width: `${width}%`, height: "14px" }} />
+                </div>
+              ))}
+            </div>
+            <span className="skel" aria-hidden="true" style={{ marginTop: "28px", height: "60px", borderRadius: "999px" }} />
+          </div>
+        )}
 
         {!busy && !request && signInNeeded && (
           <div className="scr" style={{ flex: "1", display: "flex", flexDirection: "column" }}>
