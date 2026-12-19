@@ -24,7 +24,6 @@ const I = {
   book: ic(<path d="M4 4.500A1.500 1.500 0 0 1 5.500 3H16v12H5.500A1.500 1.500 0 0 0 4 16.500v-12ZM4 16.500A1.500 1.500 0 0 0 5.500 18H16" />),
   help: ic(<><circle cx="10" cy="10" r="7" /><path d="M8 8a2 2 0 1 1 2.800 1.800c-.6.300-.8.700-.8 1.200M10 13.500h.01" /></>),
   sun: ic(<><circle cx="10" cy="10" r="3.500" /><path d="M10 2.500v1.500M10 16v1.500M2.500 10H4M16 10h1.500M4.700 4.700l1 1M14.300 14.300l1 1M15.300 4.700l-1 1M5.700 14.300l-1 1" /></>),
-  eye: ic(<><path d="M2.500 10s2.800-5 7.500-5 7.500 5 7.500 5-2.800 5-7.500 5-7.500-5-7.500-5Z" /><path d="m3.500 16.500 13-13" /></>),
   trash: ic(<path d="M4.500 6h11M8 6V4.500h4V6M6 6l.6 9.500a1 1 0 0 0 1 .9h4.800a1 1 0 0 0 1-.9L14 6" />),
   out: ic(<path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M12 7l3 3-3 3M15 10H8" />),
   copy: ic(<><rect x="7" y="7" width="9" height="9" rx="2" /><path d="M13 7V5.500A1.500 1.500 0 0 0 11.500 4h-6A1.500 1.500 0 0 0 4 5.500v6A1.500 1.500 0 0 0 5.500 13H7" /></>),
@@ -203,16 +202,6 @@ export function Settings({ v }: { v: View }) {
 
       <Group title="Security and privacy">
         <Row icon={I.link} title="Your account on Stellar Expert" desc={<span className="mono">{v.accountKey}</span>} href={explorer} />
-        <div className="srow">
-          <span className="sic">{I.eye}</span>
-          <span className="srow-t">
-            <span className="srow-a">Hide amounts</span>
-            <span className="srow-b">Masks your balance and amounts on this device.</span>
-          </span>
-          <button type="button" role="switch" aria-checked={v.hideAmounts} aria-label="Hide amounts" className={`switch${v.hideAmounts ? " on" : ""}`} onClick={v.toggleHide}>
-            <span />
-          </button>
-        </div>
       </Group>
 
       <Group title="Help">

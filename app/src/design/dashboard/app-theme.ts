@@ -49,8 +49,10 @@ export const appTheme = `
 .home{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:32px}
 .notices{display:flex;flex-direction:column;gap:12px}.notices:empty{display:none}
 .hero{text-align:center;padding-top:48px}
-.hero-l{font-size:16px;color:var(--sub)}
+.hero-l{display:inline-flex;align-items:center;gap:6px;font-size:16px;color:var(--sub)}
+.eye{display:grid;place-items:center;width:32px;height:32px;margin-right:-6px;border:0;border-radius:10px;background:transparent;color:var(--sub);transition:background-color 150ms,color 150ms}.eye:hover{background:var(--surf2);color:var(--ink2)}
 .hero-n{margin-top:4px;font-size:clamp(52px,12vw,84px);line-height:1.02;font-weight:500;letter-spacing:-.045em;color:var(--ink2)}
+.hero-n.masked{font-size:clamp(34px,8vw,52px);line-height:1.4;letter-spacing:.18em;padding-top:10px}
 .hero-s{margin-top:8px;font-size:14px;color:var(--sub)}
 .hero-b{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:28px}
 .blk-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding:0 4px}
