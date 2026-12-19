@@ -5,8 +5,9 @@ export function Approvals({ v }: { v: View }) {
   return (
     <>
       <div className="page">
+        <p className="eyebrow">Approvals</p>
         <h1 style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
-          Approvals
+          Decide once
         </h1>
         <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
           When a payment breaks a rule, the agent asks. You decide, once.

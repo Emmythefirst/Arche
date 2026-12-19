@@ -1,4 +1,5 @@
 // The frame around every screen: a bar across the top, the banners, and the screen in view.
+import { useEffect } from "react";
 import type { View } from "../view";
 import { Home } from "./home";
 import { Mandates } from "./mandates";
@@ -16,8 +17,17 @@ import { Receive } from "./receive";
 import { Settings } from "./settings";
 
 export function Shell({ v }: { v: View }) {
+  // The page behind the app takes the theme too, so no light edge shows when scrolling past the content.
+  useEffect(() => {
+    document.documentElement.style.colorScheme = v.dark ? "dark" : "light";
+    document.body.style.background = v.dark ? "#0F140E" : "";
+    return () => {
+      document.documentElement.style.colorScheme = "";
+      document.body.style.background = "";
+    };
+  }, [v.dark]);
   return (
-    <div className="app">
+    <div className={v.dark ? "app dark" : "app"}>
       {v.paused && (
         <div role="status" className="strip warn">
           <p>All spending is paused. No agent can pay until you resume.</p>

@@ -6,7 +6,7 @@
 import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { dryRun } from "@arche/backend/dry-run";
 import type { ReceiptInfo, Snapshot, Trust } from "@/lib/snapshot";
-import { DURATIONS, emptyForm } from "./dashboard";
+import { DURATIONS, HIDE, THEME, emptyForm } from "./dashboard";
 import type Dashboard from "./dashboard";
 import type { Screen, State } from "./dashboard";
 
@@ -94,6 +94,20 @@ function left(seconds: number | null): string {
 
 const durationText = (hours: number) =>
   hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} ${hours === 1 ? "hour" : "hours"}`;
+
+const AMOUNT = /(?:\$|₦)\s?\d[\d,]*(?:\.\d+)?/g;
+/** What stays readable when amounts are hidden: the words of a send the person is about to confirm. */
+const KEEP = new Set(["confirmSendText", "sendProblem"]);
+
+/** Every amount in the words on screen, hidden: "$2.40" becomes "••••". */
+function maskAmounts<T>(value: T, key = ""): T {
+  if (typeof value === "string") return (KEEP.has(key) ? value : value.replace(AMOUNT, "••••")) as T;
+  if (Array.isArray(value)) return value.map((item) => maskAmounts(item, key)) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, maskAmounts(item, name)])) as T;
+  }
+  return value;
+}
 
 export function buildView(app: Dashboard) {
   const S: State = app.state;
@@ -696,7 +710,7 @@ export function buildView(app: Dashboard) {
   const index = Object.keys(SCREENS).indexOf(S.screen);
   const runningAgents = new Set(active.map((m) => m.agent)).size;
 
-  return {
+  const view = {
     // Frame.
     onOv: on("overview"),
     onMan: on("mandates"),
@@ -1123,5 +1137,20 @@ export function buildView(app: Dashboard) {
     closeCmd: () => set({ cmd: false }),
     toast: S.toast,
     hasToast: !!S.toast,
+    // Settings: how the app looks, what is hidden, and whether the account can be deleted.
+    theme: S.theme,
+    dark: S.theme === "dark" || (S.theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches),
+    setTheme: (theme: State["theme"]) => {
+      localStorage.setItem(THEME, theme);
+      set({ theme });
+    },
+    hideAmounts: S.hide,
+    toggleHide: () => {
+      localStorage.setItem(HIDE, S.hide ? "0" : "1");
+      set({ hide: !S.hide });
+    },
+    balanceEmpty: data.balance <= 0,
+    deleteAccount: (confirm: string) => void app.deleteMyAccount(confirm),
   };
+  return S.hide ? maskAmounts(view) : view;
 }

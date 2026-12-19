@@ -141,6 +141,14 @@ export class OAuthStore {
     return row ? ({ ...row, used: row.used === 1 } as unknown as Token) : undefined;
   }
 
+  /** Removes every connection to an account, with the codes and tokens that belong to them. */
+  removeAccount(account: string): void {
+    const own = "(SELECT id FROM oauth_grants WHERE account = ?)";
+    this.#db.prepare(`DELETE FROM oauth_tokens WHERE grantId IN ${own}`).run(account);
+    this.#db.prepare(`DELETE FROM oauth_codes WHERE grantId IN ${own}`).run(account);
+    this.#db.prepare("DELETE FROM oauth_grants WHERE account = ?").run(account);
+  }
+
   #one(sql: string, value: string): Row | undefined {
     const row = this.#db.prepare(sql).get(value);
     return row ? { ...row } : undefined;

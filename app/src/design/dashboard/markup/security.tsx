@@ -4,8 +4,9 @@ import type { View } from "../view";
 export function Security({ v }: { v: View }) {
   return (
     <div className="page">
+      <p className="eyebrow">Security</p>
       <h1 style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
-        Security
+        Who can sign for you
       </h1>
       <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
         Who can act as an owner of this account: passkeys, and Stellar wallets you add.
@@ -30,25 +31,28 @@ export function Security({ v }: { v: View }) {
             </p>
           )}
 
-          <div className="card" style={{ padding: "8px 24px 12px" }}>
+          <div className="card slist">
             {v.signers.map((signer) => (
-              <div
-                key={signer.id}
-                style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center", padding: "14px 0", borderTop: "1px solid var(--line)" }}
-              >
-                <div style={{ minWidth: "0" }}>
-                  <p style={{ fontSize: "15px", fontWeight: "500", color: "var(--ink2)", overflowWrap: "anywhere" }}>
+              <div key={signer.id} className="srow">
+                <span className="sic">
+                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="7" cy="10" r="3" />
+                    <path d="M10 10h7M14 10v3" />
+                  </svg>
+                </span>
+                <span className="srow-t">
+                  <span className="srow-a" style={{ overflowWrap: "anywhere" }}>
                     {signer.label}
                     {signer.current && (
                       <span className="badge b-ok" style={{ marginLeft: "8px" }}>
                         Signed in with this
                       </span>
                     )}
-                  </p>
-                  <p style={{ fontSize: "13px", color: "var(--sub)" }}>
+                  </span>
+                  <span className="srow-b">
                     {signer.kind} · added {signer.added}
-                  </p>
-                </div>
+                  </span>
+                </span>
                 {signer.canRemove && (
                   <button type="button" className="btn btn-do" onClick={signer.remove} aria-label={`Remove ${signer.label}`}>
                     Remove

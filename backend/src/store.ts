@@ -391,6 +391,21 @@ export class Store {
     return this.#all("SELECT amount FROM gifts WHERE at >= ?", since).reduce((sum, row) => sum + BigInt(row.amount as string), 0n);
   }
 
+  /**
+   * Forgets an account: its passkeys, rules, payments, drafts, requests and withdrawals as this app
+   * keeps them. The account itself stays on Stellar, and the record of test money given stays too,
+   * so the daily budget still counts it. Returns how many rows went.
+   */
+  deleteAccount(account: string): number {
+    let removed = 0;
+    for (const table of ["rules", "attempts", "payments", "cursors", "accounts", "account_signers", "withdrawals", "proposals", "requests"]) {
+      // `accounts` names its key `id`; every other table has an `account` column.
+      const column = table === "accounts" ? "id" : "account";
+      removed += Number(this.#db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).run(account).changes);
+    }
+    return removed;
+  }
+
   addSigner(signer: SignerRecord): void {
     this.#db
       .prepare("INSERT INTO account_signers (credentialId, account, publicKey, ruleId, label, createdAt, kind) VALUES (?, ?, ?, ?, ?, ?, ?)")

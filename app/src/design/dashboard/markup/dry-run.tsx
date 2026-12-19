@@ -6,8 +6,9 @@ export function DryRun({ v }: { v: View }) {
   return (
     <>
       <div className="page">
+        <p className="eyebrow">Dry run</p>
         <h1 style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
-          Dry run
+          Test a payment first
         </h1>
         <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
           Test a payment against a mandate. Nothing is sent and nothing is saved.

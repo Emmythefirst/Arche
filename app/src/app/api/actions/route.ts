@@ -7,18 +7,19 @@
  */
 import { randomUUID } from "node:crypto";
 import { Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
-import { NETWORK_PASSPHRASE, Rejected, describeRefusal, keyFromEnv, runFlow, send } from "@arche/core";
+import { NETWORK_PASSPHRASE, Rejected, describeRefusal, keyFromEnv, runFlow, send, usdcHeld } from "@arche/core";
 import { BadRequest, prepareAction, unsignedAction } from "@/server/actions";
 import type { Action } from "@/server/actions";
-import { deployment } from "@/server/context";
+import { deployment, store } from "@/server/context";
 import { passkeySigner as passkeySignerValue } from "@arche/core";
 import { PasskeyError, verifyRegistration } from "@arche/backend/passkey/verify";
 import { challenges, origins, passkeysAvailable, rpId, sponsorKey } from "@/server/accounts";
 import { bytes, challengeOf } from "@/server/passkey-input";
-import { demoAllowed, deploymentFor, ownerAuthorized, passkeyAccount, passkeySigner } from "@/server/owner";
+import { demoAllowed, deploymentFor, ownerAuthorized, passkeyAccount, passkeySigner, sessionCookie, sessionSecret, sessions } from "@/server/owner";
 import { PasskeyRun, findRun } from "@/server/passkey-run";
 import type { Step } from "@/server/passkey-run";
 import { refuseForeignRequest } from "@/server/guard";
+import { oauthStore } from "@/server/oauth";
 
 interface Pending extends Action {
   transaction: Transaction;
@@ -116,6 +117,7 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const params = (body.params ?? {}) as Record<string, unknown>;
+    if (body.type === "delete-account") return await deleteAccount(request, params, scoped);
     const unsigned = unsignedAction(body.type, params, scoped);
     if (unsigned) {
       // A person acts on their own account; anyone else must be the app's owner.
@@ -194,4 +196,22 @@ export async function POST(request: Request): Promise<Response> {
     console.error(error);
     return fail("Something went wrong talking to testnet. Try again.", 502);
   }
+}
+
+/**
+ * Deletes a person's account from Arche: what this app keeps about it, and their session. The account
+ * itself stays on Stellar, so it is refused while any money is in it (nobody could reach that money
+ * afterwards), and it needs the word typed in. Only for accounts made with a passkey.
+ */
+async function deleteAccount(request: Request, params: Record<string, unknown>, scoped: ReturnType<typeof deploymentFor>): Promise<Response> {
+  const person = passkeyAccount(request);
+  const sponsor = sponsorKey();
+  if (!person || !sponsor) return fail("Only an account made with a passkey can be deleted", 403);
+  if (String(params.confirm ?? "").trim().toLowerCase() !== "delete") return fail("Type delete to confirm", 400);
+  const held = await usdcHeld(scoped, person.id, sponsor.publicKey());
+  if (held > 0n) return fail("Send your money out before deleting the account. Money left in it could not be reached from Arche.", 409);
+  oauthStore().removeAccount(person.id);
+  store().deleteAccount(person.id);
+  sessions().close(sessionSecret(request));
+  return Response.json({ done: true, deleted: true }, { headers: { "set-cookie": sessionCookie("", 0) } });
 }

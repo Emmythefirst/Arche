@@ -1,7 +1,8 @@
 // How the signed-in app looks: soft grey ground, white rounded cards, black pill buttons, a bar across the top.
 // Everything is scoped to .app, so the welcome screen and the landing page keep their own look.
 export const appTheme = `
-.app{--lift:0 0 0 1px rgb(17 22 17/.06),0 2px 8px -2px rgb(17 22 17/.07);--float:0 1px 2px rgb(17 22 17/.06),0 10px 28px -10px rgb(26 40 24/.25);min-height:100vh;background:var(--surf);letter-spacing:-.005em}
+.app{--card:#fff;--lift:0 0 0 1px rgb(17 22 17/.06),0 2px 8px -2px rgb(17 22 17/.07);--float:0 1px 2px rgb(17 22 17/.06),0 10px 28px -10px rgb(26 40 24/.25);min-height:100vh;background:var(--surf);color:var(--ink);letter-spacing:-.005em}
+.app h1{color:var(--ink2)}
 .app .btn{height:40px;padding:0 18px;border-radius:999px;font-size:14px}
 .app .btn-p{box-shadow:0 6px 14px -6px rgb(46 64 44/.5)}
 .app .btn-s{background:#fff;color:var(--ink2);border-color:transparent;box-shadow:var(--lift)}
@@ -10,7 +11,7 @@ export const appTheme = `
 .app .btn-g{height:32px;padding:0 12px}
 .app .card,.app .pcard{border:0;border-radius:24px;box-shadow:var(--lift)}
 .app .pcard.on{box-shadow:0 0 0 2px var(--s700)}
-.app .inp{height:44px;border-radius:14px}
+.app .inp{height:44px;border-radius:14px;border-color:var(--s200)}
 .app .seg button.on{box-shadow:0 1px 2px rgb(17 22 17/.1)}
 .app .modal{border-radius:28px}
 .app .toast{left:50%;right:auto;transform:translateX(-50%);bottom:28px;border-radius:999px;padding:12px 20px;animation:none}
@@ -74,7 +75,7 @@ export const appTheme = `
 .app .seg{background:transparent;padding:0;gap:8px;border-radius:0}
 .app .seg button{height:40px;padding:0 16px;border-radius:999px;background:#fff;color:var(--ink);box-shadow:var(--lift)}
 .app .seg button.on{background:var(--s800);color:#fff;box-shadow:none}
-.app select{border-radius:999px!important;height:40px!important;padding:0 14px!important;border:0!important;box-shadow:var(--lift)}
+.app select{border-radius:999px!important;height:44px!important;padding:0 16px!important;border:1px solid var(--s200)!important;background:var(--card)}
 .avatar.big{width:64px;height:64px;font-size:24px}
 .settings{max-width:640px;margin:0 auto}.settings h1{margin-bottom:20px}
 .tkt{padding:0!important;overflow:hidden}
@@ -111,6 +112,35 @@ button.tile{transition:transform 200ms var(--ease),box-shadow 200ms}button.tile:
 .tile-b{display:flex;gap:8px;margin-top:14px}
 .sendcard{max-width:640px}
 .sendconfirm{margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--surf);font-size:14px;line-height:20px;color:var(--ink2)}
+.switch{flex:none;position:relative;width:52px;height:30px;padding:0;border:0;border-radius:999px;background:var(--s200);transition:background-color 180ms}
+.switch span{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.25);transition:transform 200ms var(--ease)}
+.switch.on{background:var(--s700)}.switch.on span{transform:translateX(22px)}
+.textbtn{border:0;background:none;padding:0;font-size:13px;color:var(--sub);text-decoration:underline;text-underline-offset:3px}.textbtn:hover{color:#B42318}
+.delwarn{margin-top:16px;padding:14px 16px;border-radius:16px;background:#FFF1D6;color:#8A4B00;font-size:14px;line-height:20px}.delwarn .btn{margin-top:10px}
+.app .btn-d{background:#D92D20;color:#fff}
+/* Dark: the same app on a dark ground. The greens turn into light tints for text and into mid greens for buttons. */
+.app.dark{--card:#171F16;--surf:#0F140E;--surf2:#1C241B;--line:#283226;--ink:#D3DCD1;--ink2:#F1F5EF;--sub:#93A18F;--ctl:#4A584A;--s50:#1B281A;--s100:#233421;--s200:#2F4530;--s300:#415C42;--s400:#6E8A6A;--s500:#8CA888;--s600:#7DAE78;--s700:#A8D3A3;--s800:#C2E6BD;--s900:#E1F4DE;--lift:0 0 0 1px rgb(255 255 255/.06),0 2px 8px -2px rgb(0 0 0/.5);--float:0 1px 2px rgb(0 0 0/.4),0 10px 28px -10px rgb(0 0 0/.7);color-scheme:dark}
+.app.dark .card,.app.dark .pcard,.app.dark .tile,.app.dark .btn-s,.app.dark .round,.app.dark .modal,.app.dark .menu,.app.dark .signout,.app.dark .seg button,.app.dark .chip,.app.dark .inp,.app.dark select,.app.dark .kbd,.app.dark .pn.on{background:var(--card)}
+.app.dark .receive-q svg{background:#fff}
+.app.dark .btn-p{background:#4F7B4C;color:#fff;box-shadow:0 6px 14px -6px rgb(0 0 0/.6)}.app.dark .btn-p:hover{background:#5C8A58}
+.app.dark .btn-s{color:var(--ink2)}
+.app.dark .chip.on,.app.dark .seg button.on{background:#4F7B4C;color:#fff}
+.app.dark .avatar{background:#4F7B4C;color:#fff}
+.app.dark .topbar{background:rgb(15 20 14/.82)}
+.app.dark .pillnav{background:rgb(23 31 22/.8)}
+.app.dark .pn.on{color:var(--ink2);box-shadow:0 1px 2px rgb(0 0 0/.4)}
+.app.dark .mi:hover,.app.dark button.srow:hover,.app.dark a.srow:hover,.app.dark .cur:hover{background:var(--surf2)}
+.app.dark .strip.warn,.app.dark .delwarn,.app.dark [style*="background: rgb(255, 241, 214)"],.app.dark [style*="background: rgb(255, 248, 232)"]{background:#33290F!important;border-color:#5A4515!important}
+.app.dark [style*="color: rgb(138, 75, 0)"],.app.dark .strip.warn,.app.dark .delwarn{color:#F2C27B!important}
+.app.dark [style*="color: rgb(180, 35, 24)"],.app.dark .signout.out,.app.dark .mi.warn,.app.dark .mi.warn svg{color:#FF8F85!important}
+.app.dark .b-bad{background:#3A1B18;color:#FF9A90}.app.dark .b-warn{background:#33290F;color:#F2C27B}.app.dark .b-info{background:#16283E;color:#8CC2FF}.app.dark .b-ok{background:var(--s100);color:var(--s800)}
+.app.dark .btn-do{background:var(--card);color:#FF8F85;box-shadow:0 0 0 1px #5A2A26}
+.app.dark .tkt-bot{background:var(--surf2)}
+.app.dark .switch{background:#34413A}.app.dark .switch.on{background:#4F7B4C}
+.app.dark .meter{background:#243023}.app.dark .meter i{background:#6FA86A}
+.app.dark [style*="background: rgb(255, 232, 230)"]{background:#3A1B18!important}
+.app.dark .ic[style*="background"]{filter:brightness(.8)}
+.app.dark [style*="background: rgb(255, 255, 255)"]:not(svg):not(.avatar){background:var(--card)!important;color:var(--ink)!important}
 .app .page>.scrim{animation:fadein 200ms var(--ease) both!important}
 @media(max-width:900px){.topbar{grid-template-columns:1fr auto;padding:10px 16px}.pillnav{grid-column:1/-1;grid-row:2;justify-content:space-between}.pn{flex:1;justify-content:center;padding:0 10px}.wrap{padding:8px 16px 32px}}
 @media(max-width:640px){.who-n{display:none}.pn span{display:none}.pn.on span{display:inline}.app .btn-xl{padding:0 12px}}

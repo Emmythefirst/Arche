@@ -75,3 +75,22 @@ test("counts the test money given in a window, and gives back a reservation that
   assert.equal(store.giftedSince("2026-12-16T00:00:00Z"), 10_0000000n);
   assert.ok(old < recent && recent < failed);
 });
+
+test("forgets one account's records and leaves everyone else's", () => {
+  const store = new Store(":memory:");
+  store.addAccount(record("CAAA", "cred-a"));
+  store.addAccount(record("CBBB", "cred-b"));
+  for (const account of ["CAAA", "CBBB"]) {
+    store.addSigner({ credentialId: "s-" + account, account, publicKey: "04ab", ruleId: 0, label: "x", createdAt: "2026-12-18T00:00:00Z", kind: "passkey" });
+    store.addWithdrawal({ txHash: "tx-" + account, account, recipient: "GXYZ", amount: 5n, at: "2026-12-18T00:00:00Z" });
+    store.reserveGift(account, 5_0000000n, "2026-12-19T10:00:00Z");
+  }
+  assert.ok(store.deleteAccount("CAAA") >= 3);
+  assert.equal(store.account("CAAA"), undefined);
+  assert.equal(store.accountByCredential("cred-a"), undefined);
+  assert.equal(store.withdrawals("CAAA").length, 0);
+  // The other account is untouched, and the gift stays counted for the daily budget.
+  assert.equal(store.account("CBBB")?.credentialId, "cred-b");
+  assert.equal(store.withdrawals("CBBB").length, 1);
+  assert.equal(store.giftedSince("2026-12-19T00:00:00Z"), 10_0000000n);
+});

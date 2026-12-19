@@ -23,6 +23,9 @@ const I = {
   link: ic(<><path d="M9 11a3 3 0 0 0 4 0l2.500-2.500a3 3 0 0 0-4-4L10.500 5.500" /><path d="M11 9a3 3 0 0 0-4 0L4.500 11.500a3 3 0 0 0 4 4l1-1" /></>),
   book: ic(<path d="M4 4.500A1.500 1.500 0 0 1 5.500 3H16v12H5.500A1.500 1.500 0 0 0 4 16.500v-12ZM4 16.500A1.500 1.500 0 0 0 5.500 18H16" />),
   help: ic(<><circle cx="10" cy="10" r="7" /><path d="M8 8a2 2 0 1 1 2.800 1.800c-.6.300-.8.700-.8 1.200M10 13.500h.01" /></>),
+  sun: ic(<><circle cx="10" cy="10" r="3.500" /><path d="M10 2.500v1.500M10 16v1.500M2.500 10H4M16 10h1.500M4.700 4.700l1 1M14.300 14.300l1 1M15.300 4.700l-1 1M5.700 14.300l-1 1" /></>),
+  eye: ic(<><path d="M2.500 10s2.800-5 7.500-5 7.500 5 7.500 5-2.800 5-7.500 5-7.500-5-7.500-5Z" /><path d="m3.500 16.500 13-13" /></>),
+  trash: ic(<path d="M4.500 6h11M8 6V4.500h4V6M6 6l.6 9.500a1 1 0 0 0 1 .9h4.800a1 1 0 0 0 1-.9L14 6" />),
   out: ic(<path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M12 7l3 3-3 3M15 10H8" />),
   copy: ic(<><rect x="7" y="7" width="9" height="9" rx="2" /><path d="M13 7V5.500A1.500 1.500 0 0 0 11.500 4h-6A1.500 1.500 0 0 0 4 5.500v6A1.500 1.500 0 0 0 5.500 13H7" /></>),
 };
@@ -105,6 +108,8 @@ function Window({ title, onClose, children }: { title: string; onClose: () => vo
 export function Settings({ v }: { v: View }) {
   const [currency, setCurrency] = useState(false);
   const [token, setToken] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [typed, setTyped] = useState("");
   const initial = (v.accountTitle.trim()[0] ?? "A").toUpperCase();
   const usd = v.usdAria;
   const explorer = `https://stellar.expert/explorer/testnet/${v.moneyAddress.startsWith("C") ? "contract" : "account"}/${v.moneyAddress}`;
@@ -149,6 +154,20 @@ export function Settings({ v }: { v: View }) {
         note="Your balance is held in USDC, a dollar stablecoin on Stellar, always 1 to 1 with the dollar. The currency you pick only changes how amounts are shown."
       >
         <Row icon={I.coin} title="Display currency" desc="Only changes how amounts are shown." value={usd ? "USD" : "NGN"} onClick={() => setCurrency(true)} />
+        <div className="srow">
+          <span className="sic">{I.sun}</span>
+          <span className="srow-t">
+            <span className="srow-a">Appearance</span>
+            <span className="srow-b">For Arche on this device.</span>
+          </span>
+          <div className="seg" role="group" aria-label="Appearance">
+            {(["light", "dark", "system"] as const).map((choice) => (
+              <button key={choice} type="button" className={v.theme === choice ? "on" : ""} aria-pressed={v.theme === choice} onClick={() => v.setTheme(choice)}>
+                {choice.charAt(0).toUpperCase() + choice.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
       </Group>
 
       <Group title="Money">
@@ -180,6 +199,16 @@ export function Settings({ v }: { v: View }) {
 
       <Group title="Security and privacy">
         <Row icon={I.link} title="Your account on Stellar Expert" desc={<span className="mono">{v.accountKey}</span>} href={explorer} />
+        <div className="srow">
+          <span className="sic">{I.eye}</span>
+          <span className="srow-t">
+            <span className="srow-a">Hide amounts</span>
+            <span className="srow-b">Masks your balance and amounts on this device.</span>
+          </span>
+          <button type="button" role="switch" aria-checked={v.hideAmounts} aria-label="Hide amounts" className={`switch${v.hideAmounts ? " on" : ""}`} onClick={v.toggleHide}>
+            <span />
+          </button>
+        </div>
       </Group>
 
       <Group title="Help">
@@ -193,6 +222,11 @@ export function Settings({ v }: { v: View }) {
         {v.signerActionLabel}
       </button>
       {leaving && <p className="signout-n">Your account stays safe on Stellar. Sign back in any time.</p>}
+      {v.showSecurity && (
+        <p style={{ textAlign: "center", marginTop: "14px" }}>
+          <button type="button" className="textbtn" onClick={() => setRemoving(true)}>Delete account</button>
+        </p>
+      )}
 
       {currency && (
         <Window title="Display currency" onClose={() => setCurrency(false)}>
@@ -221,6 +255,52 @@ export function Settings({ v }: { v: View }) {
               )}
             </button>
           ))}
+        </Window>
+      )}
+
+      {removing && (
+        <Window
+          title="Delete your account?"
+          onClose={() => {
+            setRemoving(false);
+            setTyped("");
+          }}
+        >
+          <p className="receive-p" style={{ textAlign: "left", marginTop: "12px" }}>
+            This removes your account from Arche: your mandates, receipts, drafts, passkeys and connected apps, and your sign-in. It cannot be undone here.
+          </p>
+          <p className="receive-p" style={{ textAlign: "left", marginTop: "8px" }}>
+            Your account itself stays on Stellar, and so does anything left in it. Nobody could reach that money from Arche, so it has to be empty first. Mandates on Stellar end on their own.
+          </p>
+          {v.balanceEmpty ? (
+            <>
+              <label className="lab" htmlFor="del-word" style={{ marginTop: "16px" }}>Type delete to confirm</label>
+              <input id="del-word" className="inp" autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
+              <button
+                type="button"
+                className="btn btn-d btn-xl"
+                style={{ width: "100%", marginTop: "16px" }}
+                disabled={typed.trim().toLowerCase() !== "delete"}
+                onClick={() => v.deleteAccount(typed)}
+              >
+                Delete my account
+              </button>
+            </>
+          ) : (
+            <div className="delwarn" role="status">
+              <p>Your account still holds {v.balanceT}. Send it out first.</p>
+              <button
+                type="button"
+                className="btn btn-p"
+                onClick={() => {
+                  setRemoving(false);
+                  v.goMoney();
+                }}
+              >
+                Go to Money
+              </button>
+            </div>
+          )}
         </Window>
       )}
 

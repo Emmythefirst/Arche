@@ -55,6 +55,9 @@ export interface State {
   gettingMoney: boolean;
   /** The Receive window (the account's address as a QR code) is open. */
   receive: boolean;
+  /** How the app looks, and whether amounts are masked. Both are kept on this device. */
+  theme: "light" | "dark" | "system";
+  hide: boolean;
   /** What to call the passkey about to be added. */
   backupLabel: string;
   /** A wallet this browser used before is being reconnected, so the welcome screen should wait. */
@@ -91,8 +94,10 @@ export interface State {
 }
 
 const DISMISSED = "arche.dismissedWarnings";
+export const THEME = "arche.theme";
+export const HIDE = "arche.hideAmounts";
 /** These only take something away, so there is nothing to sign. */
-const UNSIGNED = new Set(["reject-request", "reject-proposal", "revoke-assistant", "revoke-connection", "create-access-token"]);
+const UNSIGNED = new Set(["delete-account", "reject-request", "reject-proposal", "revoke-assistant", "revoke-connection", "create-access-token"]);
 const POLL_MS = 2_500;
 export const DURATIONS = { 1: 720, 6: 4_320, 24: 17_280, 168: 120_960 } as const;
 
@@ -121,6 +126,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     connecting: false,
     backupLabel: "",
     receive: false,
+    theme: "light",
+    hide: false,
     sendTo: "",
     sendAmount: "",
     confirmSend: false,
@@ -151,6 +158,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   };
 
   private alive = false;
+  private scheme: MediaQueryList | null = null;
+  private onScheme = () => this.forceUpdate();
   private frame = 0;
   private timers: Record<string, ReturnType<typeof setTimeout>> = {};
   /** For the drag on "slide to approve". */
@@ -160,6 +169,11 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   componentDidMount() {
     this.alive = true;
     void this.loadMe();
+    // Looks and masking are kept on this device. "System" follows the device, and follows it when it changes.
+    const theme = localStorage.getItem(THEME);
+    this.setState({ theme: theme === "dark" || theme === "system" ? theme : "light", hide: localStorage.getItem(HIDE) === "1" });
+    this.scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    this.scheme.addEventListener("change", this.onScheme);
     this.setState({ dismissed: JSON.parse(localStorage.getItem(DISMISSED) ?? "[]") as string[] });
     // Someone who connected a wallet before goes straight in, once the wallet answers.
     if (walletRemembered()) this.setState({ resuming: true });
@@ -174,6 +188,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
 
   componentWillUnmount() {
     this.alive = false;
+    this.scheme?.removeEventListener("change", this.onScheme);
     cancelAnimationFrame(this.frame);
     Object.values(this.timers).forEach(clearTimeout);
     clearInterval(this.timers.dry);
@@ -442,6 +457,12 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     } finally {
       this.setState({ passkeyBusy: false });
     }
+  }
+
+  /** Deletes the account from Arche (the server checks it is empty), then signs the person out. */
+  async deleteMyAccount(confirm: string) {
+    const reply = await this.act("delete-account", { confirm }, "Your account was deleted from Arche.");
+    if (reply) await this.signOutPasskey();
   }
 
   async signOutPasskey() {

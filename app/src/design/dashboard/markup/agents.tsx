@@ -6,8 +6,9 @@ export function Agents({ v }: { v: View }) {
   return (
     <>
       <div className="page">
+        <p className="eyebrow">Agents</p>
         <h1 style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
-          Agents
+          What your agents did
         </h1>
         <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
           A plain history of what each agent did. No scores.
@@ -57,13 +58,10 @@ export function Agents({ v }: { v: View }) {
                   marginTop: "20px",
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fit,minmax(min(120px,100%),1fr))",
-                  gap: "1px",
-                  background: "var(--line)",
-                  borderRadius: "14px",
-                  overflow: "hidden",
+                  gap: "10px",
                 }}
               >
-                <div style={{ background: "#fff", padding: "14px 16px" }}>
+                <div style={{ background: "var(--surf)", borderRadius: "16px", padding: "14px 16px" }}>
                   <p
                     className="num"
                     style={{
@@ -78,7 +76,7 @@ export function Agents({ v }: { v: View }) {
                   </p>
                   <p style={{ fontSize: "12px", color: "var(--sub)" }}>payments</p>
                 </div>
-                <div style={{ background: "#fff", padding: "14px 16px" }}>
+                <div style={{ background: "var(--surf)", borderRadius: "16px", padding: "14px 16px" }}>
                   <p
                     className="num"
                     style={{
@@ -93,7 +91,7 @@ export function Agents({ v }: { v: View }) {
                   </p>
                   <p style={{ fontSize: "12px", color: "var(--sub)" }}>refused</p>
                 </div>
-                <div style={{ background: "#fff", padding: "14px 16px" }}>
+                <div style={{ background: "var(--surf)", borderRadius: "16px", padding: "14px 16px" }}>
                   <p
                     className="num"
                     style={{
@@ -108,7 +106,7 @@ export function Agents({ v }: { v: View }) {
                   </p>
                   <p style={{ fontSize: "12px", color: "var(--sub)" }}>average payment</p>
                 </div>
-                <div style={{ background: "#fff", padding: "14px 16px" }}>
+                <div style={{ background: "var(--surf)", borderRadius: "16px", padding: "14px 16px" }}>
                   <p
                     className="num"
                     style={{
