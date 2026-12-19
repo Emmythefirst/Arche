@@ -157,5 +157,37 @@ body:has(.app .scrim){overflow:hidden}
 @media(max-width:1100px){.qa-t,.qa-k{display:none}.qa{padding:0;width:46px}}
 @media(max-width:900px){.brand{display:none}.topbar{grid-template-columns:minmax(0,1fr) auto;padding:10px 16px;gap:10px}.pillnav{justify-self:start}.pn{justify-content:center;padding:0 14px}.wrap{padding:8px 16px 32px}}
 @media(max-width:720px){.pn{padding:0 13px}.pn span{display:none}.pn.on span{display:inline}.app .btn-xl{padding:0 12px}.tb-right{gap:8px}}
+/* Phone: the way Talise lays out its app. The avatar and search stay at the top; the four screens float in a bar at the
+   bottom with the agents beside it, and windows rise from the bottom as sheets. */
+@media(max-width:640px){
+.topbar{grid-template-columns:auto 1fr auto;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:rgb(246 248 245/.94);-webkit-backdrop-filter:none;backdrop-filter:none}
+.app.dark .topbar{background:rgb(15 20 14/.94)}
+.tb-right{display:contents}
+.menu-wrap{grid-column:1;grid-row:1;justify-self:start}
+.qa{grid-column:3;grid-row:1}
+.menu{left:0;right:auto;transform-origin:top left;width:min(320px,calc(100vw - 32px))}
+.pillnav{position:fixed;justify-self:stretch;width:auto;z-index:45;left:16px;right:92px;bottom:calc(14px + env(safe-area-inset-bottom,0px));gap:0;padding:6px;background:rgb(255 255 255/.9);box-shadow:0 12px 32px -8px rgb(26 40 24/.35),0 0 0 1px rgb(17 22 17/.05)}
+.app.dark .pillnav{background:#1B241A;box-shadow:0 12px 32px -8px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.09)}
+.app.dark .round.agent{box-shadow:0 12px 32px -8px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.09)}
+.pn{position:relative;flex:1;height:54px;padding:0!important;justify-content:center;color:var(--sub)}
+.pn svg{width:25px;height:25px}
+.pn span{display:none!important}
+.pn.on,.app.dark .pn.on{background:transparent;box-shadow:none;color:var(--ink2)}
+.pn.on:before{content:"";position:absolute;top:3px;left:50%;margin-left:-2.5px;width:5px;height:5px;border-radius:50%;background:var(--ink2)}
+.pn-n{position:absolute;top:8px;left:calc(50% + 6px)}
+.round.agent{position:fixed;z-index:45;right:16px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:66px;height:66px}
+.round.agent svg{width:28px;height:28px}
+.wrap{padding:6px 16px 24px}
+.foot{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+.app .toast{bottom:calc(98px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px)}
+.hero{padding-top:32px}
+.srow:has(.seg){flex-wrap:wrap}.srow:has(.seg) .seg{order:3;width:100%;margin-top:4px}.srow:has(.seg) .seg button{flex:1}
+.settings h1,.money h1{margin-top:6px}
+.app .scrim:not(.cmdk){align-items:flex-end!important;padding:0!important}
+.app .scrim:not(.cmdk)>.modal{width:100%!important;max-width:100%!important;margin:0!important;border-radius:28px 28px 0 0!important;max-height:92dvh;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px));animation:sheet 300ms var(--ease)}
+.app .scrim:not(.cmdk)>.modal:before{content:"";display:block;width:40px;height:5px;margin:0 auto 14px;border-radius:3px;background:var(--s200)}
+.app .scrim.cmdk{padding-left:12px!important;padding-right:12px!important}
+}
+@keyframes sheet{from{transform:translateY(48px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.menu{animation:none}.pn,.round{transition:none}}
 `;

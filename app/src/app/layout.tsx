@@ -1,6 +1,6 @@
 import type { Viewport } from "next";
 
-export const viewport: Viewport = { themeColor: "#445941" };
+export const viewport: Viewport = { themeColor: "#445941", viewportFit: "cover" };
 
 // Each screen brings the design's own styles, so the layout adds none.
 export default function Layout({ children }: { children: React.ReactNode }) {

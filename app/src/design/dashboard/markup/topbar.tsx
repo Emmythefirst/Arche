@@ -93,7 +93,7 @@ export function TopBar({ v }: { v: View }) {
         </nav>
 
         <div className="tb-right">
-          <button type="button" className={`round ${v.onAg}`} onClick={v.goAg} aria-label="Agents" title="Agents">
+          <button type="button" className={`round agent ${v.onAg}`} onClick={v.goAg} aria-label="Agents" title="Agents">
             {AGENT}
           </button>
           <button type="button" className="qa" onClick={v.openCmd} aria-label="Open quick actions" title="Quick actions (Ctrl or ⌘ + K)">

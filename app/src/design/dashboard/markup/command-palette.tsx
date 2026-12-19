@@ -5,7 +5,7 @@ import type { View } from "../view";
 export function CommandPalette({ v }: { v: View }) {
   return (
     <>
-      <div className="scrim" style={{ alignItems: "flex-start", paddingTop: "12vh" }} onClick={v.closeCmd}>
+      <div className="scrim cmdk" style={{ alignItems: "flex-start", paddingTop: "12vh" }} onClick={v.closeCmd}>
         <div
           className="modal"
           role="dialog"
