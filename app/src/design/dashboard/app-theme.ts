@@ -67,7 +67,7 @@ export const appTheme = `
 .receive-n{margin-top:10px;text-align:center;font-size:12px;line-height:17px;color:var(--sub)}
 .app h1{font-size:clamp(30px,4.4vw,42px)!important;line-height:1.08!important;font-weight:400!important;letter-spacing:-.035em!important}
 .app h1+p{font-size:16px}
-.eyebrow{font-size:14px;color:var(--sub);margin-bottom:6px}
+.app h1.pt{margin-top:26px}
 .lead{margin-top:10px;font-size:16px;line-height:24px;color:var(--sub);max-width:640px}.lead strong{color:var(--ink2);font-weight:500}
 .mrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:24px}
 .empty.wide{padding:56px 24px}

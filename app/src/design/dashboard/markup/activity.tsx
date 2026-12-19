@@ -7,7 +7,7 @@ export function Activity({ v }: { v: View }) {
   return (
     <>
       <div className="page">
-        <h1 style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
+        <h1 className="pt" style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
           All activity
         </h1>
         <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
