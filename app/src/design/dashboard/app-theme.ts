@@ -151,6 +151,8 @@ button.tile{transition:transform 200ms var(--ease),box-shadow 200ms}button.tile:
 html:has(.app){scrollbar-gutter:stable}
 body:has(.app .scrim){overflow:hidden}
 .app .modal,.sel-m{overscroll-behavior:contain}
+.sic.flag{padding:0;object-fit:cover;border:1px solid var(--line);background:var(--card)}
+.back{display:inline-flex;align-items:center;gap:8px;height:40px;margin:4px 0 8px -6px;padding:0 14px 0 10px;border:0;border-radius:999px;background:transparent;color:var(--sub);font:500 14px/1 Inter,sans-serif;transition:background-color 150ms,color 150ms}.back:hover{background:var(--surf2);color:var(--ink2)}
 .app .page>.scrim{animation:fadein 200ms var(--ease) both!important}
 @media(max-width:1100px){.qa-t,.qa-k{display:none}.qa{padding:0;width:46px}}
 @media(max-width:900px){.brand{display:none}.topbar{grid-template-columns:minmax(0,1fr) auto;padding:10px 16px;gap:10px}.pillnav{justify-self:start}.pn{justify-content:center;padding:0 14px}.wrap{padding:8px 16px 32px}}

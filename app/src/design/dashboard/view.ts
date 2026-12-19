@@ -737,6 +737,7 @@ export function buildView(app: Dashboard) {
     goSec: () => app.go("security"),
     goMoney: () => app.go("money"),
     goSettings: () => app.go("settings"),
+    backTo: S.from,
     assistantTools,
     receiveOpen: S.receive,
     openReceive: () => set({ receive: true }),

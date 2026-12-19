@@ -55,6 +55,8 @@ export interface State {
   confirmSend: boolean;
   sendingMoney: boolean;
   gettingMoney: boolean;
+  /** The screen was opened from Settings, so it offers a way back there. */
+  from: "settings" | null;
   /** The Receive window (the account's address as a QR code) is open. */
   receive: boolean;
   /** How the app looks, and whether amounts are masked. Both are kept on this device. */
@@ -129,6 +131,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     connecting: false,
     backupLabel: "",
     receive: false,
+    from: null,
     theme: "light",
     hide: false,
     sendTo: "",
@@ -329,7 +332,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   }
 
   go(screen: Screen) {
-    this.setState({ screen, openR: null, confirmEnd: null, disp: {}, focus: null });
+    const from = this.state.screen === "settings" && screen !== "settings" ? "settings" : null;
+    this.setState({ screen, from, openR: null, confirmEnd: null, disp: {}, focus: null });
     if (screen === "dryrun") this.runDry();
   }
 

@@ -29,6 +29,10 @@ const I = {
   out: ic(<path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M12 7l3 3-3 3M15 10H8" />),
   copy: ic(<><rect x="7" y="7" width="9" height="9" rx="2" /><path d="M13 7V5.500A1.500 1.500 0 0 0 11.500 4h-6A1.500 1.500 0 0 0 4 5.500v6A1.500 1.500 0 0 0 5.500 13H7" /></>),
 };
+/** A round flag, or the symbol (or an icon) in the same circle when the currency has none. */
+function Flag({ flag, fallback }: { flag?: string; fallback: ReactNode }) {
+  return flag ? <img className="sic flag" src={`/flags/${flag}.svg`} alt="" width={38} height={38} loading="lazy" /> : <span className="sic">{fallback}</span>;
+}
 const Chevron = () => (
   <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="m8 5 5 5-5 5" />
@@ -153,7 +157,7 @@ export function Settings({ v }: { v: View }) {
         title="Preferences"
         note="Your balance is held in USDC, a dollar stablecoin on Stellar, always 1 to 1 with the dollar. The currency you pick only changes how amounts are shown."
       >
-        <Row icon={I.coin} title="Display currency" desc="Only changes how amounts are shown." value={v.currency} onClick={() => setCurrency(true)} />
+        <Row icon={<Flag flag={v.currencies.find((choice) => choice.code === v.currency)?.flag} fallback={I.coin} />} title="Display currency" desc="Only changes how amounts are shown." value={v.currency} onClick={() => setCurrency(true)} />
         <div className="srow">
           <span className="sic">{I.sun}</span>
           <span className="srow-t">
@@ -260,7 +264,7 @@ export function Settings({ v }: { v: View }) {
                     setSearch("");
                   }}
                 >
-                  <span className="sic">{choice.symbol.trim()}</span>
+                  <Flag flag={choice.flag} fallback={choice.symbol.trim()} />
                   <span className="srow-t">
                     <span className="srow-a">{choice.name}</span>
                     <span className="srow-b">
