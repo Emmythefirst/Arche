@@ -1,23 +1,22 @@
-// The design's markup for this part of the app.
+// Mandates, as passes: each is a ticket an agent holds (who, what is left, until when, and where it can pay).
+// Opening one shows its limits, services, receipts and the owner's buttons in a window.
 import { Fragment } from "react";
 import type { View } from "../view";
 
+const Ticket = ({ size = 20 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 6.500A1.500 1.500 0 0 1 4.500 5h11A1.500 1.500 0 0 1 17 6.500V8a2 2 0 0 0 0 4v1.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 3 13.500V12a2 2 0 0 0 0-4zM12 5v10" />
+  </svg>
+);
+
 export function Mandates({ v }: { v: View }) {
   return (
-    <>
-      <div className="page">
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div>
-            <h1 className="pt"
-              style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}
-            >
-              Money for a purpose
-            </h1>
-            <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
-              One task, one budget, one deadline. Each is a rule on your account.
-            </p>
-          </div>
-          <div className="mrow">
+    <div className="page mandates">
+      <h1 className="pt" style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>
+        Money for a purpose
+      </h1>
+      <p className="lead">Each mandate is a pass: one task, one budget, one deadline. Your agent can spend inside it and nowhere else.</p>
+        <div className="mrow">
           <div className="seg" role="group" aria-label="Mandate list">
             <button type="button" className={v.tabActiveCls} onClick={v.tabActive}>
               {"Active "}
@@ -38,11 +37,10 @@ export function Mandates({ v }: { v: View }) {
             </svg>
             New mandate
           </button>
-          </div>
         </div>
         {v.showDrafts && (
           <>
-            <div style={{ marginTop: "24px", display: "flex", flexDirection: "column", gap: "16px", maxWidth: "760px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               <p style={{ fontSize: "14px", color: "var(--sub)" }}>
                 An assistant proposed these. A draft does nothing until you approve it here.
               </p>
@@ -107,335 +105,194 @@ export function Mandates({ v }: { v: View }) {
           </>
         )}
         {v.showList && (
-          <>
-            <div style={{ marginTop: "28px", display: "flex", flexWrap: "wrap", gap: "28px", alignItems: "flex-start" }}>
-              <div style={{ flex: "1 1 280px", maxWidth: v.noList ? "none" : "380px", display: "flex", flexDirection: "column", gap: "12px" }}>
-                {v.listRows.map((m, index) => (
-                  <Fragment key={m.id ?? index}>
-                    <button type="button" className={m.cls} onClick={m.pick} aria-pressed={m.on}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-                        <span className={m.badgeCls}>
-                          <span className="dot" />
-                          <span className="sc-interp">{m.badge}</span>
-                        </span>
-                        <span className="num" style={{ fontSize: "12px", color: "var(--sub)" }}>
-                          <span className="sc-interp">{m.left}</span>
-                        </span>
-                      </div>
-                      <p
-                        style={{
-                          marginTop: "10px",
-                          fontSize: "15px",
-                          lineHeight: "20px",
-                          fontWeight: "500",
-                          letterSpacing: "-.01em",
-                          color: "var(--ink2)",
-                        }}
-                      >
-                        <span className="sc-interp">{m.name}</span>
-                      </p>
-                      <div
-                        style={{
-                          marginTop: "10px",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          fontSize: "13px",
-                          color: "var(--sub)",
-                        }}
-                      >
-                        <span>
-                          <span className="sc-interp">{m.agent}</span>
-                        </span>
-                        <span className="num">
-                          <span className="sc-interp">{m.spentT}</span>
-                          {" of "}
-                          <span className="sc-interp">{m.budgetT}</span>
-                        </span>
-                      </div>
-                      <div className="meter" style={{ marginTop: "8px" }}>
-                        <i style={{ width: `${m.pct}%` }} />
-                      </div>
+          <div className="passes">
+            {v.listRows.map((m) => (
+              <button key={m.id} type="button" className={m.cls} onClick={m.pick} aria-haspopup="dialog" aria-label={`Open ${m.name}`}>
+                <span className="pass-top">
+                  <span className="pass-brand">
+                    <svg width="20" height="20" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+                      <rect width="26" height="26" rx="8" fill="#445941" />
+                      <path d="M7 19V12.5a6 6 0 0 1 12 0V19" stroke="#EBFDE8" strokeWidth="2.200" strokeLinecap="round" />
+                      <circle cx="13" cy="13" r="1.800" fill="#EBFDE8" />
+                    </svg>
+                    arche
+                  </span>
+                  <span className={m.badgeCls}>
+                    <span className="dot" />
+                    {m.badge}
+                  </span>
+                </span>
+                <span className="pass-who">
+                  <span className="pass-av" aria-hidden="true">{m.initial}</span>
+                  <span className="pass-t">
+                    <span className="pass-name">{m.name}</span>
+                    <span className="pass-sub">{m.live ? `${m.agent} can spend this` : `Held by ${m.agent}`}</span>
+                  </span>
+                </span>
+                <span className="pass-figs">
+                  <span>
+                    <span className="pass-l">{m.live ? "Left to spend" : "Spent"}</span>
+                    <span className="pass-n num">{m.live ? m.leftT : m.spentT}</span>
+                  </span>
+                  <span>
+                    <span className="pass-l">Budget</span>
+                    <span className="pass-n num">{m.budgetT}</span>
+                  </span>
+                  <span>
+                    <span className="pass-l">{m.live ? "Ends in" : "Ended"}</span>
+                    <span className={`pass-n num${m.live ? "" : " words"}`}>{m.endsT}</span>
+                  </span>
+                </span>
+                {m.live && (
+                  <span className="meter" aria-hidden="true">
+                    <i style={{ width: `${m.remainPct}%` }} />
+                  </span>
+                )}
+                <span className="pass-stub">
+                  <span>{m.where}</span>
+                  <b>Open</b>
+                </span>
+              </button>
+            ))}
+            {v.noList && (
+              <div className="card empty wide">
+                <span className="empty-i">
+                  <Ticket size={24} />
+                </span>
+                {v.tabActiveCls === "on" ? (
+                  <>
+                    <p className="empty-t">No running mandates</p>
+                    <p className="empty-s">An agent can only spend inside a mandate, so none can spend right now.</p>
+                    <button type="button" className="btn btn-p" onClick={v.openCreate}>
+                      New mandate
                     </button>
-                  </Fragment>
-                ))}
-                {v.noList && (
-                  <div className="card empty wide">
-                    {v.tabActiveCls === "on" ? (
-                      <>
-                        <p className="empty-t">No running mandates</p>
-                        <p className="empty-s">An agent can only spend inside a mandate, so none can spend right now.</p>
-                        <button type="button" className="btn btn-p" onClick={v.openCreate}>
-                          New mandate
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <p className="empty-t">Nothing here yet</p>
-                        <p className="empty-s">Ended mandates are kept so you can read their receipts.</p>
-                      </>
-                    )}
-                  </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="empty-t">Nothing here yet</p>
+                    <p className="empty-s">Ended mandates are kept so you can read their receipts.</p>
+                  </>
                 )}
               </div>
-              {v.hasSel && (
-                <>
-                  <div
-                    style={{
-                      flex: "3 1 480px",
-                      minWidth: "0",
-                      display: "grid",
-                      gridTemplateColumns: "repeat(auto-fit,minmax(min(320px,100%),1fr))",
-                      gap: "20px",
-                      alignItems: "start",
-                    }}
-                  >
-                    <div style={{ background: "var(--surf)", borderRadius: "24px", padding: "20px" }}>
-                      <div
-                        style={{
-                          background: "#fff",
-                          borderRadius: "20px",
-                          padding: "20px 20px 8px",
-                          boxShadow: "0 0 0 1px rgb(17 22 17/.06),0 18px 32px -22px rgb(17 22 17/.2)",
-                        }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <span className={v.sel.badgeCls}>
-                            <span className="dot" />
-                            <span className="sc-interp">{v.sel.badge}</span>
-                          </span>
-                          <span className="num" style={{ fontSize: "12px", color: "var(--sub)" }}>
-                            <span className="sc-interp">{v.sel.left}</span>
-                          </span>
-                        </div>
-                        <h2
-                          style={{
-                            marginTop: "16px",
-                            fontSize: "20px",
-                            lineHeight: "26px",
-                            fontWeight: "500",
-                            letterSpacing: "-.015em",
-                            color: "var(--ink2)",
-                          }}
-                        >
-                          <span className="sc-interp">{v.sel.name}</span>
-                        </h2>
-                        <p style={{ fontSize: "13px", color: "var(--sub)" }}>
-                          <span className="sc-interp">{v.sel.agent}</span>
-                        </p>
-                        <div style={{ marginTop: "18px", display: "flex", alignItems: "baseline", gap: "8px" }}>
-                          <span
-                            className="num"
-                            style={{
-                              fontSize: "36px",
-                              lineHeight: "40px",
-                              fontWeight: "500",
-                              letterSpacing: "-.03em",
-                              color: "var(--ink2)",
-                            }}
-                          >
-                            <span className="sc-interp">{v.sel.spentT}</span>
-                          </span>
-                          <span className="num" style={{ fontSize: "14px", color: "var(--sub)" }}>
-                            {"of "}
-                            <span className="sc-interp">{v.sel.budgetT}</span>
-                          </span>
-                        </div>
-                        <div className="meter" style={{ marginTop: "10px" }}>
-                          <i style={{ width: `${v.sel.pct}%` }} />
-                        </div>
-                        <p className="num" style={{ marginTop: "8px", fontSize: "13px", color: "var(--sub)" }}>
-                          <span className="sc-interp">{v.sel.remainT}</span>
-                          {" left to spend"}
-                        </p>
-                        <div className="perf" style={{ marginTop: "16px" }}>
-                          <span className="notch" style={{ left: "-12px", background: "var(--surf)" }} />
-                          <span className="notch" style={{ right: "-12px", background: "var(--surf)" }} />
-                        </div>
-                        <p style={{ fontSize: "13px", fontWeight: "500", color: "var(--ink2)", paddingBottom: "4px" }}>
-                          Receipts on this mandate
-                        </p>
-                        <div style={{ paddingBottom: "8px" }}>
-                          {v.selRcpts.map((r, index) => (
-                            <Fragment key={r.id ?? index}>
-                              <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 0" }}>
-                                <div className="ic" style={{ width: "24px", height: "24px", background: r.icBg }}>
-                                  {r.isPaid && (
-                                    <>
-                                      <svg
-                                        width="12"
-                                        height="12"
-                                        viewBox="0 0 16 16"
-                                        fill="none"
-                                        stroke="#2E402C"
-                                        strokeWidth="2.200"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        aria-hidden="true"
-                                      >
-                                        <path d="M3 8.500l3.200 3L13 4.500" />
-                                      </svg>
-                                    </>
-                                  )}
-                                  {r.isBlk && (
-                                    <>
-                                      <svg
-                                        width="12"
-                                        height="12"
-                                        viewBox="0 0 16 16"
-                                        fill="none"
-                                        stroke="#B42318"
-                                        strokeWidth="2.200"
-                                        strokeLinecap="round"
-                                        aria-hidden="true"
-                                      >
-                                        <path d="M4 4l8 8M12 4l-8 8" />
-                                      </svg>
-                                    </>
-                                  )}
-                                </div>
-                                <div style={{ flex: "1", minWidth: "0" }}>
-                                  <p style={{ fontSize: "13px", fontWeight: "500", color: "var(--ink2)" }}>
-                                    <span className="sc-interp">{r.title}</span>
-                                  </p>
-                                  <p style={{ fontSize: "12px", color: "var(--sub)" }}>
-                                    <span className="sc-interp">{r.verb}</span>
-                                  </p>
-                                </div>
-                                <span className="num" style={{ fontSize: "13px", fontWeight: "500", color: r.amtColor }}>
-                                  <span className="sc-interp">{r.amtT}</span>
-                                </span>
-                              </div>
-                            </Fragment>
-                          ))}
-                          {v.noSelRcpts && (
-                            <>
-                              <p style={{ fontSize: "13px", color: "var(--sub)", padding: "4px 0 8px" }}>No payments yet.</p>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                      <div className="card">
-                        <h3 style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", color: "var(--ink2)" }}>
-                          What this agent can do
-                        </h3>
-                        <div style={{ marginTop: "12px" }}>
-                          <div className="kv">
-                            <span>Budget</span>
-                            <span className="num">
-                              {"Up to "}
-                              <span className="sc-interp">{v.sel.budgetT}</span>
-                            </span>
-                          </div>
-                          <div className="kv">
-                            <span>Each payment</span>
-                            <span className="num">
-                              {"Up to "}
-                              <span className="sc-interp">{v.sel.maxT}</span>
-                            </span>
-                          </div>
-                          <div className="kv">
-                            <span>Ends on its own</span>
-                            <span>
-                              <span className="sc-interp">{v.sel.endsText}</span>
-                            </span>
-                          </div>
-                          <div className="kv">
-                            <span>Change its own limits</span>
-                            <span>Only you</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="card">
-                        <h3 style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", color: "var(--ink2)" }}>
-                          Allowed services
-                        </h3>
-                        <div style={{ marginTop: "8px" }}>
-                          {v.selMerch.map((s, index) => (
-                            <Fragment key={s.id ?? index}>
-                              <div
-                                style={{
-                                  display: "flex",
-                                  justifyContent: "space-between",
-                                  alignItems: "center",
-                                  gap: "12px",
-                                  padding: "10px 0",
-                                  borderTop: "1px solid var(--line)",
-                                }}
-                              >
-                                <div>
-                                  <p style={{ fontSize: "14px", fontWeight: "500", color: "var(--ink2)" }}>
-                                    <span className="sc-interp">{s.n}</span>
-                                  </p>
-                                  <p style={{ fontSize: "12px", color: "var(--sub)" }}>
-                                    <span className="sc-interp">{s.d}</span>
-                                  </p>
-                                </div>
-                                <span className={s.cls}>
-                                  <span className="sc-interp">{s.trust}</span>
-                                </span>
-                              </div>
-                            </Fragment>
-                          ))}
-                        </div>
-                      </div>
-                      {v.sel.canAct && (
-                        <>
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                            {v.notConfirming && (
-                              <>
-                                <button type="button" className="btn btn-s" onClick={v.askChange}>
-                                  Change
-                                </button>
-                                <button type="button" className="btn btn-s" onClick={v.askDone}>
-                                  Mark as done
-                                </button>
-                                <button type="button" className="btn btn-do" onClick={v.askEnd}>
-                                  End early
-                                </button>
-                              </>
-                            )}
-                            {v.confirming && (
-                              <>
-                                <div
-                                  style={{
-                                    width: "100%",
-                                    background: "#FFF8E8",
-                                    border: "1px solid #F1D9A8",
-                                    borderRadius: "14px",
-                                    padding: "14px 16px",
-                                  }}
-                                >
-                                  <p style={{ fontSize: "14px", lineHeight: "20px", color: "var(--ink2)" }}>
-                                    <span className="sc-interp">{v.confirmText}</span>
-                                  </p>
-                                  <div style={{ marginTop: "12px", display: "flex", gap: "8px" }}>
-                                    <button type="button" className="btn btn-d" onClick={v.confirmGo}>
-                                      <span className="sc-interp">{v.confirmLabel}</span>
-                                    </button>
-                                    <button type="button" className="btn btn-s" onClick={v.confirmCancel}>
-                                      Cancel
-                                    </button>
-                                  </div>
-                                </div>
-                              </>
-                            )}
-                          </div>
-                          <p style={{ fontSize: "12px", lineHeight: "18px", color: "var(--sub)" }}>
-                            A contract cannot tell whether the task is finished. Marking it done is your call, and it removes the
-                            rule.
-                          </p>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          </>
+            )}
+          </div>
+        )}
+        {v.passOpen && <PassWindow v={v} />}
+    </div>
+  );
+}
+
+/** One pass, opened: what it allows, where, what happened, and the owner's buttons. */
+function PassWindow({ v }: { v: View }) {
+  return (
+    <div className="scrim" onMouseDown={v.closePass}>
+      <div className="modal passwin" role="dialog" aria-modal="true" aria-label={v.sel.name} onMouseDown={(event) => event.stopPropagation()}>
+        <div className="pw-head">
+          <span className={v.sel.badgeCls}>
+            <span className="dot" />
+            {v.sel.badge}
+          </span>
+          <button type="button" className="round sm" onClick={v.closePass} aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+              <path d="M5 5l10 10M15 5 5 15" />
+            </svg>
+          </button>
+        </div>
+        <h2 className="pw-name">{v.sel.name}</h2>
+        <p className="pass-sub">{v.sel.agent}</p>
+
+        <div className="pw-box">
+          <p className="pass-l">{v.sel.canAct ? "Left to spend" : "Spent"}</p>
+          <p className="pw-n num">{v.sel.canAct ? v.sel.remainT : v.sel.spentT}</p>
+          <p className="pass-sub num">
+            {v.sel.canAct ? `of ${v.sel.budgetT}, ${v.sel.spentT} spent` : `of a ${v.sel.budgetT} budget`}
+          </p>
+          <div className="meter" style={{ marginTop: "12px" }}>
+            <i style={{ width: `${v.sel.canAct ? 100 - v.sel.pct : v.sel.pct}%` }} />
+          </div>
+        </div>
+
+        <div style={{ marginTop: "12px" }}>
+          <div className="kv">
+            <span>Each payment</span>
+            <span className="num">Up to {v.sel.maxT}</span>
+          </div>
+          <div className="kv">
+            <span>{v.sel.canAct ? "Ends on its own" : "How it ended"}</span>
+            <span>{v.sel.endsText}</span>
+          </div>
+          <div className="kv">
+            <span>Change its own limits</span>
+            <span>Only you</span>
+          </div>
+        </div>
+
+        <p className="pw-h">Allowed services</p>
+        {v.selMerch.map((s) => (
+          <div key={s.id} className="pw-row">
+            <span className="pw-t">
+              <span>{s.n}</span>
+              <small>{s.d}</small>
+            </span>
+            <span className={s.cls}>{s.trust}</span>
+          </div>
+        ))}
+
+        <p className="pw-h">Receipts</p>
+        {v.selRcpts.map((r) => (
+          <div key={r.id} className="pw-row">
+            <span className="ic" style={{ width: "24px", height: "24px", background: r.icBg }}>
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke={r.isPaid ? "#2E402C" : "#B42318"} strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={r.isPaid ? "M3 8.500l3.200 3L13 4.500" : "M4 4l8 8M12 4l-8 8"} />
+              </svg>
+            </span>
+            <span className="pw-t">
+              <span>{r.title}</span>
+              <small>
+                {r.verb} · {r.t}
+              </small>
+            </span>
+            <span className="num" style={{ fontWeight: "500", color: r.amtColor }}>
+              {r.amtT}
+            </span>
+          </div>
+        ))}
+        {v.noSelRcpts && <p className="pass-sub">No payments yet.</p>}
+
+        {v.sel.canAct && (
+          <Fragment>
+            {v.notConfirming && (
+              <div className="pw-acts">
+                <button type="button" className="btn btn-p btn-xl" onClick={v.askDone}>
+                  Mark as done
+                </button>
+                <div className="pw-two">
+                  <button type="button" className="btn btn-s" onClick={v.askChange}>
+                    Change
+                  </button>
+                  <button type="button" className="btn btn-do" onClick={v.askEnd}>
+                    End early
+                  </button>
+                </div>
+              </div>
+            )}
+            {v.confirming && (
+              <div className="pw-confirm">
+                <p>{v.confirmText}</p>
+                <div style={{ marginTop: "12px", display: "flex", gap: "8px" }}>
+                  <button type="button" className="btn btn-d" onClick={v.confirmGo}>
+                    {v.confirmLabel}
+                  </button>
+                  <button type="button" className="btn btn-s" onClick={v.confirmCancel}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+            <p className="pw-note">A contract cannot tell whether the task is finished. Marking it done is your call, and it removes the rule.</p>
+          </Fragment>
         )}
       </div>
-    </>
+    </div>
   );
 }

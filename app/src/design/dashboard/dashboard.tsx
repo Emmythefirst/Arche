@@ -57,6 +57,8 @@ export interface State {
   gettingMoney: boolean;
   /** The screen was opened from Settings, so it offers a way back there. */
   from: "settings" | null;
+  /** A mandate's pass is open in its window. */
+  passOpen: boolean;
   /** The Receive window (the account's address as a QR code) is open. */
   receive: boolean;
   /** How the app looks, and whether amounts are masked. Both are kept on this device. */
@@ -131,6 +133,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     connecting: false,
     backupLabel: "",
     receive: false,
+    passOpen: false,
     from: null,
     theme: "light",
     hide: false,
@@ -230,6 +233,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     } else if (event.key === "Escape") {
       if (state.cmd) this.setState({ cmd: false });
       else if (state.receive) this.setState({ receive: false });
+      else if (state.passOpen) this.setState({ passOpen: false, confirmEnd: null });
       else if (state.confirmPause) this.setState({ confirmPause: false });
       else if (state.create) {
         if (state.changing === null) this.setState({ create: false });
@@ -331,7 +335,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   go(screen: Screen) {
     const from = this.state.screen === "settings" && (screen === "security" || screen === "money") ? "settings" : null;
     window.scrollTo({ top: 0, left: 0 });
-    this.setState({ screen, from, openR: null, confirmEnd: null, disp: {}, focus: null });
+    this.setState({ screen, from, openR: null, passOpen: false, confirmEnd: null, disp: {}, focus: null });
     if (screen === "dryrun") this.runDry();
   }
 

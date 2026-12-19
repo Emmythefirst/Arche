@@ -164,6 +164,37 @@ button.bn:hover{background:var(--surf)}.bn+.bn{border-top:1px solid var(--line);
 .bn-t{font-size:14px;line-height:20px;color:var(--ink2)}.bn-s{font-size:12px;line-height:17px;color:var(--sub)}
 .bn-x{align-self:flex-end;margin-top:2px}
 .bell-empty{padding:18px 14px 20px;font-size:14px;line-height:20px;color:var(--sub);text-align:center}
+.mandates{max-width:640px;margin:0 auto}
+.passes{display:flex;flex-direction:column;gap:16px;margin-top:20px}
+.mandates .mrow+div:not(.passes){margin-top:20px}
+.pass{display:flex;flex-direction:column;width:100%;padding:0;overflow:hidden;border:0;border-radius:24px;background:var(--card);box-shadow:var(--lift);text-align:left;color:var(--ink2);transition:transform 200ms var(--ease),box-shadow 200ms var(--ease)}
+.pass:hover{transform:translateY(-2px);box-shadow:0 18px 34px -22px rgb(26 40 24/.45),var(--lift)}
+.pass-top{display:flex;justify-content:space-between;align-items:center;padding:20px 24px 0}
+.pass-brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-.02em}
+.pass-who{display:flex;align-items:center;gap:12px;padding:16px 24px 0}
+.pass-av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#445941;color:#EBFDE8;font-weight:500}
+.pass-t{min-width:0}.pass-name{display:block;font-size:19px;line-height:24px;font-weight:500;letter-spacing:-.015em}
+.pass-sub{display:block;font-size:13px;line-height:18px;color:var(--sub)}
+.pass-figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px 24px 0}.pass-figs>span:last-child{text-align:right}
+.pass-l{display:block;font-size:12px;line-height:16px;color:var(--sub)}.pass-n{display:block;font-size:24px;line-height:30px;font-weight:500;letter-spacing:-.02em}
+.pass-n.words{font-size:15px;line-height:30px;letter-spacing:0}
+.pass>.meter{display:block;height:8px;margin:12px 24px 0}.pass>.meter i{display:block}
+.pass-stub{position:relative;display:flex;justify-content:space-between;gap:16px;margin-top:18px;padding:14px 24px;border-top:2px dashed var(--s200);background:var(--surf2);font-size:13px;line-height:18px;color:var(--ink)}
+.pass-stub:before,.pass-stub:after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--surf)}.pass-stub:before{left:-10px}.pass-stub:after{right:-10px}
+.pass-stub b{flex:none;font-weight:600;color:var(--s700)}
+.empty-i{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 14px;border-radius:50%;background:var(--surf2);color:var(--ink2)}
+.passwin{width:min(520px,100%);padding:22px 24px 24px}
+.pw-head{display:flex;justify-content:space-between;align-items:center}
+.pw-name{margin-top:12px;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.02em;color:var(--ink2)}
+.pw-box{margin-top:16px;padding:18px;border-radius:20px;background:var(--surf)}.pw-n{font-size:40px;line-height:46px;font-weight:500;letter-spacing:-.035em;color:var(--ink2)}
+.pw-h{margin:20px 0 2px;font-size:13px;color:var(--sub)}
+.pw-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.pw-t{flex:1;min-width:0;display:flex;flex-direction:column}.pw-t small{font-size:12px;color:var(--sub)}
+.pw-acts{display:flex;flex-direction:column;gap:10px;margin-top:22px}.pw-two{display:flex;gap:10px}.pw-two .btn{flex:1;height:44px}
+.pw-confirm{margin-top:22px;padding:14px 16px;border-radius:16px;background:#FFF8E8;color:#2B332A;font-size:14px;line-height:20px}
+.app.dark .pw-confirm{background:#33290F;color:var(--ink2)}
+.pw-note{margin-top:12px;font-size:12px;line-height:18px;color:var(--sub);text-align:center}
+@media(max-width:480px){.pass-n{font-size:20px}.pass-top,.pass-who,.pass-figs{padding-left:18px;padding-right:18px}.pass>.meter{margin-left:18px;margin-right:18px}.pass-stub{padding:14px 18px}}
 .app .page>.scrim{animation:fadein 200ms var(--ease) both!important}
 @media(max-width:1180px){.qa-t,.qa-k{display:none}.qa{padding:0;width:46px}}
 @media(max-width:900px){.brand{display:none}.topbar{grid-template-columns:minmax(0,1fr) auto;padding:10px 16px;gap:10px}.pillnav{justify-self:start}.pn{justify-content:center;padding:0 14px}.wrap{padding:8px 16px 32px}}

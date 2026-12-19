@@ -198,7 +198,7 @@ export function buildView(app: Dashboard) {
       badgeCls,
       aria: `Open ${mandate.name}`,
       cls: S.flashM === mandate.id ? "pcard newrow" : "pcard",
-      open: () => set({ screen: "mandates", tab: "active", sel: mandate.id, confirmEnd: null, disp: {} }),
+      open: () => set({ screen: "mandates", tab: "active", sel: mandate.id, passOpen: true, confirmEnd: null, disp: {} }),
     };
   });
 
@@ -231,6 +231,7 @@ export function buildView(app: Dashboard) {
   // Mandates.
   const listed = S.tab === "active" ? active : ended;
   const selected = listed.find((mandate) => mandate.id === S.sel) ?? listed[0];
+  const endings = { done: "Marked done", ended: "Ended early", expired: "Deadline passed", used: "Used once" } as const;
   const listRows = listed.map((mandate) => {
     const [badgeCls, label] = badge(mandate);
     const on = selected?.id === mandate.id;
@@ -244,12 +245,18 @@ export function buildView(app: Dashboard) {
       left: left(mandate.secondsLeft),
       badge: label,
       badgeCls,
-      cls: (on ? "pcard on" : "pcard") + (S.flashM === mandate.id ? " newrow" : ""),
+      cls: "pass" + (S.flashM === mandate.id ? " newrow" : ""),
       on,
-      pick: () => set({ sel: mandate.id, confirmEnd: null, disp: {} }),
+      // What the pass shows: what is left, when it ends, and where it can pay.
+      live: mandate.status === "active",
+      initial: (agentName(mandate.agent).trim()[0] ?? "A").toUpperCase(),
+      leftT: money(Math.max(0, mandate.budget - drawn(`m${mandate.id}`))),
+      remainPct: 100 - percent(mandate),
+      endsT: mandate.status === "active" ? left(mandate.secondsLeft).replace(" left", "") : endings[mandate.status],
+      where: `${mandate.services.slice(0, 2).map(serviceName).join(", ")}${mandate.services.length > 2 ? ` and ${mandate.services.length - 2} more` : ""}, up to ${money(mandate.max)} a payment`,
+      pick: () => set({ sel: mandate.id, passOpen: true, confirmEnd: null, disp: {} }),
     };
   });
-  const endings = { done: "Marked done", ended: "Ended early", expired: "Deadline passed", used: "Used once" } as const;
   const sel = selected
     ? {
         name: selected.name,
@@ -629,6 +636,7 @@ export function buildView(app: Dashboard) {
     const listedNow = new Set(offered.map((service) => service.address));
     set({
       create: true,
+      passOpen: false,
       changing: selected.id,
       cf: {
         name: selected.name,
@@ -921,9 +929,12 @@ export function buildView(app: Dashboard) {
     tabActiveCls: S.tab === "active" ? "on" : "",
     tabDraftCls: S.tab === "drafts" ? "on" : "",
     tabEndedCls: S.tab === "ended" ? "on" : "",
-    tabActive: () => set({ tab: "active", confirmEnd: null, disp: {} }),
+    tabActive: () => set({ tab: "active", passOpen: false, confirmEnd: null, disp: {} }),
     tabDraft: () => set({ tab: "drafts" }),
-    tabEnded: () => set({ tab: "ended", confirmEnd: null, disp: {} }),
+    tabEnded: () => set({ tab: "ended", passOpen: false, confirmEnd: null, disp: {} }),
+    // Open only while the pass it was opened for is still in the list: ending it closes the window.
+    passOpen: S.passOpen && !!selected && selected.id === S.sel,
+    closePass: () => set({ passOpen: false, confirmEnd: null }),
     showDrafts: S.tab === "drafts",
     showList: S.tab !== "drafts",
     draftList: data.proposals.map((draft) => ({
