@@ -85,16 +85,6 @@ export interface LiveInfo {
   message: string;
 }
 
-/** One way into Arche that the owner allowed: an assistant that signed in, or an access token. */
-export interface ConnectionInfo {
-  id: string;
-  name: string;
-  kind: "signed-in" | "token";
-  connectedAt: string;
-  lastUsedAt: string | null;
-  revoked: boolean;
-}
-
 /** A passkey that can act as the account's owner. */
 export interface SignerInfo {
   credentialId: string;
@@ -107,19 +97,17 @@ export interface SignerInfo {
   current: boolean;
 }
 
-/** An assistant connected through MCP, and the key it spends with. */
+/** One assistant connected through MCP (an app that signed in, or an access token), and the agent it is. */
 export interface AssistantInfo {
+  /** The connection's id. */
+  id: string;
+  /** The key this connection spends with. It is also its agent's address. */
   address: string;
   name: string;
-  /** Where an assistant connects. */
-  url: string;
-  connectedAt: string | null;
+  kind: "signed-in" | "token";
+  connectedAt: string;
   lastUsedAt: string | null;
-  connected: boolean;
-  /** It was connected once, and every connection has since been revoked. */
   revoked: boolean;
-  /** Everything connected, newest first. All of it spends with the one key. */
-  connections: ConnectionInfo[];
 }
 
 /** A mandate an assistant suggests, waiting for the owner. */
@@ -172,7 +160,10 @@ export interface Snapshot {
   warnings: WarningInfo[];
   requests: RequestInfo[];
   live: LiveInfo;
-  assistant: AssistantInfo | null;
+  /** Every connection, newest first. Each spends with a key of its own. */
+  assistants: AssistantInfo[];
+  /** Where an assistant connects, or null when no assistant key is set up. */
+  connectUrl: string | null;
   proposals: ProposalInfo[];
   /** The owners of a passkey account (passkeys and wallets); empty for any other account. */
   signers: SignerInfo[];

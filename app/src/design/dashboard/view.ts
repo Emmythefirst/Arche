@@ -63,7 +63,8 @@ const NOTHING: Snapshot = {
   receipts: [],
   warnings: [],
   requests: [],
-  assistant: null,
+  assistants: [],
+  connectUrl: null,
   proposals: [],
   live: { running: false, step: 0, total: 0, message: "" },
 };
@@ -381,90 +382,90 @@ export function buildView(app: Dashboard) {
     } else set({ drag: false, slidePx: 0 });
   };
 
-  // Agents. The assistant has its own tab whether or not one has connected.
-  const link = data.assistant;
-  const others = data.agents.filter((a) => a.address !== link?.address);
-  const assistant = S.agentSel === "claude" || (S.agentSel === null && !!link && others.length === 0);
-  const agent = assistant ? agentOf(link?.address ?? "") : (agentOf(S.agentSel ?? "") ?? others[0] ?? data.agents[0]);
-  const linkName = link?.name ?? "Claude";
+  // Agents. Every connected assistant is an agent of its own, with a tab; "Connect an app" is the last tab.
+  const assistants = data.assistants;
+  const assistantOf = (address: string) => assistants.find((connection) => connection.address === address);
+  const onConnect = S.agentSel === "connect" || (S.agentSel === null && data.agents.length === 0);
+  const agent = onConnect ? undefined : (agentOf(S.agentSel ?? "") ?? data.agents[0]);
+  const connection = agent ? assistantOf(agent.address) : undefined;
   const agentTabs = [
-    ...data.agents
-      .filter((a) => a.address !== link?.address)
-      .map((a) => ({
-        id: a.address,
-        name: a.name,
-        cls: !assistant && a.address === agent?.address ? "on" : "",
-        pick: () => set({ agentSel: a.address, disp: {} }),
-      })),
-    { id: "claude", name: linkName, cls: assistant ? "on" : "", pick: () => set({ agentSel: "claude", disp: {} }) },
+    ...data.agents.map((a) => ({
+      id: a.address,
+      name: a.name,
+      cls: !onConnect && a.address === agent?.address ? "on" : "",
+      pick: () => set({ agentSel: a.address, disp: {} }),
+    })),
+    ...(data.connectUrl
+      ? [{ id: "connect", name: "Connect an app", cls: onConnect ? "on" : "", pick: () => set({ agentSel: "connect", disp: {} }) }]
+      : []),
   ];
   const frozen = !!agent?.frozen;
-  const shownName = assistant ? linkName : (agent?.name ?? "Agent");
-  const idle = assistant && !link?.connected;
-  const hasConn = assistant && !!link && (link.connected || link.revoked);
+  const shownName = agent?.name ?? "Agent";
   const copy = (text: string, done: string) =>
     void navigator.clipboard.writeText(text).then(
       () => app.say(done),
       () => app.say("Could not copy. Select the text and copy it yourself."),
     );
-  // What the owner needs to add Arche to an assistant, and what is connected: shown on the assistant's tab.
+  const detailOf = (c: (typeof assistants)[number]) =>
+    c.revoked
+      ? "Revoked"
+      : `${c.kind === "token" ? "Access token" : "Signed in"} · connected ${when(c.connectedAt, data.now)} · ${
+          c.lastUsedAt ? `last used ${when(c.lastUsedAt, data.now)}` : "not used yet"
+        }`;
+  const revokeOne = (c: (typeof assistants)[number]) => () =>
+    void app.act("revoke-connection", { id: c.id }, `${c.name} was revoked. Its next call fails with “connection revoked”.`);
+  // What the owner needs to add Arche to an assistant, and what is connected: shown on the "Connect an app" tab.
   const LOCAL = ["localhost", "127.0.0.1", "[::1]"];
-  const connections = link
-    ? [...link.connections.filter((c) => !c.revoked), ...link.connections.filter((c) => c.revoked).slice(0, 3)].map((c) => ({
-        id: c.id,
-        name: c.name,
-        revoked: c.revoked,
-        detail: c.revoked
-          ? "Revoked"
-          : `${c.kind === "token" ? "Access token" : "Signed in"} · connected ${when(c.connectedAt, data.now)} · ${
-              c.lastUsedAt ? `last used ${when(c.lastUsedAt, data.now)}` : "not used yet"
-            }`,
-        revoke: () => void app.act("revoke-connection", { id: c.id }, `${c.name} was revoked. Its next call fails with “connection revoked”.`),
-      }))
-    : [];
-  const liveCount = link ? link.connections.filter((c) => !c.revoked).length : 0;
+  const connections = [...assistants.filter((c) => !c.revoked), ...assistants.filter((c) => c.revoked).slice(0, 3)].map((c) => ({
+    id: c.id,
+    name: c.name,
+    revoked: c.revoked,
+    detail: detailOf(c),
+    revoke: revokeOne(c),
+  }));
+  const liveCount = assistants.filter((c) => !c.revoked).length;
   const choices = [
     { id: "claude", label: "Claude Code" },
     { id: "chatgpt", label: "ChatGPT" },
     { id: "other", label: "Other app" },
   ] as const;
-  const connect =
-    assistant && link
-      ? {
-          url: link.url,
-          command: `claude mcp add --transport http arche ${link.url}`,
-          snippet: JSON.stringify({ mcpServers: { arche: { url: link.url } } }, null, 2),
-          // ChatGPT's servers call Arche from the internet, which cannot reach this machine.
-          local: LOCAL.includes(new URL(link.url).hostname),
-          tab: S.connectTab,
-          tabs: choices.map((choice) => ({
-            id: choice.id,
-            label: choice.label,
-            cls: S.connectTab === choice.id ? "on" : "",
-            pick: () => set({ connectTab: choice.id }),
-          })),
-          copyUrl: () => copy(link.url, "Server address copied."),
-          copyCommand: () => copy(`claude mcp add --transport http arche ${link.url}`, "Command copied. Paste it in a terminal."),
-          copySnippet: () => copy(JSON.stringify({ mcpServers: { arche: { url: link.url } } }, null, 2), "Config copied."),
-          connections,
-          noConnections: connections.length === 0,
-          liveCount,
-          // All connections spend with the one assistant key, so they share its mandates.
-          shared: liveCount > 1,
-          revokeAll: () => void app.act("revoke-assistant", {}, "Every connection was revoked."),
-          // For apps that cannot sign in with OAuth, such as a bot or a script.
-          tokenName: S.tokenName,
-          setTokenName: (event: { target: { value: string } }) => set({ tokenName: event.target.value }),
-          tokenDays: S.tokenDays,
-          setTokenDays: (event: { target: { value: string } }) => set({ tokenDays: Number(event.target.value) }),
-          makeToken: () => void app.makeToken(),
-          newToken: S.newToken,
-          copyToken: () => copy(S.newToken, "Token copied. It is not shown again."),
-          hideToken: () => set({ newToken: "" }),
-        }
-      : null;
-  // The same assistant, for Settings: its connections and access tokens, whichever agent is selected.
-  const assistantTools = link
+  const url = data.connectUrl;
+  const connect = url
+    ? {
+        url,
+        command: `claude mcp add --transport http arche ${url}`,
+        snippet: JSON.stringify({ mcpServers: { arche: { url } } }, null, 2),
+        // ChatGPT's servers call Arche from the internet, which cannot reach this machine.
+        local: LOCAL.includes(new URL(url).hostname),
+        tab: S.connectTab,
+        tabs: choices.map((choice) => ({
+          id: choice.id,
+          label: choice.label,
+          cls: S.connectTab === choice.id ? "on" : "",
+          pick: () => set({ connectTab: choice.id }),
+        })),
+        copyUrl: () => copy(url, "Server address copied."),
+        copyCommand: () => copy(`claude mcp add --transport http arche ${url}`, "Command copied. Paste it in a terminal."),
+        copySnippet: () => copy(JSON.stringify({ mcpServers: { arche: { url } } }, null, 2), "Config copied."),
+        connections,
+        noConnections: connections.length === 0,
+        liveCount,
+        // Each connection is an agent of its own, so there can be many.
+        several: liveCount > 1,
+        revokeAll: () => void app.act("revoke-assistant", {}, "Every connection was revoked."),
+        // For apps that cannot sign in with OAuth, such as a bot or a script.
+        tokenName: S.tokenName,
+        setTokenName: (event: { target: { value: string } }) => set({ tokenName: event.target.value }),
+        tokenDays: S.tokenDays,
+        setTokenDays: (event: { target: { value: string } }) => set({ tokenDays: Number(event.target.value) }),
+        makeToken: () => void app.makeToken(),
+        newToken: S.newToken,
+        copyToken: () => copy(S.newToken, "Token copied. It is not shown again."),
+        hideToken: () => set({ newToken: "" }),
+      }
+    : null;
+  // The same tools, for Settings: how many apps are connected, and the access tokens.
+  const assistantTools = url
     ? {
         liveCount,
         tokenName: S.tokenName,
@@ -479,15 +480,15 @@ export function buildView(app: Dashboard) {
     : null;
   const ag = {
     name: shownName,
-    role: assistant ? "Assistant connected through MCP" : (agent?.role ?? ""),
-    badge: frozen ? "Frozen" : idle ? "Not connected" : "Active",
-    badgeCls: frozen ? "badge b-warn" : idle ? "badge b-n" : "badge b-ok",
+    role: agent?.role ?? "",
+    badge: frozen ? "Frozen" : connection?.revoked ? "Revoked" : "Active",
+    badgeCls: frozen || connection?.revoked ? "badge b-warn" : "badge b-ok",
     pay: Math.round(drawn("agPay")),
     blk: Math.round(drawn("agBlk")),
     avgT: money(drawn("agAvg")),
     recog: agent?.recognized == null ? "–" : `${agent.recognized}%`,
     note:
-      assistant && !agent?.payments && !agent?.refused
+      connection && !agent?.payments && !agent?.refused
         ? "Nothing yet: it has not tried to pay."
         : "From this account’s receipts on testnet.",
     freezeHelp: frozen
@@ -496,14 +497,22 @@ export function buildView(app: Dashboard) {
     freezeLabel: frozen ? `Unfreeze ${shownName}` : `Freeze ${shownName}`,
     freezeCls: frozen ? "btn btn-s" : "btn btn-do",
     key: agent ? short(agent.address) : "None yet",
-    hasConn,
+    /** On the "Connect an app" tab. */
+    isConnect: onConnect,
+    /** This agent is a connected assistant, and this is its connection. */
+    connection: connection
+      ? {
+          kind: connection.kind === "token" ? "Access token" : "Signed in",
+          connectedT: when(connection.connectedAt, data.now),
+          usedT: connection.lastUsedAt ? when(connection.lastUsedAt, data.now) : "Not used yet",
+          revoked: connection.revoked,
+          revoke: revokeOne(connection),
+        }
+      : null,
+    goConnect: () => set({ agentSel: "connect", disp: {} }),
     connect,
-    noConn: !hasConn && !connect,
-    connNote: !assistant
-      ? `${shownName} is not an assistant. None is connected to it.`
-      : link
-        ? `No assistant is connected. Add this MCP server to yours: ${link.url}`
-        : "No assistant key is set up. Run `pnpm setup:testnet`.",
+    canConnect: !!connect,
+    otherNote: `${shownName} signs with its own key. It is not an app connected through MCP.`,
   };
   const agentRules = new Set(data.mandates.filter((m) => m.agent === agent?.address).map((m) => m.id));
   const agWarns = warnings.filter((w) => agentRules.has(w.mandateId!)).map(warningView);
@@ -885,7 +894,7 @@ export function buildView(app: Dashboard) {
     startBalance: money(data.balance),
     startEmpty: data.balance <= 0,
     startConnect: () => {
-      set({ agentSel: "claude" });
+      set({ agentSel: "connect" });
       app.go("agents");
     },
     startMandate: () => set({ create: true }),
@@ -1067,13 +1076,13 @@ export function buildView(app: Dashboard) {
     setCfAgent: (event: { target: { value: string } }) => form({ agent: event.target.value }),
     cfAgents: data.agents.map((a) => ({
       id: a.address,
-      name:
-        a.address === link?.address
-          ? `${a.name} · assistant${link.connected ? "" : " (not connected)"}`
-          : a.name === "Atlas"
-            ? "Atlas · research agent"
-            : a.name,
-      disabled: false,
+      name: assistantOf(a.address)
+        ? `${a.name} · ${assistantOf(a.address)!.kind === "token" ? "access token" : "assistant"}${assistantOf(a.address)!.revoked ? " (revoked)" : ""}`
+        : a.name === "Atlas"
+          ? "Atlas · research agent"
+          : a.name,
+      // A revoked connection cannot be given a new mandate: nothing would ever spend it.
+      disabled: !!assistantOf(a.address)?.revoked,
     })),
     cfBudget: cf.budget,
     cfBudgetT: dollars(cf.budget),

@@ -67,11 +67,11 @@ claude mcp login arche      # or /mcp inside Claude Code
 | `propose_mandate` | Drafts a mandate. It allows nothing until you approve it under **Mandates → Drafts** |
 | `get_receipts` | Its own payments and refusals |
 
-- Each account's assistant has **its own key**, never the owner's. They are all derived from `ASSISTANT_SECRET` and the account's address, so one person's assistant can never act on another's account. (The app's own account uses `ASSISTANT_SECRET` itself.) The contracts hold it to its mandates even if the MCP server misbehaves. Freeze and pause stop it whatever its token says.
+- Every connection has **its own key**, never the owner's, and is an agent of its own. Keys are derived from `ASSISTANT_SECRET`, the account's address and the connection, so nothing is stored, one person's assistant can never act on another's account, and Claude and ChatGPT on one account never share spending power. An account's first connection keeps the account's key (the app's own account uses `ASSISTANT_SECRET` itself), so what was set up before connections were told apart keeps working; every later one gets a fresh key. The contracts hold each to the mandates made for its key even if the MCP server misbehaves, and Freeze and pause stop it whatever its token says.
 - **OAuth** follows the MCP authorization specification: protected resource and server metadata, dynamic client registration, PKCE, resource indicators, issuer in the response, 15 minute access tokens, rotating refresh tokens. Only hashes of codes and tokens are stored. The owner signs in by signing a SEP-10 challenge with their wallet, or through demo mode.
-- **Revoke** (Agents tab) ends one connection, or all of them; the next call is refused.
+- **Revoke** (on each assistant's tab under Agents) ends that one connection, or all of them from **Connect an app**; the next call is refused. Its mandates stay until you end them, and **Freeze** stops one assistant spending without disconnecting it.
 - Services can only be ones in `list_services`, so the server never fetches an address the assistant made up. What a seller returns is cut to 4,000 characters and labelled untrusted.
-- Everything connected to one account shares that account's assistant key and therefore its mandates.
+- Each connection appears under **Agents** as a tab named for the app ("Claude", "ChatGPT", and "Claude #2" if the same app connects twice), with its own history, mandates, Freeze and Revoke. **New mandate** lists each by name, and an assistant can only see and spend inside the mandates made for it.
 
 ### ChatGPT and other apps
 

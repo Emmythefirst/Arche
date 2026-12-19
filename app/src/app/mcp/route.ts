@@ -2,7 +2,7 @@
 import { mcpEndpoint } from "@arche/backend/mcp/http";
 import { sponsorKey } from "@/server/accounts";
 import { deployment, registry, store } from "@/server/context";
-import { assistantKey, oauthStore, publicUrl } from "@/server/oauth";
+import { connectionKey, oauthStore, publicUrl } from "@/server/oauth";
 import { deploymentForAccount } from "@/server/owner";
 import { testShops } from "@/server/shops";
 
@@ -15,10 +15,10 @@ async function handle(request: Request): Promise<Response> {
   return mcpEndpoint({
     publicUrl: publicUrl(),
     oauth: oauthStore(),
-    // Every connection is for one account. The assistant gets that account's own
-    // key and sees and spends only what that account's mandates allow.
-    context: ({ clientName, account }) => {
-      const agent = assistantKey(account);
+    // Every connection is for one account, and has a key of its own: it sees and
+    // spends only what the mandates made for that key allow.
+    context: ({ clientName, account, grantId }) => {
+      const agent = connectionKey(account, grantId);
       if (!agent) throw new Error("No assistant key is set up");
       const record = account === current.contracts.account.id ? undefined : store().account(account);
       if (!record && account !== current.contracts.account.id) throw new Error("This connection's account no longer exists");

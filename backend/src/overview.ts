@@ -42,11 +42,11 @@ export interface Overview {
   /** Rules on the account that were not created here, so are not listed. */
   unrecorded: number;
   paused: boolean;
-  /** Every agent with a recorded rule, and whether it is frozen. */
+  /** Every agent with a recorded rule (and any asked about), and whether it is frozen. */
   agents: { address: string; frozen: boolean }[];
 }
 
-export async function readOverview(deployment: Deployment, store: Store): Promise<Overview> {
+export async function readOverview(deployment: Deployment, store: Store, also: string[] = []): Promise<Overview> {
   const account = deployment.contracts.account.id;
   const reader = deployment.contracts.account.owner;
   const rules = store.rules(account);
@@ -70,7 +70,7 @@ export async function readOverview(deployment: Deployment, store: Store): Promis
     }),
   );
 
-  const addresses = [...new Set(rules.flatMap((rule) => (rule.terms ? [rule.terms.agent] : [])))];
+  const addresses = [...new Set([...rules.flatMap((rule) => (rule.terms ? [rule.terms.agent] : [])), ...also])];
   const agents = await Promise.all(
     addresses.map(async (address) => ({
       address,

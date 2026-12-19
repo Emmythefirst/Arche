@@ -1,6 +1,7 @@
 import "server-only";
 import { fromRoot, keyFromEnv } from "@arche/core";
-import { assistantKeyFor } from "@arche/backend/assistant-key";
+import { assistantKeyFor, connectionKeyFor } from "@arche/backend/assistant-key";
+import { nameConnections } from "@arche/backend/connections";
 import { AuthError } from "@arche/backend/oauth/server";
 import { publicUrlFrom } from "@arche/backend/owner-auth";
 import { SignIn } from "@arche/backend/oauth/signin";
@@ -44,8 +45,56 @@ export function assistantKey(account: string) {
   return master && own ? assistantKeyFor(master, own, account) : undefined;
 }
 
-/** The name of the client that connected to `account` last. */
-export const assistantName = (account: string): string => oauthStore().grants(account)[0]?.clientName ?? "Claude";
+/** The key one connection to `account` spends with: see `connectionKeyFor`. */
+export function connectionKey(account: string, grantId: string) {
+  const master = masterKey();
+  const own = deployment()?.contracts.account.id;
+  if (!master || !own) return undefined;
+  return connectionKeyFor(master, own, account, grantId, oauthStore().firstGrantId(account) ?? grantId);
+}
+
+/** One way an assistant is connected to an account, and the agent it makes. */
+export interface Connection {
+  id: string;
+  address: string;
+  name: string;
+  kind: "signed-in" | "token";
+  connectedAt: string;
+  lastUsedAt: string | null;
+  revoked: boolean;
+}
+
+/** Every connection to an account, newest first, each with its own agent address and name. */
+export function connectionsOf(account: string): Connection[] {
+  const grants = oauthStore().grants(account);
+  const names = nameConnections(grants);
+  return grants.flatMap((grant) => {
+    const key = connectionKey(account, grant.id);
+    if (!key) return [];
+    return [
+      {
+        id: grant.id,
+        address: key.publicKey(),
+        name: names.get(grant.id) ?? grant.clientName,
+        kind: grant.clientId === "access-token" ? ("token" as const) : ("signed-in" as const),
+        connectedAt: grant.createdAt,
+        lastUsedAt: grant.lastUsedAt,
+        revoked: grant.revokedAt !== null,
+      },
+    ];
+  });
+}
+
+const known = new Map<string, { at: number; names: Map<string, string> }>();
+
+/** What each connection's agent is called, by address. Names never change, so a short memory is enough. */
+export function connectionNames(account: string): Map<string, string> {
+  const found = known.get(account);
+  if (found && Date.now() - found.at < 2_000) return found.names;
+  const names = new Map(connectionsOf(account).map((connection) => [connection.address, connection.name]));
+  known.set(account, { at: Date.now(), names });
+  return names;
+}
 
 const MAX_BODY = 10_000;
 

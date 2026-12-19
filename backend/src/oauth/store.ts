@@ -98,6 +98,14 @@ export class OAuthStore {
     return this.#one("SELECT * FROM oauth_grants WHERE id = ?", id) as Grant | undefined;
   }
 
+  /** The oldest connection to an account, revoked or not: the one that keeps the account's own key. */
+  firstGrantId(account: string): string | undefined {
+    const row = this.#db.prepare("SELECT id FROM oauth_grants WHERE account = ? ORDER BY createdAt ASC, id ASC LIMIT 1").get(account) as
+      | { id: string }
+      | undefined;
+    return row?.id;
+  }
+
   /** The connections to one account, newest first. */
   grants(account: string): Grant[] {
     return this.#db

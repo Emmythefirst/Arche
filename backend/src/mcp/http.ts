@@ -36,7 +36,7 @@ export interface Endpoint {
   publicUrl: string;
   oauth: OAuthStore;
   /** What the holder of a good token works with: the account their connection is for. */
-  context: (who: { clientName: string; account: string }) => AssistantContext | Promise<AssistantContext>;
+  context: (who: { clientName: string; account: string; grantId: string }) => AssistantContext | Promise<AssistantContext>;
 }
 
 export function mcpEndpoint({ publicUrl, oauth, context }: Endpoint): (request: Request) => Promise<Response> {
@@ -59,7 +59,7 @@ export function mcpEndpoint({ publicUrl, oauth, context }: Endpoint): (request: 
             scopes: [SCOPE],
             expiresAt: access.expiresAt,
             resource: new URL(resource),
-            extra: { clientName: access.clientName, account: access.account },
+            extra: { clientName: access.clientName, account: access.account, grantId: access.grantId },
           };
         } catch (error) {
           if (error instanceof AuthError) throw new OAuthError(OAuthErrorCode.InvalidToken, error.message);
@@ -77,7 +77,11 @@ export function mcpEndpoint({ publicUrl, oauth, context }: Endpoint): (request: 
     const authInfo = await authenticate(request);
     if (authInfo instanceof Response) return authInfo;
 
-    const assistant = await context({ clientName: authInfo.extra!.clientName as string, account: authInfo.extra!.account as string });
+    const assistant = await context({
+      clientName: authInfo.extra!.clientName as string,
+      account: authInfo.extra!.account as string,
+      grantId: authInfo.extra!.grantId as string,
+    });
     return createMcpHandler(() => createArcheServer(assistant)).fetch(request, { authInfo });
   };
 }

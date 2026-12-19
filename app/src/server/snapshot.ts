@@ -13,11 +13,11 @@ import { agentStats } from "@arche/backend/stats";
 import type { ApprovalRequest } from "@arche/backend/store";
 import { findWarnings } from "@arche/backend/warnings";
 import { mcpResource } from "@arche/backend/mcp/http";
-import type { AssistantInfo, RequestInfo, Snapshot } from "@/lib/snapshot";
+import type { RequestInfo, Snapshot } from "@/lib/snapshot";
 import { addressFromEnv, agentName, refreshPayments, registry, store } from "./context";
 import { passkeysAvailable } from "./accounts";
 import { demoAllowed, hasSession, passkeyAccount, passkeySigner } from "./owner";
-import { assistantKey, assistantName, oauthStore, publicUrl } from "./oauth";
+import { assistantKey, connectionsOf, publicUrl } from "./oauth";
 import { liveInfo } from "./live";
 
 const dollars = (units: bigint) => Number(units) / 10_000_000;
@@ -75,8 +75,13 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
   const { id: account, owner } = current.contracts.account;
   const now = Date.now();
   await refreshPayments(current);
+  const connections = connectionsOf(account);
   const [overview, held, rate] = await Promise.all([
-    readOverview(current, store()),
+    readOverview(
+      current,
+      store(),
+      connections.filter((connection) => !connection.revoked).map((connection) => connection.address),
+    ),
     usdcHeld(current, account, owner),
     exchangeRates(),
   ]);
@@ -111,12 +116,12 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
     };
   });
 
-  // Our own agent and the assistant are always listed; others once they have a mandate.
-  const assistant = assistantKey(account)?.publicKey();
+  // Our own agent and every connected assistant are always listed; others once they have a mandate.
+  const connectionAt = new Map(connections.map((connection) => [connection.address, connection]));
   const addresses = new Set([
     person ? undefined : addressFromEnv("AGENT_SECRET"),
     ...overview.agents.map((agent) => agent.address),
-    assistant,
+    ...connections.filter((connection) => !connection.revoked).map((connection) => connection.address),
   ]);
   const agents = [...addresses].flatMap((address) => {
     if (!address) return [];
@@ -128,8 +133,12 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
         address,
         name,
         role:
-          address === assistant
-            ? "Assistant connected through MCP"
+          connectionAt.has(address)
+            ? connectionAt.get(address)!.revoked
+              ? "Assistant, connection revoked"
+              : connectionAt.get(address)!.kind === "token"
+                ? "Access token"
+                : "Assistant connected through MCP"
             : name === "Atlas"
               ? "Research agent · our scripted demo agent"
               : "An agent you gave a mandate",
@@ -217,7 +226,8 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
       .map((sent) => ({ txHash: sent.txHash, to: sent.recipient, amount: dollars(sent.amount), at: sent.at })),
     testMoney: person !== undefined && passkeysAvailable(current),
     signingWith: person ? (passkeySigner(request)?.kind ?? null) : null,
-    assistant: assistant ? assistantInfo(assistant, account) : null,
+    assistants: connections.map((connection) => ({ ...connection })),
+    connectUrl: assistantKey(account) ? mcpResource(publicUrl()) : null,
     proposals: store()
       .proposals(account)
       .filter((proposal) => proposal.status === "pending")
@@ -232,28 +242,3 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
       })),
   };
 }
-
-function assistantInfo(address: string, account: string): AssistantInfo {
-  const grants = oauthStore().grants(account);
-  const live = grants.filter((grant) => !grant.revokedAt);
-  const latest = live[0] ?? grants[0];
-  const used = grants.flatMap((grant) => grant.lastUsedAt ?? []).sort();
-  return {
-    address,
-    name: assistantName(account),
-    url: mcpResource(publicUrl()),
-    connectedAt: latest?.createdAt ?? null,
-    lastUsedAt: used.at(-1) ?? null,
-    connected: live.length > 0,
-    revoked: grants.length > 0 && live.length === 0,
-    connections: grants.map((grant) => ({
-      id: grant.id,
-      name: grant.clientName,
-      kind: grant.clientId === "access-token" ? ("token" as const) : ("signed-in" as const),
-      connectedAt: grant.createdAt,
-      lastUsedAt: grant.lastUsedAt,
-      revoked: grant.revokedAt !== null,
-    })),
-  };
-}
-
