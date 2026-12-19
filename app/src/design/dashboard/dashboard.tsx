@@ -53,6 +53,8 @@ export interface State {
   confirmSend: boolean;
   sendingMoney: boolean;
   gettingMoney: boolean;
+  /** The Receive window (the account's address as a QR code) is open. */
+  receive: boolean;
   /** What to call the passkey about to be added. */
   backupLabel: string;
   /** A wallet this browser used before is being reconnected, so the welcome screen should wait. */
@@ -118,6 +120,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     resuming: false,
     connecting: false,
     backupLabel: "",
+    receive: false,
     sendTo: "",
     sendAmount: "",
     confirmSend: false,
@@ -200,6 +203,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
       this.focusCommand();
     } else if (event.key === "Escape") {
       if (state.cmd) this.setState({ cmd: false });
+      else if (state.receive) this.setState({ receive: false });
       else if (state.confirmPause) this.setState({ confirmPause: false });
       else if (state.create) {
         if (state.changing === null) this.setState({ create: false });

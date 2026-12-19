@@ -1,0 +1,274 @@
+"use client";
+
+/**
+ * Settings: who this account is, how amounts are shown, the assistants and tokens that
+ * reach it, and the way out. Laid out as groups of rows, each with a round icon.
+ */
+import { useState, type ReactNode } from "react";
+import type { View } from "../view";
+
+const ic = (children: ReactNode) => (
+  <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
+const I = {
+  key: ic(<><circle cx="7" cy="10" r="3" /><path d="M10 10h7M14 10v3" /></>),
+  net: ic(<><circle cx="10" cy="10" r="7" /><path d="M3 10h14M10 3c2.500 2.200 2.500 11.800 0 14M10 3c-2.500 2.200-2.500 11.800 0 14" /></>),
+  shield: ic(<path d="M10 3 4.500 5.500v4c0 3.200 2.300 5.800 5.500 7 3.200-1.200 5.500-3.800 5.500-7v-4L10 3Z" />),
+  money: ic(<path d="M3 6.500h14v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8ZM3 6.500l10-3v3M13.500 11h.01" />),
+  coin: ic(<><circle cx="10" cy="10" r="7" /><path d="M12.500 7.500c-.5-.7-1.500-1-2.500-1-1.400 0-2.500.7-2.500 1.800 0 2.400 5 1.200 5 3.500 0 1.100-1.100 1.900-2.500 1.900-1.100 0-2-.4-2.600-1.100M10 5v1.500M10 13.500V15" /></>),
+  bot: ic(<><rect x="4" y="6" width="12" height="9" rx="2.500" /><path d="M10 3v3M7.500 10v1M12.500 10v1" /></>),
+  token: ic(<><circle cx="7" cy="10" r="3" /><path d="M10 10h7M14 10v3" /></>),
+  link: ic(<><path d="M9 11a3 3 0 0 0 4 0l2.500-2.500a3 3 0 0 0-4-4L10.500 5.500" /><path d="M11 9a3 3 0 0 0-4 0L4.500 11.500a3 3 0 0 0 4 4l1-1" /></>),
+  book: ic(<path d="M4 4.500A1.500 1.500 0 0 1 5.500 3H16v12H5.500A1.500 1.500 0 0 0 4 16.500v-12ZM4 16.500A1.500 1.500 0 0 0 5.500 18H16" />),
+  help: ic(<><circle cx="10" cy="10" r="7" /><path d="M8 8a2 2 0 1 1 2.800 1.800c-.6.300-.8.700-.8 1.200M10 13.500h.01" /></>),
+  out: ic(<path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M12 7l3 3-3 3M15 10H8" />),
+  copy: ic(<><rect x="7" y="7" width="9" height="9" rx="2" /><path d="M13 7V5.500A1.500 1.500 0 0 0 11.500 4h-6A1.500 1.500 0 0 0 4 5.500v6A1.500 1.500 0 0 0 5.500 13H7" /></>),
+};
+const Chevron = () => (
+  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m8 5 5 5-5 5" />
+  </svg>
+);
+const External = () => (
+  <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 13 13 7M8 7h5v5" />
+  </svg>
+);
+
+interface RowProps {
+  icon: ReactNode;
+  title: string;
+  desc?: ReactNode;
+  value?: ReactNode;
+  onClick?: () => void;
+  href?: string;
+}
+
+/** One row: a round icon, a title and a line under it, and a value or arrow on the right. */
+function Row({ icon, title, desc, value, onClick, href }: RowProps) {
+  const body = (
+    <>
+      <span className="sic">{icon}</span>
+      <span className="srow-t">
+        <span className="srow-a">{title}</span>
+        {desc && <span className="srow-b">{desc}</span>}
+      </span>
+      {value && <span className="srow-v">{value}</span>}
+      {href ? <External /> : onClick ? <Chevron /> : null}
+    </>
+  );
+  if (href) {
+    return (
+      <a className="srow" href={href} target="_blank" rel="noreferrer">
+        {body}
+      </a>
+    );
+  }
+  if (onClick) {
+    return (
+      <button type="button" className="srow" onClick={onClick}>
+        {body}
+      </button>
+    );
+  }
+  return <div className="srow">{body}</div>;
+}
+
+const Group = ({ title, children, note }: { title: string; children: ReactNode; note?: string }) => (
+  <section className="sgroup">
+    <h2 className="sgroup-t">{title}</h2>
+    <div className="card slist">{children}</div>
+    {note && <p className="sgroup-n">{note}</p>}
+  </section>
+);
+
+function Window({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="scrim" onMouseDown={onClose}>
+      <div className="modal swin" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(event) => event.stopPropagation()}>
+        <div className="receive-h">
+          <h2>{title}</h2>
+          <button type="button" className="round sm" onClick={onClose} aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+              <path d="M5 5l10 10M15 5 5 15" />
+            </svg>
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Settings({ v }: { v: View }) {
+  const [currency, setCurrency] = useState(false);
+  const [token, setToken] = useState(false);
+  const initial = (v.accountTitle.trim()[0] ?? "A").toUpperCase();
+  const usd = v.usdAria;
+  const explorer = `https://stellar.expert/explorer/testnet/${v.moneyAddress.startsWith("C") ? "contract" : "account"}/${v.moneyAddress}`;
+  const leaving = v.signerActionLabel !== "Connect wallet";
+  const connect = v.assistantTools;
+
+  return (
+    <div className="page settings">
+      <h1>Settings</h1>
+
+      <div className="card tkt">
+        <div className="tkt-top">
+          <span className="avatar big" aria-hidden="true">{initial}</span>
+          <div style={{ minWidth: "0" }}>
+            <h2 className="tkt-n">{v.accountTitle}</h2>
+            <p className="tkt-s">{v.signerText}</p>
+          </div>
+        </div>
+        <div className="tkt-btns">
+          <button type="button" className="btn btn-s" onClick={v.openReceive}>Receive money</button>
+        </div>
+        <div className="tkt-sep" aria-hidden="true" />
+        <div className="tkt-bot">
+          <div style={{ minWidth: "0" }}>
+            <p className="tkt-l">Account address on Stellar</p>
+            <p className="mono tkt-a">{v.accountKey}</p>
+          </div>
+          <button type="button" className="btn btn-s" onClick={v.copyAddress}>{I.copy}Copy</button>
+        </div>
+      </div>
+
+      <Group title="Account">
+        <Row icon={I.key} title="Signed in with" value={v.signMethod} />
+        <Row icon={I.net} title="Network" desc="Nothing here is real money." value="Stellar testnet" />
+        {v.showSecurity && (
+          <Row icon={I.shield} title="Passkeys and backup" desc="See who can sign for this account, and add a backup." onClick={v.goSec} />
+        )}
+      </Group>
+
+      <Group
+        title="Preferences"
+        note="Your balance is held in USDC, a dollar stablecoin on Stellar, always 1 to 1 with the dollar. The currency you pick only changes how amounts are shown."
+      >
+        <Row icon={I.coin} title="Display currency" desc="Only changes how amounts are shown." value={usd ? "USD" : "NGN"} onClick={() => setCurrency(true)} />
+      </Group>
+
+      <Group title="Money">
+        <Row icon={I.money} title="Add money or send out" desc="Get test money, receive USDC, or send it to another address." onClick={v.goMoney} />
+      </Group>
+
+      {connect && (
+        <>
+          <Group title="Connected apps">
+            <Row
+              icon={I.bot}
+              title={connect.liveCount === 0 ? "No apps connected" : `${connect.liveCount} ${connect.liveCount === 1 ? "app" : "apps"} connected`}
+              desc="Connect Claude, ChatGPT or another assistant. It can propose mandates and ask for approvals, and it can only spend inside a mandate you approve."
+              onClick={v.goAg}
+            />
+          </Group>
+          <Group title="Access tokens">
+            <div className="srow">
+              <span className="sic">{I.token}</span>
+              <span className="srow-t">
+                <span className="srow-a">For assistants and bots that can’t sign in</span>
+                <span className="srow-b">Like a script that calls Arche. It spends only inside a mandate you approve.</span>
+              </span>
+              <button type="button" className="btn btn-s" onClick={() => setToken(true)}>Create token</button>
+            </div>
+          </Group>
+        </>
+      )}
+
+      <Group title="Security and privacy">
+        <Row icon={I.link} title="Your account on Stellar Expert" desc={<span className="mono">{v.accountKey}</span>} href={explorer} />
+      </Group>
+
+      <Group title="Help">
+        <Row icon={I.book} title="How Arche works" href="/#how" />
+        <Row icon={I.shield} title="Why your money is safe" href="/#safe" />
+        <Row icon={I.help} title="Questions and answers" href="/#faq" />
+      </Group>
+
+      <button type="button" className={`signout${leaving ? " out" : ""}`} onClick={v.signerAction}>
+        {I.out}
+        {v.signerActionLabel}
+      </button>
+      {leaving && <p className="signout-n">Your account stays safe on Stellar. Sign back in any time.</p>}
+
+      {currency && (
+        <Window title="Display currency" onClose={() => setCurrency(false)}>
+          {[
+            { code: "USD", name: "US Dollar", sign: "$", on: usd, pick: v.setUsd },
+            { code: "NGN", name: "Nigerian Naira", sign: "₦", on: !usd, pick: v.setNgn },
+          ].map((choice) => (
+            <button
+              key={choice.code}
+              type="button"
+              className="cur"
+              onClick={() => {
+                choice.pick();
+                setCurrency(false);
+              }}
+            >
+              <span className="sic">{choice.sign}</span>
+              <span className="srow-t">
+                <span className="srow-a">{choice.name}</span>
+                <span className="srow-b">{choice.sign} · {choice.code}</span>
+              </span>
+              {choice.on && (
+                <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Selected">
+                  <path d="M3 8.500l3.200 3L13 4.500" />
+                </svg>
+              )}
+            </button>
+          ))}
+        </Window>
+      )}
+
+      {token && connect && (
+        <Window
+          title={connect.newToken ? "Your access token" : "Create an access token"}
+          onClose={() => {
+            setToken(false);
+            if (connect.newToken) connect.hideToken();
+          }}
+        >
+          {connect.newToken ? (
+            <>
+              <p className="receive-p" style={{ textAlign: "left" }}>Copy it now. It is shown once.</p>
+              <p className="mono tokenbox">{connect.newToken}</p>
+              <button type="button" className="btn btn-p btn-xl" style={{ width: "100%" }} onClick={connect.copyToken}>Copy token</button>
+            </>
+          ) : (
+            <>
+              <label className="lab" htmlFor="tk-name" style={{ marginTop: "14px" }}>Name</label>
+              <input id="tk-name" className="inp" placeholder="My bot" value={connect.tokenName} onChange={connect.setTokenName} maxLength={40} />
+              <p className="sgroup-n" style={{ marginTop: "6px" }}>So you know what it’s for when you see it in the list.</p>
+              <p className="lab" style={{ marginTop: "14px" }}>Lasts</p>
+              <div style={{ display: "flex", gap: "8px" }}>
+                {[7, 30, 90].map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    className={`chip${connect.tokenDays === days ? " on" : ""}`}
+                    onClick={() => connect.setTokenDays({ target: { value: String(days) } })}
+                  >
+                    {days} days
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="btn btn-p btn-xl"
+                style={{ width: "100%", marginTop: "18px" }}
+                disabled={!connect.tokenName.trim()}
+                onClick={connect.makeToken}
+              >
+                Create token
+              </button>
+            </>
+          )}
+        </Window>
+      )}
+    </div>
+  );
+}

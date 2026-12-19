@@ -32,6 +32,7 @@ const SCREENS: Record<Screen, string> = {
   agents: "Agents",
   dryrun: "Dry run",
   money: "Money",
+  settings: "Settings",
   security: "Security",
 };
 const EXPLORER = "https://stellar.expert/explorer/testnet";
@@ -447,6 +448,20 @@ export function buildView(app: Dashboard) {
           hideToken: () => set({ newToken: "" }),
         }
       : null;
+  // The same assistant, for Settings: its connections and access tokens, whichever agent is selected.
+  const assistantTools = link
+    ? {
+        liveCount,
+        tokenName: S.tokenName,
+        setTokenName: (event: { target: { value: string } }) => set({ tokenName: event.target.value }),
+        tokenDays: S.tokenDays,
+        setTokenDays: (event: { target: { value: string } }) => set({ tokenDays: Number(event.target.value) }),
+        makeToken: () => void app.makeToken(),
+        newToken: S.newToken,
+        copyToken: () => copy(S.newToken, "Token copied. It is not shown again."),
+        hideToken: () => set({ newToken: "" }),
+      }
+    : null;
   const ag = {
     name: shownName,
     role: assistant ? "Assistant connected through MCP" : (agent?.role ?? ""),
@@ -707,6 +722,11 @@ export function buildView(app: Dashboard) {
     goDry: () => app.go("dryrun"),
     goSec: () => app.go("security"),
     goMoney: () => app.go("money"),
+    goSettings: () => app.go("settings"),
+    assistantTools,
+    receiveOpen: S.receive,
+    openReceive: () => set({ receive: true }),
+    closeReceive: () => set({ receive: false }),
     navY: index * 38,
     isOv: S.screen === "overview",
     isMan: S.screen === "mandates",
@@ -716,6 +736,7 @@ export function buildView(app: Dashboard) {
     isDry: S.screen === "dryrun",
     isSec: S.screen === "security",
     isMoney: S.screen === "money",
+    isSettings: S.screen === "settings",
     screenTitle: SCREENS[S.screen],
     notice: S.error || (S.data ? "" : "Reading your account from testnet…"),
     rateNote:
@@ -737,6 +758,14 @@ export function buildView(app: Dashboard) {
         : data.demo
           ? "Demo mode signs for you."
           : "Connect your wallet to make changes.",
+    signMethod:
+      passkeyAccount && data.signingWith === "passkey"
+        ? "Passkey"
+        : S.wallet
+          ? "Stellar wallet"
+          : data.demo
+            ? "Demo mode"
+            : "Not signed in",
     signerActionLabel: passkeyAccount ? "Sign out" : S.wallet ? "Disconnect" : "Connect wallet",
     signerAction: passkeyAccount ? () => void app.signOutPasskey() : S.wallet ? app.disconnect : () => void app.connect(),
     signerProblem: S.signerProblem,

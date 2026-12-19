@@ -1,134 +1,130 @@
-// The Money screen: how to add money to the account, and how to send it out. Not in the design; drawn with its styles.
+// Money: get test money, show the account's address, and send USDC out. Cards for the ways in, one form for the way out.
+import type { ReactNode } from "react";
 import type { View } from "../view";
-import { Qr } from "./qr";
+
+const icon = (children: ReactNode) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
 
 export function Money({ v }: { v: View }) {
   return (
-    <div className="page">
-      <h1 style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}>Money</h1>
-      <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
-        Add money to your account, or send it out. Only you can send money out; an agent can only spend inside a mandate.
+    <div className="page money">
+      <h1>Add money &amp; send out</h1>
+      <p className="lead">
+        Your account holds <strong>{v.balanceT}</strong> of test USDC. Only you can send money out; an agent can only spend inside a mandate.
       </p>
 
-      <div style={{ marginTop: "24px", display: "flex", flexDirection: "column", gap: "16px", maxWidth: "680px" }}>
-        <div className="card" style={{ padding: "22px 24px" }}>
-          <p style={{ fontSize: "13px", color: "var(--sub)" }}>Your account holds</p>
-          <p className="num" style={{ marginTop: "2px", fontSize: "36px", lineHeight: "40px", fontWeight: "500", letterSpacing: "-.03em", color: "var(--ink2)" }}>
-            {v.balanceT}
-          </p>
-          <p style={{ fontSize: "13px", color: "var(--sub)" }}>Test USDC on Stellar. Nothing here is real money.</p>
+      <h2 className="sec">Add money</h2>
+      <p className="sec-s">It arrives in your balance as USDC on the Stellar testnet.</p>
+      <div className="tiles">
+        {v.testMoney && (
+          <button type="button" className="tile" disabled={v.gettingMoney} onClick={v.getTestMoney}>
+            <span className="tile-top">
+              <span className="sic">{icon(<path d="M10 3v14M4 9l6 6 6-6" />)}</span>
+              <span className="tile-go" aria-hidden="true">{icon(<path d="m8 5 5 5-5 5" />)}</span>
+            </span>
+            <span>
+              <span className="tile-t">{v.gettingMoney ? "Getting test money…" : "Get test money"}</span>
+              <span className="tile-d">A little testnet USDC from us, once a day.</span>
+            </span>
+          </button>
+        )}
+        <div className="tile">
+          <span className="tile-top">
+            <span className="sic">{icon(<path d="M3 6.500h14v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8ZM3 6.500l10-3v3M13.500 11h.01" />)}</span>
+            <span className="tile-who">
+              <span>{v.accountTitle}</span>
+              <span className="mono">{v.accountKey}</span>
+            </span>
+          </span>
+          <span>
+            <span className="tile-t">Stellar wallet or exchange</span>
+            <span className="tile-d">Send USDC on Stellar to your address. A wallet that can pay a contract address (one that starts with C) can do it.</span>
+            <span className="tile-b">
+              <button type="button" className="btn btn-s" onClick={v.copyAddress} aria-label="Copy the account address">
+                Copy address
+              </button>
+              <button type="button" className="btn btn-p" onClick={v.openReceive}>
+                Show QR
+              </button>
+            </span>
+          </span>
         </div>
+      </div>
 
-        <div className="card" style={{ padding: "24px" }}>
-          <h3 style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", color: "var(--ink2)" }}>Add money</h3>
-          <p style={{ marginTop: "6px", fontSize: "14px", lineHeight: "21px", color: "var(--sub)" }}>
-            Send USDC on the Stellar testnet to your account’s address. A wallet that can pay a contract address (one that starts with C)
-            can do it, and it arrives within a few seconds.
+      <h2 className="sec">Send out</h2>
+      <p className="sec-s">To any Stellar address. A wallet address (it starts with G) must be set up to hold USDC.</p>
+      <div className="card sendcard">
+        <input
+          className="inp mono"
+          placeholder="Address, G… or C…"
+          value={v.sendTo}
+          onChange={v.setSendTo}
+          spellCheck={false}
+          autoComplete="off"
+          aria-label="Address to send to"
+        />
+        <div style={{ display: "flex", gap: "8px", marginTop: "10px" }}>
+          <input
+            className="inp num"
+            style={{ flex: "1", minWidth: "0" }}
+            placeholder="Amount in dollars"
+            inputMode="decimal"
+            value={v.sendAmount}
+            onChange={v.setSendAmount}
+            aria-label="Amount to send"
+          />
+          <button type="button" className="btn btn-s" style={{ height: "44px" }} onClick={v.sendAll}>
+            All of it
+          </button>
+        </div>
+        {v.sendProblem && (
+          <p role="status" style={{ marginTop: "10px", fontSize: "13px", color: "#B42318" }}>
+            {v.sendProblem}
           </p>
-          <div style={{ marginTop: "14px", display: "flex", gap: "16px", alignItems: "flex-start", flexWrap: "wrap" }}>
-            <Qr text={v.moneyAddress} label="QR code of the account address" />
-            <div style={{ flex: "1", minWidth: "240px", display: "flex", flexDirection: "column", gap: "8px" }}>
-              <code
-                className="mono"
-                style={{ fontSize: "12px", lineHeight: "18px", background: "var(--s50)", color: "var(--s800)", borderRadius: "10px", padding: "9px 12px", overflowWrap: "anywhere" }}
-              >
-                {v.moneyAddress}
-              </code>
-              <div>
-                <button type="button" className="btn btn-s" onClick={v.copyAddress} aria-label="Copy the account address">
-                  Copy
-                </button>
-              </div>
-              <p style={{ fontSize: "13px", lineHeight: "19px", color: "var(--sub)" }}>
-                Scan it from a wallet app, or copy it. It is the same address either way.
-              </p>
-            </div>
-          </div>
-          {v.testMoney && (
-            <div style={{ marginTop: "16px", paddingTop: "14px", borderTop: "1px solid var(--line)", display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center", justifyContent: "space-between" }}>
-              <p style={{ fontSize: "14px", lineHeight: "20px", color: "var(--sub)", maxWidth: "380px" }}>
-                No testnet USDC of your own? Get a little from us. Once a day.
-              </p>
-              <button type="button" className="btn btn-s" disabled={v.gettingMoney} onClick={v.getTestMoney}>
-                Get test money
+        )}
+        {!v.confirmSend ? (
+          <button type="button" className="btn btn-p btn-xl" style={{ marginTop: "14px", width: "100%" }} disabled={!v.canSend} onClick={v.askSend}>
+            Review and send
+          </button>
+        ) : (
+          <div className="scr sendconfirm">
+            <p>{v.confirmSendText}</p>
+            <div style={{ marginTop: "12px", display: "flex", gap: "8px" }}>
+              <button type="button" className="btn btn-p" disabled={v.sendingMoney} onClick={v.sendGo}>
+                {v.sendingMoney ? "Sending…" : "Confirm and send"}
+              </button>
+              <button type="button" className="btn btn-s" disabled={v.sendingMoney} onClick={v.cancelSend}>
+                Cancel
               </button>
             </div>
-          )}
-        </div>
-
-        <div className="card" style={{ padding: "24px" }}>
-          <h3 style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", color: "var(--ink2)" }}>Send money out</h3>
-          <p style={{ marginTop: "6px", fontSize: "14px", lineHeight: "21px", color: "var(--sub)" }}>
-            To any Stellar address. A wallet address (it starts with G) must be set up to hold USDC.
-          </p>
-          <div style={{ marginTop: "14px", display: "flex", flexDirection: "column", gap: "10px" }}>
-            <input
-              className="inp mono"
-              placeholder="Address, G… or C…"
-              value={v.sendTo}
-              onChange={v.setSendTo}
-              spellCheck={false}
-              autoComplete="off"
-              aria-label="Address to send to"
-            />
-            <div style={{ display: "flex", gap: "8px" }}>
-              <input
-                className="inp num"
-                style={{ flex: "1", minWidth: "0" }}
-                placeholder="Amount in dollars"
-                inputMode="decimal"
-                value={v.sendAmount}
-                onChange={v.setSendAmount}
-                aria-label="Amount to send"
-              />
-              <button type="button" className="btn btn-s" onClick={v.sendAll}>
-                All of it
-              </button>
-            </div>
           </div>
-          {v.sendProblem && (
-            <p role="status" style={{ marginTop: "10px", fontSize: "13px", color: "#B42318" }}>
-              {v.sendProblem}
-            </p>
-          )}
-          {!v.confirmSend ? (
-            <button type="button" className="btn btn-p" style={{ marginTop: "14px" }} disabled={!v.canSend} onClick={v.askSend}>
-              Review and send
-            </button>
-          ) : (
-            <div className="scr" style={{ marginTop: "14px", background: "var(--surf)", borderRadius: "12px", padding: "14px 16px" }}>
-              <p style={{ fontSize: "14px", lineHeight: "20px", color: "var(--ink2)" }}>{v.confirmSendText}</p>
-              <div style={{ marginTop: "12px", display: "flex", gap: "8px" }}>
-                <button type="button" className="btn btn-p" disabled={v.sendingMoney} onClick={v.sendGo}>
-                  {v.sendingMoney ? "Sending…" : "Confirm and send"}
-                </button>
-                <button type="button" className="btn btn-s" disabled={v.sendingMoney} onClick={v.cancelSend}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+        )}
+      </div>
 
-        {v.sends.length > 0 && (
-          <div className="card" style={{ padding: "8px 24px 12px" }}>
-            <h3 style={{ padding: "14px 0 4px", fontSize: "16px", lineHeight: "20px", fontWeight: "500", color: "var(--ink2)" }}>Sent out</h3>
+      {v.sends.length > 0 && (
+        <>
+          <h2 className="sec">Sent out</h2>
+          <div className="card slist">
             {v.sends.map((sent) => (
-              <div key={sent.id} style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center", padding: "12px 0", borderTop: "1px solid var(--line)" }}>
-                <div style={{ minWidth: "0" }}>
-                  <p className="num" style={{ fontSize: "15px", fontWeight: "500", color: "var(--ink2)" }}>
-                    {sent.amountT} <span style={{ fontWeight: "400", color: "var(--sub)" }}>to</span> <span className="mono" style={{ fontSize: "13px" }}>{sent.to}</span>
-                  </p>
-                  <p style={{ fontSize: "13px", color: "var(--sub)" }}>{sent.at}</p>
-                </div>
+              <div key={sent.id} className="srow">
+                <span className="sic">{icon(<path d="M17 3 9 11M17 3l-5 14-3-6-6-3 14-5Z" />)}</span>
+                <span className="srow-t">
+                  <span className="srow-a num">
+                    {sent.amountT} <span style={{ color: "var(--sub)" }}>to</span> <span className="mono" style={{ fontSize: "13px" }}>{sent.to}</span>
+                  </span>
+                  <span className="srow-b">{sent.at}</span>
+                </span>
                 <a className="btn btn-g" href={sent.link} target="_blank" rel="noreferrer">
                   View
                 </a>
               </div>
             ))}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

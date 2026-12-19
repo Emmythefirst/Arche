@@ -8,15 +8,17 @@ export function Mandates({ v }: { v: View }) {
       <div className="page">
         <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", justifyContent: "space-between", alignItems: "flex-end" }}>
           <div>
+            <p className="eyebrow">Mandates</p>
             <h1
               style={{ fontSize: "32px", lineHeight: "36px", fontWeight: "500", letterSpacing: "-.025em", color: "var(--ink2)" }}
             >
-              Mandates
+              Money for a purpose
             </h1>
             <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
               One task, one budget, one deadline. Each is a rule on your account.
             </p>
           </div>
+          <div className="mtools">
           <div className="seg" role="group" aria-label="Mandate list">
             <button type="button" className={v.tabActiveCls} onClick={v.tabActive}>
               {"Active "}
@@ -30,6 +32,13 @@ export function Mandates({ v }: { v: View }) {
               {"Ended "}
               <span className="sc-interp">{v.nEnded}</span>
             </button>
+          </div>
+          <button type="button" className="btn btn-p" onClick={v.openCreate}>
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M10 4v12M4 10h12" />
+            </svg>
+            New mandate
+          </button>
           </div>
         </div>
         {v.showDrafts && (

@@ -7,7 +7,6 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { View } from "../view";
-import { Qr } from "./qr";
 
 const icon = (children: ReactNode, size = 18) => (
   <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -27,25 +26,22 @@ const SHIELD = icon(<path d="M10 3 4.500 5.500v4c0 3.200 2.300 5.800 5.500 7 3.2
 const BOLT = icon(<path d="M11 3 5 11h4l-1 6 6-8h-4l1-6Z" />);
 const PAUSE = icon(<path d="M7 4v12M13 4v12" />);
 const PLAY = icon(<path d="M6 4l10 6-10 6V4Z" />);
+const COG = icon(<><circle cx="10" cy="10" r="2.500" /><path d="M10 3v1.800M10 15.200V17M3 10h1.800M15.200 10H17M5 5l1.300 1.300M13.700 13.700 15 15M15 5l-1.300 1.300M6.300 13.700 5 15" /></>);
 const OUT = icon(<path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M12 7l3 3-3 3M15 10H8" />);
 const COPY = icon(<><rect x="7" y="7" width="9" height="9" rx="2" /><path d="M13 7V5.500A1.500 1.500 0 0 0 11.500 4h-6A1.500 1.500 0 0 0 4 5.500v6A1.500 1.500 0 0 0 5.500 13H7" /></>, 15);
 
 export function TopBar({ v }: { v: View }) {
   const [menu, setMenu] = useState(false);
-  const [receive, setReceive] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   // The menu closes when anything else is clicked, or on Escape.
   useEffect(() => {
-    if (!menu && !receive) return;
+    if (!menu) return;
     const away = (event: MouseEvent) => {
       if (menu && menuRef.current && !menuRef.current.contains(event.target as Node)) setMenu(false);
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenu(false);
-        setReceive(false);
-      }
+      if (event.key === "Escape") setMenu(false);
     };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", escape);
@@ -53,7 +49,7 @@ export function TopBar({ v }: { v: View }) {
       document.removeEventListener("mousedown", away);
       document.removeEventListener("keydown", escape);
     };
-  }, [menu, receive]);
+  }, [menu]);
 
   /** Runs a menu choice and closes the menu. */
   const pick = (run: () => void) => () => {
@@ -100,8 +96,8 @@ export function TopBar({ v }: { v: View }) {
           </button>
           <div className="who">
             <span className="who-n">{v.accountTitle}</span>
-            <button type="button" className="who-q" onClick={() => setReceive(true)} aria-label="Receive money: show the account's QR code" title="Receive money">
-              {QR}
+            <button type="button" className="who-q" onClick={v.openCmd} aria-label="Open quick actions" title="Quick actions (Ctrl or ⌘ + K)">
+              {BOLT}
             </button>
           </div>
           <div ref={menuRef} className="menu-wrap">
@@ -117,28 +113,15 @@ export function TopBar({ v }: { v: View }) {
                     <p className="menu-s mono">{v.accountKey}</p>
                   </div>
                 </div>
-                <button type="button" role="menuitem" className="mi" onClick={pick(() => setReceive(true))}>{QR}Receive money</button>
-                <button type="button" role="menuitem" className="mi" onClick={pick(v.goMoney)}>{MONEY}Add or send money</button>
-                <button type="button" role="menuitem" className="mi" onClick={pick(v.goAg)}>{AGENT}Agents</button>
+                <button type="button" role="menuitem" className="mi" onClick={pick(v.openReceive)}>{QR}Receive money</button>
+                <button type="button" role="menuitem" className="mi" onClick={pick(v.goMoney)}>{MONEY}Add money or send out</button>
                 <button type="button" role="menuitem" className="mi" onClick={pick(v.goDry)}>{DRY}Dry run</button>
-                {v.showSecurity && (
-                  <button type="button" role="menuitem" className="mi" onClick={pick(v.goSec)}>{SHIELD}Security</button>
-                )}
-                <button type="button" role="menuitem" className="mi" onClick={pick(v.openCmd)}>
-                  {BOLT}Quick actions<span className="kbd">⌘K</span>
-                </button>
+                <button type="button" role="menuitem" className="mi" onClick={pick(v.goSettings)}>{COG}Settings</button>
                 {v.paused ? (
                   <button type="button" role="menuitem" className="mi" onClick={pick(v.doResume)}>{PLAY}Resume spending</button>
                 ) : (
                   <button type="button" role="menuitem" className="mi warn" onClick={pick(v.askPause)}>{PAUSE}Pause everything</button>
                 )}
-                <div className="menu-cur">
-                  <span>Show amounts in</span>
-                  <div className="seg" role="group" aria-label="Currency">
-                    <button type="button" className={v.usdOn} onClick={v.setUsd} aria-pressed={v.usdAria}>USD</button>
-                    <button type="button" className={v.ngnOn} onClick={v.setNgn} aria-pressed={v.ngnAria}>NGN</button>
-                  </div>
-                </div>
                 <div className="menu-f">
                   <p>{v.signerText}</p>
                   {v.signerProblem && <p role="alert" className="menu-bad">{v.signerProblem}</p>}
@@ -156,32 +139,6 @@ export function TopBar({ v }: { v: View }) {
         </div>
       </header>
 
-      {receive && (
-        <div className="scrim" onMouseDown={() => setReceive(false)}>
-          <div className="modal receive" role="dialog" aria-modal="true" aria-label="Receive money" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="receive-h">
-              <h2>Receive</h2>
-              <button type="button" className="round sm" onClick={() => setReceive(false)} aria-label="Close">
-                {icon(<path d="M5 5l10 10M15 5 5 15" />, 16)}
-              </button>
-            </div>
-            <p className="receive-p">Send USDC on the Stellar testnet to this account, or scan the code from a wallet app.</p>
-            <div className="receive-q">
-              <Qr text={v.moneyAddress} label="QR code of the account address" size={196} />
-            </div>
-            <button type="button" className="btn btn-p btn-xl" style={{ width: "100%" }} onClick={v.copyAddress}>
-              {COPY}Copy address
-            </button>
-            <p className="receive-a mono">{v.moneyAddress}</p>
-            <p className="receive-n">A wallet that can pay a contract address (one that starts with C) can send to it. Testnet only: nothing here is real money.</p>
-            {v.testMoney && (
-              <button type="button" className="btn btn-s" style={{ width: "100%", marginTop: "10px" }} disabled={v.gettingMoney} onClick={v.getTestMoney}>
-                Get test money
-              </button>
-            )}
-          </div>
-        </div>
-      )}
     </>
   );
 }

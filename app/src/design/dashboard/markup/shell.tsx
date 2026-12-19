@@ -12,6 +12,8 @@ import { CreateMandate } from "./create-mandate";
 import { PauseDialog } from "./pause-dialog";
 import { CommandPalette } from "./command-palette";
 import { TopBar } from "./topbar";
+import { Receive } from "./receive";
+import { Settings } from "./settings";
 
 export function Shell({ v }: { v: View }) {
   return (
@@ -32,30 +34,20 @@ export function Shell({ v }: { v: View }) {
       <TopBar v={v} />
       <main className="wrap">
         {v.isOv && <Home v={v} />}
-        {v.isMan && (
-          <>
-            <div className="page-act">
-              <button type="button" className="btn btn-p" onClick={v.openCreate}>
-                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M10 4v12M4 10h12" />
-                </svg>
-                New mandate
-              </button>
-            </div>
-            <Mandates v={v} />
-          </>
-        )}
+        {v.isMan && <Mandates v={v} />}
         {v.isAct && <Activity v={v} />}
         {v.isApp && <Approvals v={v} />}
         {v.isAg && <Agents v={v} />}
         {v.isDry && <DryRun v={v} />}
         {v.isMoney && <Money v={v} />}
+        {v.isSettings && <Settings v={v} />}
         {v.isSec && <Security v={v} />}
       </main>
       <p className="foot">Testnet only. Test funds, spent at our own test services.{v.rateNote && ` ${v.rateNote}`}</p>
       {v.create && <CreateMandate v={v} />}
       {v.confirmPause && <PauseDialog v={v} />}
       {v.cmd && <CommandPalette v={v} />}
+      {v.receiveOpen && <Receive v={v} />}
       {v.paused && <div className="pausebar" aria-hidden="true" />}
       {v.hasToast && (
         <div className="toast" role="status">
