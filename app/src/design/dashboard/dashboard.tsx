@@ -311,10 +311,11 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     const dayAgo = data.now - 86_400_000;
     targets.blk = data.receipts.filter((r) => r.status === "blocked" && Date.parse(r.at) > dayAgo).length;
     const { agentSel } = this.state;
+    const others = data.agents.filter((a) => a.address !== data.assistant?.address);
     const agent =
-      agentSel === "claude"
+      agentSel === "claude" || (agentSel === null && data.assistant && others.length === 0)
         ? data.agents.find((a) => a.address === data.assistant?.address)
-        : (data.agents.find((a) => a.address === agentSel) ?? data.agents[0]);
+        : (data.agents.find((a) => a.address === agentSel) ?? others[0] ?? data.agents[0]);
     Object.assign(targets, { agPay: agent?.payments ?? 0, agBlk: agent?.refused ?? 0, agAvg: agent?.average ?? 0 });
     return targets;
   }

@@ -383,8 +383,9 @@ export function buildView(app: Dashboard) {
 
   // Agents. The assistant has its own tab whether or not one has connected.
   const link = data.assistant;
-  const assistant = S.agentSel === "claude";
-  const agent = assistant ? agentOf(link?.address ?? "") : (agentOf(S.agentSel ?? "") ?? data.agents[0]);
+  const others = data.agents.filter((a) => a.address !== link?.address);
+  const assistant = S.agentSel === "claude" || (S.agentSel === null && !!link && others.length === 0);
+  const agent = assistant ? agentOf(link?.address ?? "") : (agentOf(S.agentSel ?? "") ?? others[0] ?? data.agents[0]);
   const linkName = link?.name ?? "Claude";
   const agentTabs = [
     ...data.agents
