@@ -25,6 +25,7 @@ const MONEY = icon(<path d="M3.500 6.500h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-11a2 
 const DRY = icon(<path d="M7 4h6M8 4v4.500L4.500 15a1 1 0 0 0 .9 1.500h9.200a1 1 0 0 0 .9-1.500L12 8.500V4" />);
 const SHIELD = icon(<path d="M10 3 4.500 5.500v4c0 3.200 2.300 5.800 5.500 7 3.200-1.200 5.500-3.800 5.500-7v-4L10 3Z" />);
 const SEARCH = icon(<><circle cx="9" cy="9" r="5.500" /><path d="m13.200 13.200 3.300 3.300" /></>);
+const BELL = <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></svg>;
 const BOLT = icon(<path d="M11 3 5 11h4l-1 6 6-8h-4l1-6Z" />);
 const PAUSE = icon(<path d="M7 4v12M13 4v12" />);
 const PLAY = icon(<path d="M6 4l10 6-10 6V4Z" />);
@@ -35,15 +36,21 @@ const COPY = icon(<><rect x="7" y="7" width="9" height="9" rx="2" /><path d="M13
 export function TopBar({ v }: { v: View }) {
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [bell, setBell] = useState(false);
+  const bellRef = useRef<HTMLDivElement>(null);
 
   // The menu closes when anything else is clicked, or on Escape.
   useEffect(() => {
-    if (!menu) return;
+    if (!menu && !bell) return;
     const away = (event: MouseEvent) => {
       if (menu && menuRef.current && !menuRef.current.contains(event.target as Node)) setMenu(false);
+      if (bell && bellRef.current && !bellRef.current.contains(event.target as Node)) setBell(false);
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenu(false);
+      if (event.key === "Escape") {
+        setMenu(false);
+        setBell(false);
+      }
     };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", escape);
@@ -51,13 +58,15 @@ export function TopBar({ v }: { v: View }) {
       document.removeEventListener("mousedown", away);
       document.removeEventListener("keydown", escape);
     };
-  }, [menu]);
+  }, [menu, bell]);
 
   /** Runs a menu choice and closes the menu. */
   const pick = (run: () => void) => () => {
     setMenu(false);
     run();
   };
+  /** What wants a look: payments waiting for a decision, and the warnings that have not been dismissed. */
+  const notices = (v.hasPending ? v.nPending : 0) + v.warns.length;
   const initial = (v.accountTitle.trim()[0] ?? "A").toUpperCase();
 
   return (
@@ -101,8 +110,58 @@ export function TopBar({ v }: { v: View }) {
             <span className="qa-t">Quick actions</span>
             <span className="kbd qa-k">⌘K</span>
           </button>
+          <div ref={bellRef} className="menu-wrap bell-wrap">
+            <button
+              type="button"
+              className="round"
+              onClick={() => {
+                setMenu(false);
+                setBell(!bell);
+              }}
+              aria-label={notices > 0 ? `Notifications, ${notices} new` : "Notifications"}
+              aria-haspopup="dialog"
+              aria-expanded={bell}
+              title="Notifications"
+            >
+              {BELL}
+              {notices > 0 && <b className="bell-n num">{notices > 9 ? "9+" : notices}</b>}
+            </button>
+            {bell && (
+              <div className="menu bellp" role="dialog" aria-label="Notifications">
+                <p className="menu-t bell-h">Notifications</p>
+                {v.hasPending && (
+                  <button
+                    type="button"
+                    className="bn"
+                    onClick={() => {
+                      setBell(false);
+                      v.goApp();
+                    }}
+                  >
+                    <span className="badge b-warn">Waiting for you</span>
+                    <span className="bn-t">{v.waitingTitle}</span>
+                    <span className="bn-s">{v.waitingLine}</span>
+                  </button>
+                )}
+                {v.warns.map((warning) => (
+                  <div key={warning.id} className="bn static">
+                    <span className="badge b-warn">{warning.kind}</span>
+                    <span className="bn-t">{warning.body}</span>
+                    <span className="bn-s num">{warning.nums}</span>
+                    <button type="button" className="btn btn-g bn-x" onClick={warning.dismiss} aria-label={warning.aria}>
+                      Got it
+                    </button>
+                  </div>
+                ))}
+                {notices === 0 && <p className="bell-empty">You are all caught up. Nothing needs a look.</p>}
+              </div>
+            )}
+          </div>
           <div ref={menuRef} className="menu-wrap">
-            <button type="button" className="avatar" onClick={() => setMenu(!menu)} aria-label="Profile and more" aria-haspopup="menu" aria-expanded={menu}>
+            <button type="button" className="avatar" onClick={() => {
+                setBell(false);
+                setMenu(!menu);
+              }} aria-label="Profile and more" aria-haspopup="menu" aria-expanded={menu}>
               {initial}
             </button>
             {menu && (

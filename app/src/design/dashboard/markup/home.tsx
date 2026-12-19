@@ -342,45 +342,6 @@ export function Home({ v }: { v: View }) {
               ))}
         </div>
       </section>
-
-      {!v.noWarns && (
-        <section className="blk">
-          <div className="blk-h">
-            <h2>Heads-up</h2>
-            <span className="blk-s">Warnings only, nothing here stops a payment</span>
-          </div>
-          <div className="stack">
-              {v.warns.map((w, index) => (
-                <Fragment key={w.id ?? index}>
-                  <div className="card" style={{ padding: "16px 18px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "flex-start" }}>
-                      <div>
-                        <span className="badge b-warn">
-                          <span className="sc-interp">{w.kind}</span>
-                        </span>
-                        <p style={{ marginTop: "8px", fontSize: "14px", lineHeight: "20px", color: "var(--ink2)" }}>
-                          <span className="sc-interp">{w.body}</span>
-                        </p>
-                        <p className="num" style={{ marginTop: "4px", fontSize: "12px", color: "var(--sub)" }}>
-                          <span className="sc-interp">{w.nums}</span>
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-g"
-                        style={{ flex: "none" }}
-                        onClick={w.dismiss}
-                        aria-label={w.aria}
-                      >
-                        Got it
-                      </button>
-                    </div>
-                  </div>
-                </Fragment>
-              ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

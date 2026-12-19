@@ -19,7 +19,7 @@ export const appTheme = `
 .app .kbd{background:#fff}
 .strip{padding:10px 24px;text-align:center;font-size:13px;color:var(--ink);background:var(--surf2)}
 .strip.warn{background:#FFF1D6;color:#8A4B00;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;font-size:14px;font-weight:500}
-.topbar{position:sticky;top:0;z-index:40;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;padding:14px max(32px,calc((100% - 1136px)/2));background:rgb(246 248 245/.82);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+.topbar{position:sticky;top:0;z-index:40;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);align-items:center;gap:16px;padding:14px max(32px,calc((100% - 1136px)/2));background:rgb(246 248 245/.82);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
 .brand{display:flex;align-items:center;gap:10px;font:500 20px/24px Inter,sans-serif;letter-spacing:-.03em;color:var(--ink2)}
 .pillnav{display:flex;gap:2px;padding:5px;background:rgb(255 255 255/.8);border-radius:999px;box-shadow:var(--float);backdrop-filter:blur(10px)}
 .pn{display:flex;align-items:center;gap:8px;height:42px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--sub);font-size:14px;font-weight:500;transition:background-color 150ms,color 150ms,box-shadow 200ms}
@@ -30,7 +30,7 @@ export const appTheme = `
 .round:active{scale:.95}.round.on{box-shadow:0 0 0 2px var(--s700),var(--float)}
 .round.sm{width:32px;height:32px;box-shadow:none;background:var(--surf)}
 .qa{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px 0 16px;border:0;border-radius:999px;background:var(--card);box-shadow:var(--float);color:var(--sub);font-size:14px;min-width:46px;justify-content:center}
-.qa:hover{color:var(--ink2)}.qa-k{margin-left:10px}
+.qa:hover{color:var(--ink2)}.qa-k{margin-left:10px}.qa-t{white-space:nowrap}
 .avatar{flex:none;width:46px;height:46px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--s700);color:var(--s50);font:500 17px/1 Inter,sans-serif;box-shadow:var(--float)}
 .avatar.sm{width:38px;height:38px;font-size:15px;box-shadow:none}
 .menu-wrap{position:relative}
@@ -153,18 +153,29 @@ body:has(.app .scrim){overflow:hidden}
 .app .modal,.sel-m{overscroll-behavior:contain}
 .sic.flag{padding:0;object-fit:cover;border:1px solid var(--line);background:var(--card)}
 .back{display:inline-flex;align-items:center;gap:8px;height:40px;margin:4px 0 8px -6px;padding:0 14px 0 10px;border:0;border-radius:999px;background:transparent;color:var(--sub);font:500 14px/1 Inter,sans-serif;transition:background-color 150ms,color 150ms}.back:hover{background:var(--surf2);color:var(--ink2)}
+.bell-wrap .round{position:relative}
+.bell-n{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#B5530A;color:#fff;font-size:11px;line-height:20px;font-weight:500;text-align:center;box-shadow:0 0 0 2px var(--surf)}
+.bellp{width:380px;max-height:min(70vh,560px);overflow:auto;overscroll-behavior:contain}
+.bell-h{padding:10px 12px 8px}
+.bn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;padding:12px;border:0;border-radius:14px;background:transparent;text-align:left;color:var(--ink2)}
+button.bn:hover{background:var(--surf)}.bn+.bn{border-top:1px solid var(--line);border-radius:0 0 14px 14px}
+.bn-t{font-size:14px;line-height:20px;color:var(--ink2)}.bn-s{font-size:12px;line-height:17px;color:var(--sub)}
+.bn-x{align-self:flex-end;margin-top:2px}
+.bell-empty{padding:18px 14px 20px;font-size:14px;line-height:20px;color:var(--sub);text-align:center}
 .app .page>.scrim{animation:fadein 200ms var(--ease) both!important}
-@media(max-width:1100px){.qa-t,.qa-k{display:none}.qa{padding:0;width:46px}}
+@media(max-width:1180px){.qa-t,.qa-k{display:none}.qa{padding:0;width:46px}}
 @media(max-width:900px){.brand{display:none}.topbar{grid-template-columns:minmax(0,1fr) auto;padding:10px 16px;gap:10px}.pillnav{justify-self:start}.pn{justify-content:center;padding:0 14px}.wrap{padding:8px 16px 32px}}
 @media(max-width:720px){.pn{padding:0 13px}.pn span{display:none}.pn.on span{display:inline}.app .btn-xl{padding:0 12px}.tb-right{gap:8px}}
 /* Phone: the way Talise lays out its app. The avatar and search stay at the top; the four screens float in a bar at the
    bottom with the agents beside it, and windows rise from the bottom as sheets. */
 @media(max-width:640px){
-.topbar{grid-template-columns:auto 1fr auto;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:rgb(246 248 245/.94);-webkit-backdrop-filter:none;backdrop-filter:none}
+.topbar{grid-template-columns:auto 1fr auto auto;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:rgb(246 248 245/.94);-webkit-backdrop-filter:none;backdrop-filter:none}
 .app.dark .topbar{background:rgb(15 20 14/.94)}
 .tb-right{display:contents}
 .menu-wrap{grid-column:1;grid-row:1;justify-self:start}
 .qa{grid-column:3;grid-row:1}
+.bell-wrap{grid-column:4;grid-row:1;margin-left:8px}
+.menu.bellp{left:auto;right:0;transform-origin:top right;width:min(380px,calc(100vw - 32px))}
 .menu{left:0;right:auto;transform-origin:top left;width:min(320px,calc(100vw - 32px))}
 .pillnav{position:fixed;justify-self:stretch;width:auto;z-index:45;left:16px;right:92px;bottom:calc(14px + env(safe-area-inset-bottom,0px));gap:0;padding:6px;background:rgb(255 255 255/.9);box-shadow:0 12px 32px -8px rgb(26 40 24/.35),0 0 0 1px rgb(17 22 17/.05)}
 .app.dark .pillnav{background:#1B241A;box-shadow:0 12px 32px -8px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.09)}
