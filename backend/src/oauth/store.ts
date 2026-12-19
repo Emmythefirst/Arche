@@ -98,9 +98,24 @@ export class OAuthStore {
     return this.#one("SELECT * FROM oauth_grants WHERE id = ?", id) as Grant | undefined;
   }
 
-  /** The oldest connection to an account, revoked or not: the one that keeps the account's own key. */
+  /**
+   * The connections to an account whose app came back for its token. The owner's yes records a connection
+   * before that, and if the app never returns (a failed sign-in) it is not one worth showing.
+   */
+  finished(account: string): Set<string> {
+    const rows = this.#db
+      .prepare("SELECT DISTINCT t.grantId AS id FROM oauth_tokens t JOIN oauth_grants g ON g.id = t.grantId WHERE g.account = ?")
+      .all(account) as { id: string }[];
+    return new Set(rows.map((row) => row.id));
+  }
+
+  /** The oldest finished connection to an account, revoked or not: the one that keeps the account's own key. */
   firstGrantId(account: string): string | undefined {
-    const row = this.#db.prepare("SELECT id FROM oauth_grants WHERE account = ? ORDER BY createdAt ASC, id ASC LIMIT 1").get(account) as
+    const row = this.#db
+      .prepare(
+        "SELECT id FROM oauth_grants g WHERE account = ? AND EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.grantId = g.id) ORDER BY createdAt ASC, id ASC LIMIT 1",
+      )
+      .get(account) as
       | { id: string }
       | undefined;
     return row?.id;

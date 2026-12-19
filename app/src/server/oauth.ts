@@ -66,7 +66,10 @@ export interface Connection {
 
 /** Every connection to an account, newest first, each with its own agent address and name. */
 export function connectionsOf(account: string): Connection[] {
-  const grants = oauthStore().grants(account);
+  const finished = oauthStore().finished(account);
+  const grants = oauthStore()
+    .grants(account)
+    .filter((grant) => finished.has(grant.id));
   const names = nameConnections(grants);
   return grants.flatMap((grant) => {
     const key = connectionKey(account, grant.id);
