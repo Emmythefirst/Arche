@@ -332,7 +332,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
   }
 
   go(screen: Screen) {
-    const from = this.state.screen === "settings" && screen !== "settings" ? "settings" : null;
+    const from = this.state.screen === "settings" && (screen === "security" || screen === "money") ? "settings" : null;
+    window.scrollTo({ top: 0, left: 0 });
     this.setState({ screen, from, openR: null, confirmEnd: null, disp: {}, focus: null });
     if (screen === "dryrun") this.runDry();
   }

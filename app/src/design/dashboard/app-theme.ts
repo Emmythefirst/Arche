@@ -48,7 +48,7 @@ export const appTheme = `
 .page-act{display:flex;justify-content:flex-end;margin-bottom:4px}
 .home{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:32px}
 .notices{display:flex;flex-direction:column;gap:12px}.notices:empty{display:none}
-.hero{text-align:center;padding-top:8px}
+.hero{text-align:center;padding-top:48px}
 .hero-l{font-size:16px;color:var(--sub)}
 .hero-n{margin-top:4px;font-size:clamp(52px,12vw,84px);line-height:1.02;font-weight:500;letter-spacing:-.045em;color:var(--ink2)}
 .hero-s{margin-top:8px;font-size:14px;color:var(--sub)}
