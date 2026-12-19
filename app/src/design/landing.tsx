@@ -62,7 +62,9 @@ from{opacity:0;transform:translateY(6px)}
 @media(hover:hover){.tile{transition:transform 300ms cubic-bezier(.23,1,.32,1),box-shadow 300ms}.tile:hover{transform:translateY(-4px);box-shadow:0 18px 40px -24px rgb(17 22 17/.35)}}
 @media(prefers-reduced-motion:reduce){.tile,#safe>*,#faq>*,#assistants>div>*,#try>div>*,#seq>div>*{animation:none!important}.cc,.srow,.sstep .d,.sbar{transition:none;animation:none}}
 @media(prefers-reduced-motion:reduce){.led,.chipf,.pop,.rl,.faq details p{animation:none}.btn,.opt,.tile{transition:none}}
-@media(prefers-reduced-transparency:reduce){.glass{background:#fff!important;backdrop-filter:none!important}}`;
+@media(prefers-reduced-transparency:reduce){.glass{background:#fff!important;backdrop-filter:none!important}}
+/* Phone: two cards ask for two columns in a one-column grid, which pushes them past the right margin, and one floating note covers the demo card. */
+@media(max-width:640px){[style*="grid-column:span 2"],[style*="grid-column: span 2"]{grid-column:auto!important}.chipf[style*="bottom"]{display:none}}`;
 export default class Landing extends Component<Record<string, never>, any> {
   constructor(props) {
     super(props);

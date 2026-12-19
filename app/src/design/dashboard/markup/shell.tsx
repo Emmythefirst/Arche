@@ -15,6 +15,7 @@ import { CommandPalette } from "./command-palette";
 import { TopBar } from "./topbar";
 import { Receive } from "./receive";
 import { Settings } from "./settings";
+import { SheetSwipe } from "./sheet-swipe";
 
 export function Shell({ v }: { v: View }) {
   // The page behind the app takes the theme too, so no light edge shows when scrolling past the content.
@@ -66,6 +67,7 @@ export function Shell({ v }: { v: View }) {
       {v.confirmPause && <PauseDialog v={v} />}
       {v.cmd && <CommandPalette v={v} />}
       {v.receiveOpen && <Receive v={v} />}
+      <SheetSwipe />
       {v.paused && <div className="pausebar" aria-hidden="true" />}
       {v.hasToast && (
         <div className="toast" role="status">
