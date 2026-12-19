@@ -23,6 +23,7 @@ const QR = icon(<path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h2.500v2.500H
 const MONEY = icon(<path d="M3.500 6.500h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2ZM3.500 6.500l9-3v3M13.500 11.500h.01" />);
 const DRY = icon(<path d="M7 4h6M8 4v4.500L4.500 15a1 1 0 0 0 .9 1.500h9.200a1 1 0 0 0 .9-1.500L12 8.500V4" />);
 const SHIELD = icon(<path d="M10 3 4.500 5.500v4c0 3.200 2.300 5.800 5.500 7 3.200-1.200 5.500-3.800 5.500-7v-4L10 3Z" />);
+const SEARCH = icon(<><circle cx="9" cy="9" r="5.500" /><path d="m13.200 13.200 3.300 3.300" /></>);
 const BOLT = icon(<path d="M11 3 5 11h4l-1 6 6-8h-4l1-6Z" />);
 const PAUSE = icon(<path d="M7 4v12M13 4v12" />);
 const PLAY = icon(<path d="M6 4l10 6-10 6V4Z" />);
@@ -94,12 +95,11 @@ export function TopBar({ v }: { v: View }) {
           <button type="button" className={`round ${v.onAg}`} onClick={v.goAg} aria-label="Agents" title="Agents">
             {AGENT}
           </button>
-          <div className="who">
-            <span className="who-n">{v.accountTitle}</span>
-            <button type="button" className="who-q" onClick={v.openCmd} aria-label="Open quick actions" title="Quick actions (Ctrl or ⌘ + K)">
-              {BOLT}
-            </button>
-          </div>
+          <button type="button" className="qa" onClick={v.openCmd} aria-label="Open quick actions" title="Quick actions (Ctrl or ⌘ + K)">
+            {SEARCH}
+            <span className="qa-t">Quick actions</span>
+            <span className="kbd qa-k">⌘K</span>
+          </button>
           <div ref={menuRef} className="menu-wrap">
             <button type="button" className="avatar" onClick={() => setMenu(!menu)} aria-label="Profile and more" aria-haspopup="menu" aria-expanded={menu}>
               {initial}

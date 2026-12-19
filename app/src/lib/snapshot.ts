@@ -163,7 +163,8 @@ export interface Snapshot {
   balance: number;
   paused: boolean;
   unrecorded: number;
-  nairaRate: number | null;
+  /** Units of each currency per dollar, for showing amounts in another currency. Empty if the rates are unavailable. */
+  rates: Record<string, number>;
   agents: AgentInfo[];
   services: ServiceInfo[];
   mandates: MandateInfo[];

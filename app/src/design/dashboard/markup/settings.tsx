@@ -107,11 +107,11 @@ function Window({ title, onClose, children }: { title: string; onClose: () => vo
 
 export function Settings({ v }: { v: View }) {
   const [currency, setCurrency] = useState(false);
+  const [search, setSearch] = useState("");
   const [token, setToken] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [typed, setTyped] = useState("");
   const initial = (v.accountTitle.trim()[0] ?? "A").toUpperCase();
-  const usd = v.usdAria;
   const explorer = `https://stellar.expert/explorer/testnet/${v.moneyAddress.startsWith("C") ? "contract" : "account"}/${v.moneyAddress}`;
   const leaving = v.signerActionLabel !== "Connect wallet";
   const connect = v.assistantTools;
@@ -153,7 +153,7 @@ export function Settings({ v }: { v: View }) {
         title="Preferences"
         note="Your balance is held in USDC, a dollar stablecoin on Stellar, always 1 to 1 with the dollar. The currency you pick only changes how amounts are shown."
       >
-        <Row icon={I.coin} title="Display currency" desc="Only changes how amounts are shown." value={usd ? "USD" : "NGN"} onClick={() => setCurrency(true)} />
+        <Row icon={I.coin} title="Display currency" desc="Only changes how amounts are shown." value={v.currency} onClick={() => setCurrency(true)} />
         <div className="srow">
           <span className="sic">{I.sun}</span>
           <span className="srow-t">
@@ -229,32 +229,53 @@ export function Settings({ v }: { v: View }) {
       )}
 
       {currency && (
-        <Window title="Display currency" onClose={() => setCurrency(false)}>
-          {[
-            { code: "USD", name: "US Dollar", sign: "$", on: usd, pick: v.setUsd },
-            { code: "NGN", name: "Nigerian Naira", sign: "₦", on: !usd, pick: v.setNgn },
-          ].map((choice) => (
-            <button
-              key={choice.code}
-              type="button"
-              className="cur"
-              onClick={() => {
-                choice.pick();
-                setCurrency(false);
-              }}
-            >
-              <span className="sic">{choice.sign}</span>
-              <span className="srow-t">
-                <span className="srow-a">{choice.name}</span>
-                <span className="srow-b">{choice.sign} · {choice.code}</span>
-              </span>
-              {choice.on && (
-                <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Selected">
-                  <path d="M3 8.500l3.200 3L13 4.500" />
-                </svg>
-              )}
-            </button>
-          ))}
+        <Window
+          title="Display currency"
+          onClose={() => {
+            setCurrency(false);
+            setSearch("");
+          }}
+        >
+          <input
+            className="inp"
+            style={{ marginTop: "14px" }}
+            placeholder="Search currencies"
+            aria-label="Search currencies"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            autoFocus
+          />
+          <div className="curlist">
+            {v.currencies
+              .filter((choice) => `${choice.name} ${choice.code}`.toLowerCase().includes(search.trim().toLowerCase()))
+              .map((choice) => (
+                <button
+                  key={choice.code}
+                  type="button"
+                  className="cur"
+                  disabled={!choice.available}
+                  onClick={() => {
+                    v.setCurrency(choice.code);
+                    setCurrency(false);
+                    setSearch("");
+                  }}
+                >
+                  <span className="sic">{choice.symbol.trim()}</span>
+                  <span className="srow-t">
+                    <span className="srow-a">{choice.name}</span>
+                    <span className="srow-b">
+                      {choice.code}
+                      {!choice.available && " · rate unavailable right now"}
+                    </span>
+                  </span>
+                  {choice.code === v.currency && (
+                    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Selected">
+                      <path d="M3 8.500l3.200 3L13 4.500" />
+                    </svg>
+                  )}
+                </button>
+              ))}
+          </div>
         </Window>
       )}
 

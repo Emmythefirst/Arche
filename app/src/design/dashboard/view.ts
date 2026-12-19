@@ -6,7 +6,8 @@
 import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { dryRun } from "@arche/backend/dry-run";
 import type { ReceiptInfo, Snapshot, Trust } from "@/lib/snapshot";
-import { DURATIONS, HIDE, THEME, emptyForm } from "./dashboard";
+import { CURRENCIES, currencyOf, writeMoney } from "@/lib/currencies";
+import { CURRENCY, DURATIONS, HIDE, THEME, emptyForm } from "./dashboard";
 import type Dashboard from "./dashboard";
 import type { Screen, State } from "./dashboard";
 
@@ -55,7 +56,7 @@ const NOTHING: Snapshot = {
   balance: 0,
   paused: false,
   unrecorded: 0,
-  nairaRate: null,
+  rates: {},
   agents: [],
   services: [],
   mandates: [],
@@ -114,11 +115,10 @@ export function buildView(app: Dashboard) {
   const set = <K extends keyof State>(change: Pick<State, K>) => app.setState(change);
   const data = S.data ?? NOTHING;
   const now = data.now || Date.now();
-  const rate = data.nairaRate;
-  const naira = S.cur === "ngn" && rate !== null;
+  const rate = data.rates[S.cur];
 
   /** An amount in dollars, shown in the chosen currency. */
-  const money = (value: number) => (naira ? `₦${Math.round(value * rate!).toLocaleString("en-US")}` : `$${value.toFixed(2)}`);
+  const money = (value: number) => writeMoney(value, S.cur, rate);
   const dollars = (value: number) => `$${value.toFixed(2)}`;
   const drawn = (key: string) => S.disp[key] ?? 0;
 
@@ -683,9 +683,9 @@ export function buildView(app: Dashboard) {
     },
     { label: data.paused ? "Resume spending" : "Pause everything", hint: "Action", run: togglePause },
     {
-      label: `Show amounts in ${S.cur === "usd" ? "naira" : "dollars"}`,
-      hint: "Action",
-      run: () => set({ cur: S.cur === "usd" ? "ngn" : "usd", disp: {} }),
+      label: "Change the display currency",
+      hint: "Settings",
+      run: () => app.go("settings"),
     },
   ];
   const query = S.cmdQ.trim().toLowerCase();
@@ -754,11 +754,11 @@ export function buildView(app: Dashboard) {
     screenTitle: SCREENS[S.screen],
     notice: S.error || (S.data ? "" : "Reading your account from testnet…"),
     rateNote:
-      S.cur === "ngn"
-        ? rate === null
-          ? "The naira rate is unavailable, so amounts stay in dollars."
-          : "Naira at an indicative rate by ExchangeRate-API."
-        : "",
+      S.cur === "USD"
+        ? ""
+        : rate === undefined
+          ? `The ${currencyOf(S.cur).name} rate is unavailable, so amounts stay in dollars.`
+          : `${currencyOf(S.cur).name} at an indicative rate by ExchangeRate-API.`,
 
     // Who owns and who signs.
     accountTitle: data.ownerName && !passkeyAccount ? `${data.ownerName}’s account` : "Your account",
@@ -796,12 +796,12 @@ export function buildView(app: Dashboard) {
     hasPending: pending.length > 0,
     balanceT: money(drawn("bal")),
     paused: data.paused,
-    usdOn: S.cur === "usd" ? "on" : "",
-    ngnOn: S.cur === "ngn" ? "on" : "",
-    usdAria: S.cur === "usd",
-    ngnAria: S.cur === "ngn",
-    setUsd: () => set({ cur: "usd", disp: {} }),
-    setNgn: () => set({ cur: "ngn", disp: {} }),
+    currency: S.cur,
+    currencies: CURRENCIES.map((currency) => ({ ...currency, available: currency.code === "USD" || data.rates[currency.code] !== undefined })),
+    setCurrency: (code: string) => {
+      localStorage.setItem(CURRENCY, code);
+      set({ cur: code, disp: {} });
+    },
 
     // Pause.
     confirmPause: S.confirmPause,

@@ -1,6 +1,7 @@
 // The design's markup for this part of the app.
 import { Fragment } from "react";
 import type { View } from "../view";
+import { Select } from "./select";
 
 export function Activity({ v }: { v: View }) {
   return (
@@ -41,14 +42,7 @@ export function Activity({ v }: { v: View }) {
             <label htmlFor="mf" className="lab" style={{ position: "absolute", left: "-9999px" }}>
               Mandate
             </label>
-            <select id="mf" className="inp" value={v.mfilter} onChange={v.setMF}>
-              <option value="all">All mandates</option>
-              {v.mandateOpts.map((o, index) => (
-                <Fragment key={o.id ?? index}>
-                  <option value={o.id}>{o.name}</option>
-                </Fragment>
-              ))}
-            </select>
+            <Select id="mf" label="Mandate" value={v.mfilter} onChange={v.setMF} options={[{ value: "all", label: "All mandates" }, ...v.mandateOpts.map((o) => ({ value: o.id, label: o.name }))]} />
           </div>
         </div>
         <div className="card" style={{ marginTop: "16px", padding: "8px 12px" }}>

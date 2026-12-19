@@ -2,7 +2,8 @@ import "server-only";
 /** Everything the screens show, read from the chain and the database. */
 import { usdcHeld } from "@arche/core";
 import type { Deployment } from "@arche/core";
-import { nairaRate } from "@arche/backend/fx";
+import { exchangeRates } from "@arche/backend/fx";
+import { CURRENCY_CODES } from "@/lib/currencies";
 import { readOverview } from "@arche/backend/overview";
 import type { MandateView } from "@arche/backend/overview";
 import { buildReceipts } from "@arche/backend/receipts";
@@ -77,7 +78,7 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
   const [overview, held, rate] = await Promise.all([
     readOverview(current, store()),
     usdcHeld(current, account, owner),
-    nairaRate(),
+    exchangeRates(),
   ]);
   const merchants = registry();
   // A payment the chain has not shown yet is usually just seconds old: it is left
@@ -168,7 +169,7 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
     balance: dollars(held),
     paused: overview.paused,
     unrecorded: overview.unrecorded,
-    nairaRate: rate,
+    rates: Object.fromEntries(CURRENCY_CODES.flatMap((code) => (rate[code] ? [[code, rate[code]]] : []))),
     agents,
     services: [...merchants.values()].map(({ address, name, trust, sells }) => ({ address, name, trust, sells })),
     mandates,

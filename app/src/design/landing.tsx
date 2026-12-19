@@ -2227,7 +2227,7 @@ export default class Landing extends Component<Record<string, never>, any> {
                 </div>
               </div>
               <p className="mono" style={{ marginTop: "48px", fontSize: "12px", lineHeight: "18px", color: "var(--sub)" }}>
-                Testnet only · no real funds · USD to naira shown at an indicative rate
+                Testnet only · no real funds · dollars can be shown in other currencies at an indicative rate
               </p>
             </div>
           </footer>

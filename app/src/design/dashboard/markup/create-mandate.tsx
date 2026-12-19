@@ -1,6 +1,7 @@
 // The design's markup for this part of the app.
 import { Fragment } from "react";
 import type { View } from "../view";
+import { Select } from "./select";
 
 export function CreateMandate({ v }: { v: View }) {
   return (
@@ -56,13 +57,7 @@ export function CreateMandate({ v }: { v: View }) {
                 <label htmlFor="ca" className="lab">
                   Which agent?
                 </label>
-                <select id="ca" className="inp" value={v.cfAgent} onChange={v.setCfAgent}>
-                  {v.cfAgents.map((o) => (
-                    <option key={o.id} value={o.id} disabled={o.disabled}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
+                <Select id="ca" label="Which agent" value={v.cfAgent} onChange={v.setCfAgent} options={v.cfAgents.map((o) => ({ value: o.id, label: o.name, disabled: o.disabled }))} />
               </div>
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>

@@ -6,7 +6,7 @@ export function Mandates({ v }: { v: View }) {
   return (
     <>
       <div className="page">
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", justifyContent: "space-between", alignItems: "flex-end" }}>
+        <div style={{ display: "flex", flexDirection: "column" }}>
           <div>
             <p className="eyebrow">Mandates</p>
             <h1
@@ -18,7 +18,7 @@ export function Mandates({ v }: { v: View }) {
               One task, one budget, one deadline. Each is a rule on your account.
             </p>
           </div>
-          <div className="mtools">
+          <div className="mrow">
           <div className="seg" role="group" aria-label="Mandate list">
             <button type="button" className={v.tabActiveCls} onClick={v.tabActive}>
               {"Active "}
@@ -109,8 +109,8 @@ export function Mandates({ v }: { v: View }) {
         )}
         {v.showList && (
           <>
-            <div style={{ marginTop: "24px", display: "flex", flexWrap: "wrap", gap: "24px", alignItems: "flex-start" }}>
-              <div style={{ flex: "1 1 280px", maxWidth: "380px", display: "flex", flexDirection: "column", gap: "10px" }}>
+            <div style={{ marginTop: "28px", display: "flex", flexWrap: "wrap", gap: "28px", alignItems: "flex-start" }}>
+              <div style={{ flex: "1 1 280px", maxWidth: v.noList ? "none" : "380px", display: "flex", flexDirection: "column", gap: "12px" }}>
                 {v.listRows.map((m, index) => (
                   <Fragment key={m.id ?? index}>
                     <button type="button" className={m.cls} onClick={m.pick} aria-pressed={m.on}>
@@ -160,14 +160,22 @@ export function Mandates({ v }: { v: View }) {
                   </Fragment>
                 ))}
                 {v.noList && (
-                  <>
-                    <div className="card" style={{ textAlign: "center", padding: "32px" }}>
-                      <p style={{ fontSize: "15px", fontWeight: "500", color: "var(--ink2)" }}>Nothing here yet</p>
-                      <p style={{ marginTop: "4px", color: "var(--sub)" }}>
-                        Ended mandates are kept so you can read their receipts.
-                      </p>
-                    </div>
-                  </>
+                  <div className="card empty wide">
+                    {v.tabActiveCls === "on" ? (
+                      <>
+                        <p className="empty-t">No running mandates</p>
+                        <p className="empty-s">An agent can only spend inside a mandate, so none can spend right now.</p>
+                        <button type="button" className="btn btn-p" onClick={v.openCreate}>
+                          New mandate
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="empty-t">Nothing here yet</p>
+                        <p className="empty-s">Ended mandates are kept so you can read their receipts.</p>
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
               {v.hasSel && (

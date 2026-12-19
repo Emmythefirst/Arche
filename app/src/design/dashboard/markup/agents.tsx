@@ -1,6 +1,7 @@
 // The design's markup for this part of the app.
 import { Fragment } from "react";
 import type { View } from "../view";
+import { Select } from "./select";
 
 export function Agents({ v }: { v: View }) {
   return (
@@ -327,11 +328,7 @@ export function Agents({ v }: { v: View }) {
                               onChange={v.ag.connect.setTokenName}
                               aria-label="Name of the access token"
                             />
-                            <select className="inp" style={{ width: "auto" }} value={v.ag.connect.tokenDays} onChange={v.ag.connect.setTokenDays} aria-label="How long it lasts">
-                              <option value={7}>7 days</option>
-                              <option value={30}>30 days</option>
-                              <option value={90}>90 days</option>
-                            </select>
+                            <Select auto label="How long it lasts" value={String(v.ag.connect.tokenDays)} onChange={v.ag.connect.setTokenDays} options={[{ value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }]} />
                           </div>
                           <button type="button" className="btn btn-s" style={{ marginTop: "8px" }} onClick={v.ag.connect.makeToken}>
                             Create access token

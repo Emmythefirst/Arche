@@ -1,6 +1,7 @@
 // The design's markup for this part of the app.
 import { Fragment } from "react";
 import type { View } from "../view";
+import { Select } from "./select";
 
 export function DryRun({ v }: { v: View }) {
   return (
@@ -22,25 +23,13 @@ export function DryRun({ v }: { v: View }) {
               <label htmlFor="dm" className="lab">
                 Mandate
               </label>
-              <select id="dm" className="inp" value={v.dryM} onChange={v.setDryM}>
-                {v.dryMandates.map((o, index) => (
-                  <Fragment key={o.id ?? index}>
-                    <option value={o.id}>{o.name}</option>
-                  </Fragment>
-                ))}
-              </select>
+              <Select id="dm" label="Mandate" value={v.dryM} onChange={v.setDryM} options={v.dryMandates.map((o) => ({ value: o.id, label: o.name }))} />
             </div>
             <div>
               <label htmlFor="ds" className="lab">
                 Service
               </label>
-              <select id="ds" className="inp" value={v.dryS} onChange={v.setDryS}>
-                {v.dryServices.map((o, index) => (
-                  <Fragment key={o.id ?? index}>
-                    <option value={o.id}>{o.name}</option>
-                  </Fragment>
-                ))}
-              </select>
+              <Select id="ds" label="Service" value={v.dryS} onChange={v.setDryS} options={v.dryServices.map((o) => ({ value: o.id, label: o.name }))} />
             </div>
             <div>
               <label htmlFor="da" className="lab">

@@ -14,6 +14,7 @@ import { Loading, Welcome } from "../welcome/welcome";
 import { Shell } from "./markup/shell";
 import { SCREEN_PATHS, screenAt } from "./screens";
 import type { Screen } from "./screens";
+import { CURRENCY_CODES } from "@/lib/currencies";
 import { appTheme } from "./app-theme";
 import { css } from "./styles";
 import { buildView } from "./view";
@@ -33,7 +34,8 @@ export interface State {
   me: Me | null;
   error: string;
   screen: Screen;
-  cur: "usd" | "ngn";
+  /** The currency amounts are shown in, by code. Kept on this device. */
+  cur: string;
   wallet: string | null;
   signerProblem: string;
   confirmPause: boolean;
@@ -96,6 +98,7 @@ export interface State {
 const DISMISSED = "arche.dismissedWarnings";
 export const THEME = "arche.theme";
 export const HIDE = "arche.hideAmounts";
+export const CURRENCY = "arche.currency";
 /** These only take something away, so there is nothing to sign. */
 const UNSIGNED = new Set(["delete-account", "reject-request", "reject-proposal", "revoke-assistant", "revoke-connection", "create-access-token"]);
 const POLL_MS = 2_500;
@@ -109,7 +112,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     me: null,
     error: "",
     screen: this.props.screen ?? "overview",
-    cur: "usd",
+    cur: "USD",
     wallet: null,
     signerProblem: "",
     confirmPause: false,
@@ -171,7 +174,12 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     void this.loadMe();
     // Looks and masking are kept on this device. "System" follows the device, and follows it when it changes.
     const theme = localStorage.getItem(THEME);
-    this.setState({ theme: theme === "dark" || theme === "system" ? theme : "light", hide: localStorage.getItem(HIDE) === "1" });
+    const currency = localStorage.getItem(CURRENCY) ?? "";
+    this.setState({
+      theme: theme === "dark" || theme === "system" ? theme : "light",
+      hide: localStorage.getItem(HIDE) === "1",
+      cur: CURRENCY_CODES.includes(currency) ? currency : "USD",
+    });
     this.scheme = window.matchMedia("(prefers-color-scheme: dark)");
     this.scheme.addEventListener("change", this.onScheme);
     this.setState({ dismissed: JSON.parse(localStorage.getItem(DISMISSED) ?? "[]") as string[] });
