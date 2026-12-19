@@ -191,12 +191,12 @@ button.bn:hover{background:var(--surf)}.bn+.bn{border-top:1px solid var(--line);
 .bp-name{display:-webkit-box;min-height:48px;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:19px;line-height:24px;font-weight:500;letter-spacing:-.015em}
 .bp-route{display:flex;align-items:flex-end;gap:12px}
 .bp-route>span:not(.bp-path){display:block;min-width:0}.bp-route b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.025em}
-.bp-route>.bp-to{text-align:right;max-width:62%}
+.bp-route>span:first-child{flex:none}.bp-route>.bp-to{text-align:right;max-width:62%}
 .bp-path{display:flex;flex:1;min-width:34px;align-items:center;height:28px;color:var(--s700)}
 .bp-path:before,.bp-path:after{content:"";flex:1;border-top:2px dotted var(--s200)}.bp-path svg{flex:none;margin:0 6px}
 .bp-left{display:block;font-size:42px;line-height:48px;font-weight:500;letter-spacing:-.04em}
 .bp-body .meter{display:block;height:8px;margin-top:6px}.bp-body .meter i{display:block}
-.bp-figs{display:flex;justify-content:space-between;gap:8px}.bp-figs>span>span{display:block}.bp-figs .num{font-size:15px;line-height:22px;font-weight:500}.bp-figs>span:last-child{text-align:right}
+.bp-figs{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}.bp-figs>span>span{display:block}.bp-figs .num{font-size:15px;line-height:22px;font-weight:500}.bp-figs>span:last-child{text-align:right}
 .bp-stub{display:flex;flex:none;flex-direction:column;justify-content:space-between;height:var(--tear);padding:14px 20px 16px;border-top:2px dashed var(--s200);background:var(--surf2)}
 .bp-where,.bp-bars{transition:opacity 260ms}.bp-where>span:last-child{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:13px;line-height:18px}
 .bp-bars{display:flex;justify-content:space-between;height:36px;overflow:hidden}.bp-bars i{flex:none;height:100%;background:var(--ink2);opacity:.85}
@@ -220,7 +220,7 @@ button.bn:hover{background:var(--surf)}.bn+.bn{border-top:1px solid var(--line);
 .endl>button{display:flex;align-items:center;gap:16px;width:100%;padding:14px 0;border:0;background:transparent;text-align:left;font-size:14px;line-height:20px;color:var(--ink2)}.endl>button+button{border-top:1px solid var(--line)}
 .endl .pw-t>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .endl-n{display:flex;flex:none;flex-direction:column;align-items:flex-end}.endl-n small{font-size:12px;color:var(--sub)}
-@media(max-width:640px){.fan{--w:min(268px,calc(100% - 92px));--x1:36px;--x2:60px;--x3:68px;--r1:2deg;--r2:4deg;--r3:6deg;--tail:46px;--h:430px}.bp-in{--tear:124px}.bp-bars{height:28px}.mandates .lead{font-size:14px;line-height:20px}.mandates .mrow{flex-wrap:nowrap;gap:8px;margin-top:16px}.mandates .seg{flex-wrap:nowrap}.app .mandates .seg button{padding:0 12px;white-space:nowrap}.mandates .mrow>.btn{flex:none;width:40px;height:40px;padding:0;font-size:0;justify-content:center;gap:0}.fan{margin-top:16px}.fan-hand{overflow-x:clip}.fan[data-n="1"]{--tail:0px}.fan[data-n="2"]{--tail:18px}.fan[data-n="3"]{--tail:32px}}
+@media(max-width:640px){.fan{--w:clamp(236px,calc(100vw - 124px),268px);--x1:36px;--x2:60px;--x3:68px;--r1:2deg;--r2:4deg;--r3:6deg;--tail:46px;--h:440px}.bp-in{--tear:124px}.bp-bars{height:28px}.mandates .lead{font-size:14px;line-height:20px}.mandates .mrow{flex-wrap:nowrap;gap:8px;margin-top:16px}.mandates .seg{flex-wrap:nowrap}.app .mandates .seg button{padding:0 12px;white-space:nowrap}.mandates .mrow>.btn{flex:none;width:40px;height:40px;padding:0;font-size:0;justify-content:center;gap:0}.fan{margin-top:16px}.fan{margin-left:-16px;margin-right:-16px;overflow-x:clip}.fan[data-n="1"]{--w:min(320px,calc(100vw - 64px));--tail:0px}.fan[data-n="2"]{--w:clamp(236px,calc(100vw - 92px),300px);--tail:18px}.fan[data-n="3"]{--tail:32px}}
 @media(prefers-reduced-motion:reduce){.bp,.bp.tuck,.bp.draw{animation:none;transition:none}}
 .empty-i{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 14px;border-radius:50%;background:var(--surf2);color:var(--ink2)}
 .passwin{width:min(520px,100%);padding:22px 24px 24px}
