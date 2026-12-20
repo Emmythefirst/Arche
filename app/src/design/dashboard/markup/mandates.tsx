@@ -2,6 +2,7 @@
 // Opening one shows its limits, services, receipts and the owner's buttons in a window.
 import { Fragment } from "react";
 import type { View } from "../view";
+import { AgentLogo } from "./agent-logo";
 import { PassFan } from "./pass-fan";
 
 const Ticket = ({ size = 20 }: { size?: number }) => (
@@ -135,7 +136,7 @@ export function Mandates({ v }: { v: View }) {
                   <span className="pw-t">
                     <span>{m.name}</span>
                     <small>
-                      {m.agent}, {m.endsT.toLowerCase()}
+                      <AgentLogo name={m.agent} size={14} withName />, {m.endsT.toLowerCase()}
                     </small>
                   </span>
                   <span className="endl-n num">
@@ -168,7 +169,9 @@ function PassWindow({ v }: { v: View }) {
           </button>
         </div>
         <h2 className="pw-name">{v.sel.name}</h2>
-        <p className="pass-sub">{v.sel.agent}</p>
+        <p className="pass-sub">
+          <AgentLogo name={v.sel.agent} size={18} />
+        </p>
 
         <div className="pw-box">
           <p className="pass-l">{v.sel.canAct ? "Left to spend" : "Spent"}</p>
