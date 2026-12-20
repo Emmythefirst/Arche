@@ -89,7 +89,8 @@ function when(at: string, now: number): string {
 function left(seconds: number | null): string {
   if (seconds === null || seconds <= 0) return "Ended";
   const hours = seconds / 3600;
-  if (hours >= 48) return `${Math.floor(hours / 24)}d ${Math.round(hours % 24)}h left`;
+  // Rounded to whole hours before splitting, so it never reads "29d 24h".
+  if (hours >= 48) return `${Math.floor(Math.round(hours) / 24)}d ${Math.round(hours) % 24}h left`;
   const whole = Math.floor(hours);
   return `${whole}h ${Math.round((hours - whole) * 60)}m left`;
 }
