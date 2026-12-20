@@ -2,7 +2,16 @@
 
 **Money authorized for a purpose.** Arche lets the owner of an AI agent authorize it to spend for one specific task (a budget, a per-payment maximum, allowed merchants and an expiry), then see and understand what it did. Built on Stellar testnet for Stellar Hacks: Full Orbit.
 
-**Status: working on testnet.** The owner creates, pauses and ends mandates from the app, a scripted agent pays x402 endpoints under one inside limits the contracts enforce, and a refused payment can be approved once through a one-time link. A real assistant (Claude Code) can connect through MCP with OAuth and spend only inside mandates given to it.
+**Status: working on testnet.** The owner creates, pauses and ends mandates from the app, a scripted agent pays x402 endpoints under one inside limits the contracts enforce, and a refused payment can be approved once through a one-time link. Anyone can open an account with a passkey. A real assistant (Claude, in the chat app or Claude Code) can connect through MCP with OAuth and spend only inside mandates given to it.
+
+**Try it:** <https://arche-production-34f69220.up.railway.app> (testnet, nothing has real value). Press **Get started** and create an account with a passkey.
+
+<p>
+  <img src="docs/screenshots/mandates.png" alt="Running mandates shown as boarding passes in a fan: what is left, the budget, the maximum per payment, when it ends and where it can pay" width="540">
+  <img src="docs/screenshots/approve-phone.png" alt="A one-time approval link on a phone: the agent wants to pay more than the per-payment maximum, and the owner slides to approve" width="250">
+</p>
+
+<sub>Screenshots from a fresh clone on testnet: real mandates, payments and refusals by our scripted agent, Atlas.</sub>
 
 ## How to run
 
@@ -36,14 +45,16 @@ pnpm app              # http://localhost:3000
 | Page | What it is |
 |---|---|
 | `/` | Landing page. Its examples are illustrations, not live data |
-| `/app` | The owner's screens. Each has its own address, so refresh and the back button work: `/app`, `/app/mandates`, `/app/activity`, `/app/approvals`, `/app/agents`, `/app/dry-run` |
+| `/app` | The owner's screens. Each has its own address, so refresh and the back button work: `/app` (Home), `/app/mandates`, `/app/approvals`, `/app/activity`, `/app/agents`, `/app/dry-run`, `/app/money`, `/app/settings`, `/app/security` |
 | `/approve/<token>` | The one-time link for a refused payment, made for a phone |
 | `/connect` | Where the owner lets an assistant in, or does not |
 | `/mcp` | The MCP server an assistant talks to |
 
-Press **Watch Atlas work live** on the overview. Our scripted agent buys from five test services inside a mandate, is refused twice, and asks for one payment to be approved. Every step is a real payment or refusal on testnet (about two minutes).
+Running mandates are boarding passes held in a fan: flip through them with a click, the arrow keys or a swipe, and open the front one for its receipts and to change it, mark it done or end it early. Agents are behind the sparkle button; Settings and Dry run are in the profile menu.
 
-**Signing.** The owner is an ordinary Stellar account. Connect a Stellar wallet ([Varial](https://varialwallet.com), formerly Freighter, on Test Net) holding that account to sign yourself. For anyone without it, **demo mode** (`ARCHE_DEMO_MODE=1`, on by default in `.env.example`) signs on the server with the testnet key, and says so on screen. The server listens on this machine only and refuses requests from other websites.
+Press **Watch Atlas work live** on Home. Our scripted agent buys from five test services inside a mandate, is refused twice, and asks for one payment to be approved. Every step is a real payment or refusal on testnet (about two minutes).
+
+**Signing.** Most people [sign with a passkey](#accounts-with-a-passkey). The app's own account, the one `setup:testnet` and `deploy:testnet` make, is owned by an ordinary Stellar account. Connect a Stellar wallet ([Varial](https://varialwallet.com), formerly Freighter, on Test Net) holding that account to sign yourself. For anyone without it, **demo mode** (`ARCHE_DEMO_MODE=1`, on by default in `.env.example`) signs on the server with the testnet key, and says so on screen. The server listens on this machine only and refuses requests from other websites.
 
 The screens follow our design. `pnpm check:app` (with the app running) drives its actions and checks each on testnet.
 
@@ -56,7 +67,7 @@ claude mcp add --transport http arche http://localhost:3000/mcp
 claude mcp login arche      # or /mcp inside Claude Code
 ```
 
-(The app's **Agents** tab, on the assistant's tab, shows these steps with copy buttons.) The browser opens a consent page. Allow it, then in the app create a mandate and pick the assistant as its agent, and ask the assistant something like *"Use Arche: what can you buy, and get me the uptime signals."* Use `localhost`, not `127.0.0.1`: tokens are issued for that exact address (`ARCHE_PUBLIC_URL` changes it).
+(**Agents → Connect an app** shows these steps with copy buttons.) The browser opens a consent page. Allow it, then in the app create a mandate and pick the assistant as its agent, and ask the assistant something like *"Use Arche: what can you buy, and get me the uptime signals."* Use `localhost`, not `127.0.0.1`: tokens are issued for that exact address (`ARCHE_PUBLIC_URL` changes it).
 
 | Tool | What it does |
 |---|---|
@@ -75,10 +86,11 @@ claude mcp login arche      # or /mcp inside Claude Code
 
 ### ChatGPT and other apps
 
-On the Agents screen, **Add Arche to an assistant** has a choice for Claude Code, ChatGPT and other apps, each with its own short steps, and a list of what is connected with a **Revoke** on every row.
+Under **Agents → Connect an app**, **Add Arche to an assistant** has a choice for Claude Code, ChatGPT and other apps, each with its own short steps, and a list of what is connected with a **Revoke** on every row.
 
-**Not tested with the real ChatGPT.** It is built to what OpenAI documents (streamable HTTP, dynamic client registration, PKCE, the resource and issuer in every response, tools marked read-only or not) and tested with stand-in clients. A website assistant connects from the internet, so it cannot reach `localhost`: the app must be [hosted](#hosting-the-app) or behind a tunnel first.
+**Claude's chat app**, added as a custom connector, has proposed a mandate, paid, been refused and had the payment approved against the hosted app. **ChatGPT** has connected to the hosted app, but we have not checked a payment from it. Both rest on the same standards (streamable HTTP, dynamic client registration, PKCE, the resource and issuer in every response, tools marked read-only or not). A website assistant connects from the internet, so it cannot reach `localhost`: the app must be [hosted](#hosting-the-app) or behind a tunnel first.
 
+- **Claude (chat):** Settings, Connectors, Add custom connector. Paste `<your address>/mcp`, then allow it on the consent page.
 - **ChatGPT:** Settings, Apps & Connectors, Advanced settings, Developer mode, then Create. Paste `<your address>/mcp` and choose OAuth. ChatGPT registers itself; allow it on the consent page that opens.
 - **Apps that read a config file** (Cursor, VS Code and similar) take `{"mcpServers": {"arche": {"url": "<your address>/mcp"}}}`.
 - **Bots and scripts** cannot sign in, so on the Agents screen choose **Other app** and **Create access token**. It is shown once, expires (up to 90 days), spends only inside the assistant's mandates, and **Revoke** ends it. Send it as `Authorization: Bearer <token>`.
@@ -105,10 +117,10 @@ Without Docker: `pnpm app:build && PORT=3000 pnpm app:serve` (listens on every i
 **On Railway** (steps from [Railway's documentation](https://docs.railway.com); the root `Dockerfile` is detected automatically):
 
 1. New Project, then Deploy from GitHub repo, and choose this repository.
-2. In the service's **Variables**, add `FACILITATOR_SECRET`, `ASSISTANT_SECRET`, `AGENT_SECRET` (from your `.env`) and `ARCHE_DEMO_MODE=0`.
+2. In the service's **Variables**, add `FACILITATOR_SECRET`, `ASSISTANT_SECRET`, `AGENT_SECRET`, `SPONSOR_SECRET` (from your `.env`) and `ARCHE_DEMO_MODE=0`.
 3. Add a **Volume** (command palette, or right-click the canvas), attach it to the service and mount it at `/app/data`. Volumes are mounted when the container starts, so they are not there at build time.
 4. In **Settings, Networking, Public Networking** press **Generate Domain**. The app listens on Railway's `PORT`; if it asks for the port, use the one the deploy log shows.
-5. Open `https://<that domain>/app`, press **Connect wallet** and sign once. The owner must be a wallet you hold (see below).
+5. Open `https://<that domain>/app` and create an account with a passkey. To run the app's own account instead, choose **I use a Stellar wallet** and sign once with the wallet that owns it (see above).
 
 Re-deploying a service with a volume has a short downtime, because Railway will not run two copies on one volume.
 
@@ -166,13 +178,15 @@ When a mandate refuses a payment the owner could overrule (unlisted recipient, a
 - **Warnings** are fixed rules in our backend, no AI: the same purchase repeated, a seller we do not recognize, repeated refusals, spending much faster than usual, and a budget that will not last. They never stop a payment.
 - **Dry run** evaluates a payment against every limit of a mandate, from its state on-chain. It sends nothing. A contract reports only the first limit that fails; the dry run shows them all.
 - **History** per agent is counted from receipts. There are no scores. With demo data it shows how history reads, not real usage.
-- The **naira view** uses an indicative rate from [ExchangeRate-API](https://www.exchangerate-api.com).
+- **Other currencies** (naira and about 40 more, chosen in Settings) use indicative rates from [ExchangeRate-API](https://www.exchangerate-api.com).
 
 ## Receipts
 
 Each payment and each refusal gets one sentence, with the limit that refused it, for example:
 
 > Atlas tried to pay Chainlens $2.40 for the full emissions history (2,100 rows). $2.40 is over the $1.00 per-payment max.
+
+<img src="docs/screenshots/activity.png" alt="The activity list: each payment and each refused attempt as one plain sentence" width="720">
 
 - **A payment is "paid" only if testnet shows it.** The indexer reads the token's transfer events and takes the rule from the transaction's authorization. A payment the agent reports but the chain does not show is "unconfirmed".
 - **Refusals exist only off-chain.** Nothing is submitted, so the record comes from the payment client. A client that does not report leaves no trace of what it was refused.
@@ -189,6 +203,7 @@ Each payment and each refusal gets one sentence, with the limit that refused it,
 | Recipient allowlist policy | [`CA7OII…EBQI`](https://stellar.expert/explorer/testnet/contract/CA7OIIOQQBAG74RGPXHFJS725YVC6HHN6BCJFXUA524ISA2HUVBYEBQI) |
 | One-time payment policy | [`CCEK2X…U6NF`](https://stellar.expert/explorer/testnet/contract/CCEK2XJHOAUP5TPQK3G6GSOPEYZOEA34RA5VQ4NTXOQUAX6YW3YTU6NF) |
 | ed25519 verifier | [`CB5L6P…BD3N`](https://stellar.expert/explorer/testnet/contract/CB5L6PPHQREWMALPT4KVECE43IBXLWIZYEHJSVPLNAWROMU6R4VABD3N) |
+| WebAuthn (passkey) verifier | [`CAPFH2…H47Q`](https://stellar.expert/explorer/testnet/contract/CAPFH2WZT7NO4WS2P4CCJJDRCALU5YR4N63DX2WUHQJ6GPSAIORNH47Q) |
 
 | What happened | Transaction |
 |---|---|
@@ -213,7 +228,8 @@ Other refusals (above the max, unlisted recipient, expired, wrong key, paused, f
 - The five paid services are our own test endpoints and return made-up data. Their names are sample names, not real companies or partners. The agent is a script, not an AI.
 - The list of recognized services is kept by us (`deployments/merchants.json`).
 - **Demo mode is a convenience, not a boundary.** The server signs owner actions for whatever can reach it on this machine. An assistant's MCP tools cannot do that, but an assistant that also has a shell here could call the app, or read `.env`. For real separation, make your wallet the owner (`pnpm deploy:testnet --fresh --owner G...`) and turn demo mode off.
-- The assistant connection is tested with Claude Code. Other MCP clients may work; we have not tried them.
+- The assistant connection is tested with Claude Code and with Claude's chat app. ChatGPT has connected, with no payment checked. Other MCP clients may work; we have not tried them.
+- Adding a wallet as another owner is tested with a stand-in key, not with the real Varial extension.
 - We run our own x402 facilitator (`backend/src/facilitator.ts`), because stock ones refuse an Arche account's payments. The stock Stellar scheme (`@x402/stellar` 2.34.0), including OpenZeppelin's hosted facilitator, accepts no contract event except the token transfer, and OpenZeppelin's spending-limit policy emits its own event on every payment. Its default fee ceiling (50,000 stroops) is also below the roughly 222,000 a payment under a policy needs. Ours ignores events from policy contracts it is told to trust (never anything that looks like a transfer) and allows a higher fee, and keeps every other check. It reaches into a private method of the library, so `@x402/stellar` is pinned exactly and the tests fail if it changes. The limitation: a third-party x402 merchant using a stock facilitator will refuse an Arche account, and our demo merchants use ours.
 - A mandate's recipients are fixed: to change them, end it and create another. Muxed (`M...`) destinations are refused.
 - Creating a mandate costs the owner about 0.3 to 0.5 testnet XLM in fees and storage rent (approvals cost less). One mandate can make at most 815 payments.
@@ -231,6 +247,7 @@ Other refusals (above the max, unlisted recipient, expired, wrong key, paused, f
 | `agent/` | The demo agent's task and the test services |
 | `deployments/` | Testnet contract IDs and transaction hashes |
 | `scripts/` | Setup, deploy, demo and on-chain checks |
+| `docs/` | Screenshots and the log of a Claude Code run |
 
 ## License
 
