@@ -4,7 +4,7 @@
 
 **Status: working on testnet.** The owner creates, pauses and ends mandates from the app, a scripted agent pays x402 endpoints under one inside limits the contracts enforce, and a refused payment can be approved once through a one-time link. Anyone can open an account with a passkey. A real assistant (Claude, in the chat app or Claude Code) can connect through MCP with OAuth and spend only inside mandates given to it.
 
-**Try it:** <https://arche-production-34f69220.up.railway.app> (testnet, nothing has real value). Press **Get started** and create an account with a passkey.
+**Try it:** <https://arche-production-34f69220.up.railway.app> (testnet, nothing has real value). Press **Get started**, create an account with a passkey, then press **Watch Atlas work live** and approve one mandate: our scripted agent pays, is refused and asks you to approve a payment, all on testnet.
 
 <p>
   <img src="docs/screenshots/mandates.png" alt="Running mandates shown as boarding passes in a fan: what is left, the budget, the maximum per payment, when it ends and where it can pay" width="540">
@@ -52,7 +52,7 @@ pnpm app              # http://localhost:3000
 
 Running mandates are boarding passes held in a fan: flip through them with a click, the arrow keys or a swipe, and open the front one for its receipts and to change it, mark it done or end it early. Agents are behind the sparkle button; Settings and Dry run are in the profile menu.
 
-Press **Watch Atlas work live** on Home. Our scripted agent buys from five test services inside a mandate, is refused twice, and asks for one payment to be approved. Every step is a real payment or refusal on testnet (about two minutes).
+Press **Watch Atlas work live** on Home. Our scripted agent buys from five test services inside a mandate, is refused twice, and asks for one payment to be approved. Every step is a real payment or refusal on testnet (about two minutes). It works on an account made with a passkey too: you approve its mandate like any other, it has a key of its own for your account, and the button stays until you connect an assistant. It pays about $1.90 of test money, and $2.40 more if you approve the refused payment.
 
 **Signing.** Most people [sign with a passkey](#accounts-with-a-passkey). The app's own account, the one `setup:testnet` and `deploy:testnet` make, is owned by an ordinary Stellar account. Connect a Stellar wallet ([Varial](https://varialwallet.com), formerly Freighter, on Test Net) holding that account to sign yourself. For anyone without it, **demo mode** (`ARCHE_DEMO_MODE=1`, on by default in `.env.example`) signs on the server with the testnet key, and says so on screen. The server listens on this machine only and refuses requests from other websites.
 
@@ -109,7 +109,7 @@ docker run -p 3000:3000 -v arche-data:/app/data \
 
 Without Docker: `pnpm app:build && PORT=3000 pnpm app:serve` (listens on every interface).
 
-- **Keys** come from environment variables (testnet keys; `pnpm setup:testnet` makes them in `.env`). The server needs `FACILITATOR_SECRET`, `ASSISTANT_SECRET` and `AGENT_SECRET`, and `SPONSOR_SECRET` for passkey accounts. It never needs `OWNER_SECRET` unless demo mode is on.
+- **Keys** come from environment variables (testnet keys; `pnpm setup:testnet` makes them in `.env`). The server needs `FACILITATOR_SECRET`, `ASSISTANT_SECRET` and `AGENT_SECRET` (the demo agent; each passkey account's demo key is derived from it), and `SPONSOR_SECRET` for passkey accounts. It never needs `OWNER_SECRET` unless demo mode is on.
 - **Turn demo mode off** (`ARCHE_DEMO_MODE=0`) and do not put a `.env` in the image: the app loads `.env` when one exists, which would switch demo mode back on. Even then demo mode is only honoured for requests addressed to the machine itself, never for ones that arrive on your public address.
 - **The owner signs in with a wallet** (Varial, formerly Freighter), so the account's owner must be a wallet you hold: deploy with `--owner G...`, or import the `.env` owner key into Freighter.
 - **Mount a volume at `/app/data`**: it holds the records of your mandates, receipts and connections. The chain is the source of truth for payments, but the names of your mandates live only here.
@@ -159,7 +159,7 @@ A mandate is one [context rule](https://docs.openzeppelin.com/stellar-contracts/
 | Pause all agents, freeze one | The account's own check, before anything else | **Ours, unaudited** |
 | An approved payment: this recipient, this exact amount, once | `one-time-payment-policy` | **Ours, unaudited** |
 
-About "audited": OpenZeppelin published an [audit of release 0.8.0](https://github.com/OpenZeppelin/stellar-contracts/tree/main/audits). It reviewed changes between two snapshots, including the spending limit and smart account code. The spending limit file in the release is unchanged from the audited snapshot; the smart account code has later changes. Our wrappers, our three policies and the pause and freeze check have not been audited.
+About "audited": OpenZeppelin published an [audit of release 0.8.0](https://github.com/OpenZeppelin/stellar-contracts/tree/main/audits). It reviewed changes between two snapshots, including the spending limit and smart account code. The spending limit file in the release is unchanged from the audited snapshot; the smart account code has later changes. Our wrappers, our three policies and the pause and freeze check have not been audited. That includes the passkey (WebAuthn) verifier: it is a thin contract of ours that hands all the checking to OpenZeppelin's WebAuthn module, and we have not had it audited.
 
 ### Stopping agents
 
@@ -229,7 +229,7 @@ Other refusals (above the max, unlisted recipient, expired, wrong key, paused, f
 - The list of recognized services is kept by us (`deployments/merchants.json`).
 - **Demo mode is a convenience, not a boundary.** The server signs owner actions for whatever can reach it on this machine. An assistant's MCP tools cannot do that, but an assistant that also has a shell here could call the app, or read `.env`. For real separation, make your wallet the owner (`pnpm deploy:testnet --fresh --owner G...`) and turn demo mode off.
 - The assistant connection is tested with Claude Code and with Claude's chat app. ChatGPT has connected, with no payment checked. Other MCP clients may work; we have not tried them.
-- Adding a wallet as another owner is tested with a stand-in key, not with the real Varial extension.
+- **Signing with a wallet has only been tested with a stand-in key**, both for the app's own account and as a backup owner. It has not been tried with the real Varial (Freighter) extension.
 - We run our own x402 facilitator (`backend/src/facilitator.ts`), because stock ones refuse an Arche account's payments. The stock Stellar scheme (`@x402/stellar` 2.34.0), including OpenZeppelin's hosted facilitator, accepts no contract event except the token transfer, and OpenZeppelin's spending-limit policy emits its own event on every payment. Its default fee ceiling (50,000 stroops) is also below the roughly 222,000 a payment under a policy needs. Ours ignores events from policy contracts it is told to trust (never anything that looks like a transfer) and allows a higher fee, and keeps every other check. It reaches into a private method of the library, so `@x402/stellar` is pinned exactly and the tests fail if it changes. The limitation: a third-party x402 merchant using a stock facilitator will refuse an Arche account, and our demo merchants use ours.
 - A mandate's recipients are fixed: to change them, end it and create another. Muxed (`M...`) destinations are refused.
 - Creating a mandate costs the owner about 0.3 to 0.5 testnet XLM in fees and storage rent (approvals cost less). One mandate can make at most 815 payments.

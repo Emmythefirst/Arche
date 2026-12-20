@@ -66,7 +66,7 @@ const NOTHING: Snapshot = {
   assistants: [],
   connectUrl: null,
   proposals: [],
-  live: { running: false, step: 0, total: 0, message: "" },
+  live: { running: false, step: 0, total: 0, message: "", agent: null, cost: 0, setup: null },
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -671,8 +671,8 @@ export function buildView(app: Dashboard) {
   // The live demo.
   const { live } = data;
   const finished = live.total > 0 && live.step >= live.total;
-  const liveName = data.agents[0]?.name ?? "Atlas";
-  const demoFrozen = !!data.agents[0]?.frozen;
+  const liveName = "Atlas";
+  const demoFrozen = !!data.agents.find((agent) => agent.address === live.agent)?.frozen;
   const liveBtnLabel = live.running
     ? "Pause the demo"
     : live.step === 0
@@ -896,8 +896,8 @@ export function buildView(app: Dashboard) {
     addBackup: () => void app.addBackup(),
     addWallet: () => void app.addWallet(),
     startSecurity: () => app.go("security"),
-    // Live demo: the app's own showcase, not something a person's own account has.
-    showLive: !passkeyAccount,
+    // Live demo: on the app's own account, and on a person's until they have connected an assistant of their own.
+    showLive: !passkeyAccount || live.running || live.step > 0 || data.assistants.every((assistant) => assistant.revoked),
     // A new account with nothing running is told what to do first.
     getStarted: passkeyAccount && S.data !== null && data.mandates.every((m) => m.kind !== "mandate"),
     startBalance: money(data.balance),
@@ -912,7 +912,9 @@ export function buildView(app: Dashboard) {
     liveMsg:
       live.message ||
       (live.step === 0
-        ? "Atlas is idle. Start the demo and watch the contract decide each payment."
+        ? live.setup
+          ? "Watch our demo agent spend. You approve one mandate, then the contract decides each payment."
+          : "Atlas is idle. Start the demo and watch the contract decide each payment."
         : finished
           ? "Demo finished."
           : "Paused."),

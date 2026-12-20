@@ -1,6 +1,7 @@
 import "server-only";
 import { keyFromEnv, readDeployment } from "@arche/core";
 import type { Deployment } from "@arche/core";
+import { demoKeyFor } from "@arche/backend/assistant-key";
 import { indexPayments } from "@arche/backend/indexer";
 import { loadRegistry } from "@arche/backend/registry";
 import { openStore } from "@arche/backend/store";
@@ -48,9 +49,21 @@ export function addressFromEnv(name: "AGENT_SECRET" | "OWNER_SECRET"): string | 
   }
 }
 
+/** True for the app's own account, the one in deployments/testnet.json. */
+export const isOwnAccount = (account: string): boolean => readDeployment()?.contracts.account.id === account;
+
+/** The scripted agent's key for one account, when this server has an agent key. */
+export function demoAgent(account: string): ReturnType<typeof keyFromEnv> | undefined {
+  try {
+    return demoKeyFor(keyFromEnv("AGENT_SECRET"), readDeployment()?.contracts.account.id ?? "", account);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Our scripted agent is "Atlas", an assistant goes by its client, others by address. */
 export function agentName(publicKey: string | null, account: string): string {
-  if (publicKey && publicKey === addressFromEnv("AGENT_SECRET")) return "Atlas";
+  if (publicKey && publicKey === demoAgent(account)?.publicKey()) return "Atlas";
   const connected = publicKey ? connectionNames(account).get(publicKey) : undefined;
   if (connected) return connected;
   return publicKey ? `Agent ${shortAddress(publicKey)}` : "The agent";

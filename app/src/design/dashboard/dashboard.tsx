@@ -506,7 +506,22 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     }
   }
 
+  private startingDemo = false;
+
   async live(command: "start" | "stop" | "reset") {
+    const data = this.state.data;
+    if (command === "start" && data?.live.setup) {
+      // A person's account: the demo agent spends inside a mandate they approve, like any other agent.
+      if (this.startingDemo) return;
+      if (data.balance < data.live.cost) {
+        this.say(`The demo pays $${data.live.cost.toFixed(2)} of test money. Add some under Money, then try again.`);
+        return;
+      }
+      this.startingDemo = true;
+      const made = await this.act("create-mandate", data.live.setup, "Mandate approved. Atlas is starting…");
+      this.startingDemo = false;
+      if (!made) return;
+    }
     const response = await fetch("/api/live", {
       method: "POST",
       headers: { "content-type": "application/json" },

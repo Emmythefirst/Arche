@@ -25,3 +25,13 @@ export function assistantKeyFor(master: Keypair, ownAccount: string, account: st
   const seed = createHmac("sha256", master.rawSecretKey()).update(`arche-assistant:${account}`).digest();
   return Keypair.fromRawEd25519Seed(seed);
 }
+
+/**
+ * The key our scripted demo agent spends with, for one account: the app's own account uses the agent key itself, every
+ * other account one of its own, so one person's demo can never spend inside another's mandate.
+ */
+export function demoKeyFor(master: Keypair, ownAccount: string, account: string): Keypair {
+  if (account === ownAccount) return master;
+  const seed = createHmac("sha256", master.rawSecretKey()).update(`arche-demo:${account}`).digest();
+  return Keypair.fromRawEd25519Seed(seed);
+}

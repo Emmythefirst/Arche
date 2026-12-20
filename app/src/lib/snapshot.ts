@@ -83,6 +83,12 @@ export interface LiveInfo {
   step: number;
   total: number;
   message: string;
+  /** The scripted agent's address on this account. */
+  agent: string | null;
+  /** What the demo pays, in dollars. */
+  cost: number;
+  /** On a person's account with no demo mandate running: the mandate they approve first. */
+  setup: Record<string, unknown> | null;
 }
 
 /** A passkey that can act as the account's owner. */

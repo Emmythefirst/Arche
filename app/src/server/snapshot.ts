@@ -14,11 +14,11 @@ import type { ApprovalRequest } from "@arche/backend/store";
 import { findWarnings } from "@arche/backend/warnings";
 import { mcpResource } from "@arche/backend/mcp/http";
 import type { RequestInfo, Snapshot } from "@/lib/snapshot";
-import { addressFromEnv, agentName, refreshPayments, registry, store } from "./context";
+import { agentName, demoAgent, refreshPayments, registry, store } from "./context";
 import { passkeysAvailable } from "./accounts";
 import { demoAllowed, hasSession, passkeyAccount, passkeySigner } from "./owner";
 import { assistantKey, connectionsOf, publicUrl } from "./oauth";
-import { liveInfo } from "./live";
+import { demoMandateParams, liveInfo, runningDemoMandate } from "./live";
 
 const dollars = (units: bigint) => Number(units) / 10_000_000;
 
@@ -117,13 +117,16 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
   });
 
   // Our own agent and every connected assistant are always listed; others once they have a mandate.
+  const demo = demoAgent(account);
   const connectionAt = new Map(connections.map((connection) => [connection.address, connection]));
   const addresses = new Set([
-    person ? undefined : addressFromEnv("AGENT_SECRET"),
+    person ? undefined : demo?.publicKey(),
     ...overview.agents.map((agent) => agent.address),
     ...connections.filter((connection) => !connection.revoked).map((connection) => connection.address),
   ]);
-  const agents = [...addresses].flatMap((address) => {
+  // On a person's account their own assistants come first, so they stay the ones offered by default.
+  const last = (address: string | undefined) => Number(person !== undefined && address === demo?.publicKey());
+  const agents = [...addresses].sort((a, b) => last(a) - last(b)).flatMap((address) => {
     if (!address) return [];
     const ids = new Set(views.filter((view) => view.rule.terms?.agent === address).map((view) => view.rule.ruleId));
     const stats = agentStats(receipts.filter((receipt) => ids.has(receipt.mandate.ruleId!)));
@@ -207,7 +210,11 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
       mandateId: ruleId,
     })),
     requests: requests.slice(0, 20).map((request) => requestInfo(request, views, receipts, now, nameOf)),
-    live: person ? { running: false, step: 0, total: 0, message: "" } : liveInfo(),
+    live: {
+      ...liveInfo(account),
+      agent: demo?.publicKey() ?? null,
+      setup: person && demo && !runningDemoMandate(views, demo.publicKey()) ? demoMandateParams(demo.publicKey()) : null,
+    },
     signers: person
       ? store()
           .signersOf(account)

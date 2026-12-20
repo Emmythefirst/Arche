@@ -17,7 +17,8 @@ import {
 import type { Deployment, OwnerAuthority, OwnerFlow } from "@arche/core";
 import { purchase } from "@arche/backend/purchase";
 import { requestState } from "@arche/backend/requests";
-import { addressFromEnv, store } from "./context";
+import { sponsorKey } from "./accounts";
+import { demoAgent, isOwnAccount, store } from "./context";
 import { mcpResource } from "@arche/backend/mcp/http";
 import { issueAccessToken } from "@arche/backend/oauth/server";
 import { oauthStore, publicUrl } from "./oauth";
@@ -213,13 +214,15 @@ function approveRequest(
       store().moveRequest(request.id, "approving", "approved", now());
 
       // Our own agent buys at once. Another agent would collect the approval itself.
-      if (agent !== addressFromEnv("AGENT_SECRET")) return;
+      const ours = demoAgent(account);
+      if (!ours || agent !== ours.publicKey()) return;
       const url = await ourUrl(deployment, request.url);
       if (!url) return;
       const paid = await purchase({
         deployment,
         store: store(),
-        agent: keyFromEnv("AGENT_SECRET"),
+        agent: ours,
+        feeSource: isOwnAccount(account) ? undefined : sponsorKey(),
         url,
         ruleId,
         approved: true,

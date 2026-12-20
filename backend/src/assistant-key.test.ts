@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Keypair } from "@stellar/stellar-sdk";
-import { assistantKeyFor, connectionKeyFor } from "./assistant-key.ts";
+import { assistantKeyFor, connectionKeyFor, demoKeyFor } from "./assistant-key.ts";
 
 const OWN = "CAPPOWN";
 
@@ -46,5 +46,18 @@ test("another account's connections never share a key, even with the same connec
   const b = connectionKeyFor(master, OWN, "CBBBB", "g2", "g1");
   assert.notEqual(a.publicKey(), b.publicKey());
   // And a later connection's key is never the account's key, whatever it is called.
+  assert.notEqual(a.publicKey(), assistantKeyFor(master, OWN, "CAAAA").publicKey());
+});
+
+test("each account's demo agent has a key of its own, which is not its assistant's", () => {
+  const master = Keypair.random();
+  assert.equal(demoKeyFor(master, OWN, OWN).publicKey(), master.publicKey(), "the app's own account keeps the agent key");
+
+  const a = demoKeyFor(master, OWN, "CAAAA");
+  const b = demoKeyFor(master, OWN, "CBBBB");
+  assert.notEqual(a.publicKey(), master.publicKey());
+  assert.notEqual(a.publicKey(), b.publicKey());
+  assert.equal(demoKeyFor(master, OWN, "CAAAA").secret(), a.secret());
+  // Even from the same master, a mandate made for the demo agent is no use to a connected assistant.
   assert.notEqual(a.publicKey(), assistantKeyFor(master, OWN, "CAAAA").publicKey());
 });
