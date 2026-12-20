@@ -209,7 +209,7 @@ export default function Docs({ address, deployment }: { address: string; deploym
             <h3>Other apps, bots and scripts</h3>
             <p>
               Apps that read a config file take <code>{`{"mcpServers": {"arche": {"url": "${mcp}"}}}`}</code>. A bot that cannot sign in can use an access token: under <strong>Connect an app</strong>, choose <strong>Other app</strong> and create one. It is shown once, lasts up
-              to 90 days, and is sent as <code>Authorization: Bearer &lt;token&gt;</code>. Grok is not supported yet.
+              to 90 days, and is sent as <code>Authorization: Bearer &lt;token&gt;</code>. Grok has not been tried yet.
             </p>
             <h3>Things to ask it</h3>
             <ul>
