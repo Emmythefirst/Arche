@@ -48,6 +48,8 @@ from{opacity:0;transform:translateY(6px)}
 .faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";font-weight:400;color:var(--sub);transition:rotate 200ms var(--ease)}.faq details[open] summary:after{rotate:45deg}
 .faq details p{margin-top:12px;color:var(--sub);font-size:16px;line-height:26px;max-width:62ch;animation:rise 300ms var(--ease)}
 .navl{display:flex;gap:32px}
+html{scroll-behavior:smooth}#main,#try,#how,#assistants,#safe,#faq{scroll-margin-top:64px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @media(max-width:860px){.navl{display:none}}
 @property --ct{syntax:'<integer>';inherits:false;initial-value:0}
 .cc{counter-reset:ct var(--ct);transition:--ct 1000ms cubic-bezier(.23,1,.32,1)}.cc:after{content:"$0." counter(ct,decimal-leading-zero)}
@@ -189,9 +191,6 @@ export default class Landing extends Component<Record<string, never>, any> {
                 arche
               </a>
               <nav aria-label="Main" className="navl">
-                <a className="lnk" href="#try">
-                  Try it
-                </a>
                 <a className="lnk" href="#how">
                   How it works
                 </a>
@@ -199,14 +198,14 @@ export default class Landing extends Component<Record<string, never>, any> {
                   Assistants
                 </a>
                 <a className="lnk" href="#safe">
-                  Safety
+                  Security
                 </a>
                 <a className="lnk" href="#faq">
                   FAQ
                 </a>
               </nav>
               <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                <a className="lnk" href="#safe" style={{ marginRight: "4px" }}>
+                <a className="lnk" href="/docs" style={{ marginRight: "4px" }}>
                   Docs
                 </a>
                 <AppLink className="btn btn-p" style={{ height: "40px", padding: "0 18px" }} />
@@ -2211,10 +2210,10 @@ export default class Landing extends Component<Record<string, never>, any> {
                     <a className="lnk" href="#safe">
                       What is on-chain
                     </a>
-                    <a className="lnk" href="#faq">
+                    <a className="lnk" href="/docs#real">
                       What is real and what is not
                     </a>
-                    <a className="lnk" href="#faq">
+                    <a className="lnk" href="/docs#contracts">
                       Contract IDs
                     </a>
                   </div>

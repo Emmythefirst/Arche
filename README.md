@@ -45,6 +45,7 @@ pnpm app              # http://localhost:3000
 | Page | What it is |
 |---|---|
 | `/` | Landing page. Its examples are illustrations, not live data |
+| `/docs` | How to use Arche, and what it does and does not promise |
 | `/app` | The owner's screens. Each has its own address, so refresh and the back button work: `/app` (Home), `/app/mandates`, `/app/approvals`, `/app/activity`, `/app/agents`, `/app/dry-run`, `/app/money`, `/app/settings`, `/app/security` |
 | `/approve/<token>` | The one-time link for a refused payment, made for a phone |
 | `/connect` | Where the owner lets an assistant in, or does not |
