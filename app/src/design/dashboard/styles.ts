@@ -32,6 +32,7 @@ h1,h2,h3,p{margin:0}button{font:inherit;color:inherit;cursor:pointer}a{color:inh
 .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--s300);border-top-color:var(--s700);animation:spin 800ms linear infinite;display:inline-block}
 .scr{animation:rise 260ms var(--ease)}
 input[type=range]{width:100%;accent-color:var(--s700);height:28px;margin:0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 @keyframes rise{
 from{opacity:0;transform:translateY(8px)}
 }
