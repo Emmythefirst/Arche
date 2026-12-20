@@ -2121,7 +2121,7 @@ export default class Landing extends Component<Record<string, never>, any> {
                 <details>
                   <summary>Which assistants can connect?</summary>
                   <p>
-                    Clients that speak MCP over HTTP with OAuth. We have tested Claude Code. It can pay inside mandates you give
+                    Clients that speak MCP over HTTP with OAuth. We have tested Claude, in the chat app and in Claude Code. It can pay inside mandates you give
                     it, ask you to approve a payment and propose mandates. It never gets your key.
                   </p>
                 </details>

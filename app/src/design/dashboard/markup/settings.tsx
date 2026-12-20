@@ -205,9 +205,9 @@ export function Settings({ v }: { v: View }) {
       </Group>
 
       <Group title="Help">
-        <Row icon={I.book} title="How Arche works" href="/#how" />
-        <Row icon={I.shield} title="Why your money is safe" href="/#safe" />
-        <Row icon={I.help} title="Questions and answers" href="/#faq" />
+        <Row icon={I.book} title="How Arche works" href="/docs" />
+        <Row icon={I.shield} title="Why your money is safe" href="/docs#enforced" />
+        <Row icon={I.help} title="Questions and answers" href="/docs#help" />
       </Group>
 
       <button type="button" className={`signout${leaving ? " out" : ""}`} onClick={v.signerAction}>
