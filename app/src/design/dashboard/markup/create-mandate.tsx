@@ -57,7 +57,7 @@ export function CreateMandate({ v }: { v: View }) {
                 <label htmlFor="ca" className="lab">
                   Which agent?
                 </label>
-                <Select id="ca" label="Which agent" value={v.cfAgent} onChange={v.setCfAgent} options={v.cfAgents.map((o) => ({ value: o.id, label: o.name, disabled: o.disabled }))} />
+                <Select id="ca" label="Which agent" value={v.cfAgent} onChange={v.setCfAgent} options={v.cfAgents.map((o) => ({ value: o.id, label: o.name, disabled: o.disabled, mark: o.mark }))} />
               </div>
               <div>
                 <span className="lab">Does the budget renew?</span>
@@ -79,7 +79,7 @@ export function CreateMandate({ v }: { v: View }) {
                     <span className="sc-interp">{v.cfBudgetT}</span>
                   </span>
                 </div>
-                <input id="cb" type="range" min="1" max="20" step="0.5" value={v.cfBudget} onChange={v.setCfBudget} />
+                <input id="cb" type="range" min="0.5" max="20" step="0.5" value={v.cfBudget} onChange={v.setCfBudget} />
                 {v.cfRenews && (
                   <p style={{ marginTop: "6px", fontSize: "13px", fontWeight: "500", color: "var(--ink2)" }}>
                     <span className="sc-interp">{v.cfUpTo}</span>
@@ -210,6 +210,22 @@ export function CreateMandate({ v }: { v: View }) {
                 <p style={{ marginTop: "14px", fontSize: "13px", lineHeight: "20px", color: "var(--ink)" }}>
                   <span className="sc-interp">{v.cfSentence}</span>
                 </p>
+                {v.cfEditing && (
+                  <div style={{ marginTop: "12px", fontSize: "13px", lineHeight: "20px", color: "var(--ink)", background: "var(--s50)", borderRadius: "12px", padding: "12px 14px" }}>
+                    {v.cfChanges.length === 0 ? (
+                      <p>Nothing changed. This is what it proposed.</p>
+                    ) : (
+                      <>
+                        <p style={{ fontWeight: "500", color: "var(--ink2)" }}>You changed</p>
+                        <ul style={{ margin: "4px 0 0", paddingLeft: "18px" }}>
+                          {v.cfChanges.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
               {v.cfError && (
                 <>

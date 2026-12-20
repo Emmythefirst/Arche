@@ -136,6 +136,8 @@ export interface ProposalInfo {
   id: string;
   task: string;
   proposedBy: string;
+  /** The agent it is for. */
+  agent: string;
   budget: number;
   max: number;
   hours: number;

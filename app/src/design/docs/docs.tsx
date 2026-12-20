@@ -221,6 +221,7 @@ export default function Docs({ address, deployment }: { address: string; deploym
               <li>&ldquo;Propose a daily allowance of $1 for a week.&rdquo;</li>
             </ul>
             <p>A proposal does nothing until you approve it. It waits under <strong>Approvals</strong>, with a number on the tab and the bell, and on Home. You can also find it under Mandates, then Drafts. Decided proposals stay under Earlier decisions.</p>
+            <p>You can approve it as written, reject it, or press <strong>Edit</strong> to change the budget, limit, length or services first. The page lists exactly what you changed, and it stays with the agent that proposed it.</p>
             <div className="tablewrap">
               <table>
                 <thead>

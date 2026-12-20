@@ -18,6 +18,9 @@ export function DraftCard({ d }: { d: View["draftList"][number] }) {
           <button type="button" className="btn btn-s" onClick={d.reject}>
             Reject
           </button>
+          <button type="button" className="btn btn-s" onClick={d.edit}>
+            Edit
+          </button>
           <button type="button" className="btn btn-p" onClick={d.approve}>
             Approve mandate
           </button>

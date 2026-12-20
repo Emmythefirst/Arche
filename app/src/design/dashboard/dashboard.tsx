@@ -72,6 +72,8 @@ export interface State {
   connecting: boolean;
   /** The mandate the New mandate dialog is replacing, if it is changing one. */
   changing: number | null;
+  /** The proposal the New mandate dialog is reviewing, if the owner is changing what an assistant asked for. */
+  editing: string | null;
   /** The access token being made, and the one just made (shown once). */
   /** Which assistant's steps the Agents screen shows. */
   connectTab: "claude" | "chatgpt" | "other";
@@ -143,6 +145,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     sendingMoney: false,
     gettingMoney: false,
     changing: null,
+    editing: null,
     connectTab: "claude",
     tokenName: "",
     tokenDays: 30,
@@ -236,8 +239,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
       else if (state.passOpen) this.setState({ passOpen: false, confirmEnd: null });
       else if (state.confirmPause) this.setState({ confirmPause: false });
       else if (state.create) {
-        if (state.changing === null) this.setState({ create: false });
-        else this.setState({ create: false, changing: null, cf: emptyForm() });
+        if (state.changing === null && state.editing === null) this.setState({ create: false });
+        else this.setState({ create: false, changing: null, editing: null, cf: emptyForm() });
       }
     }
   };
@@ -594,6 +597,13 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     if (reply && reply.token) this.setState({ newToken: reply.token, tokenName: "" });
   }
 
+  /** Approves a proposal with the owner's changes. The server checks them like a new mandate's. */
+  async approveEdited(id: string, terms: Record<string, unknown>) {
+    this.setState({ signingC: true });
+    await this.addMandate("approve-proposal", { id, terms }, "Mandate approved with your changes. The rule is now on your account.");
+    this.setState({ signingC: false });
+  }
+
   approveProposal(id: string) {
     return this.addMandate("approve-proposal", { id }, "Mandate approved. The rule is now on your account.");
   }
@@ -608,7 +618,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
       if (!ended) this.say("The new mandate is running, but the old one could not be ended. End it from its page.");
     }
     const added = this.state.data?.mandates.find((mandate) => !before.has(mandate.id))?.id ?? null;
-    this.setState({ create: false, changing: null, cf: emptyForm(), screen: "mandates", tab: "active", sel: added, flashM: added, disp: {} });
+    this.setState({ create: false, changing: null, editing: null, cf: emptyForm(), screen: "mandates", tab: "active", sel: added, flashM: added, disp: {} });
     this.timers.flashM = setTimeout(() => this.setState({ flashM: null }), 2_200);
   }
 

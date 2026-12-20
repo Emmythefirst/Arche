@@ -257,6 +257,7 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
         id: proposal.id,
         task: proposal.task,
         proposedBy: proposal.proposedBy,
+        agent: proposal.agent,
         budget: dollars(proposal.budget),
         max: dollars(proposal.maxPayment),
         hours: proposal.durationLedgers / 720,

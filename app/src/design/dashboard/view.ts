@@ -647,6 +647,8 @@ export function buildView(app: Dashboard) {
   const cf = S.cf;
   const offered = data.services.filter((service) => service.trust !== "unknown");
   const chosen = cf.services ?? offered.slice(0, 2).map((service) => service.address);
+  // A service an assistant asked for stays on screen even if it is not one we usually offer, so it can be taken off.
+  const chips = data.services.filter((service) => service.trust !== "unknown" || chosen.includes(service.address));
   const cfAgent = cf.agent || data.agents[0]?.address || "";
   const cfMax = Math.min(cf.max, cf.budget);
   const cfProblem = !cf.name.trim()
@@ -688,12 +690,32 @@ export function buildView(app: Dashboard) {
     });
   };
   const openNew = () => {
-    if (S.changing === null) set({ create: true });
-    else set({ create: true, changing: null, cf: emptyForm() });
+    if (S.changing === null && S.editing === null) set({ create: true });
+    else set({ create: true, changing: null, editing: null, cf: emptyForm() });
   };
+  /** Opens the dialog with an assistant's proposal, to change before approving it. */
+  const startEditDraft = (draft: (typeof data.proposals)[number]) =>
+    set({
+      create: true,
+      changing: null,
+      editing: draft.id,
+      cf: { name: draft.task, budget: draft.budget, max: draft.max, dur: draft.hours, renews: draft.renews, agent: draft.agent, services: draft.services },
+    });
+  const editingDraft = S.editing === null ? undefined : data.proposals.find((draft) => draft.id === S.editing);
   const changing = S.changing !== null;
   const doCreate = () => {
     if (cfProblem || S.signingC) return;
+    if (editingDraft) {
+      void app.approveEdited(editingDraft.id, {
+        task: cf.name.trim(),
+        budget: cf.budget.toFixed(2),
+        maxPayment: cfMax.toFixed(2),
+        durationLedgers: DURATIONS[cf.dur as keyof typeof DURATIONS],
+        renews: cf.renews,
+        recipients: chosen,
+      });
+      return;
+    }
     void app.createMandate({
       task: cf.name.trim(),
       agent: cfAgent,
@@ -705,6 +727,20 @@ export function buildView(app: Dashboard) {
     });
   };
   const durationClass = (hours: number) => (cf.dur === hours ? "on" : "");
+  /** What the owner has changed from what the assistant proposed, one line each. */
+  const changesToDraft = (draft: (typeof data.proposals)[number]): string[] => {
+    const lines: string[] = [];
+    if (cf.name.trim() !== draft.task) lines.push(`Task: “${draft.task}” to “${cf.name.trim()}”`);
+    if (cf.renews !== draft.renews) lines.push(`Renews every day: ${draft.renews ? "yes" : "no"} to ${cf.renews ? "yes" : "no"}`);
+    if (Math.abs(cf.budget - draft.budget) > 0.001) lines.push(`${cf.renews ? "Most in any 24 hours" : "Budget"}: ${dollars(draft.budget)} to ${dollars(cf.budget)}`);
+    if (Math.abs(cfMax - draft.max) > 0.001) lines.push(`Most per payment: ${dollars(draft.max)} to ${dollars(cfMax)}`);
+    if (cf.dur !== draft.hours) lines.push(`Lasts: ${durationText(draft.hours)} to ${durationText(cf.dur)}`);
+    const removed = draft.services.filter((address) => !chosen.includes(address)).map(serviceName);
+    const added = chosen.filter((address) => !draft.services.includes(address)).map(serviceName);
+    if (removed.length) lines.push(`Services removed: ${removed.join(", ")}`);
+    if (added.length) lines.push(`Services added: ${added.join(", ")}`);
+    return lines;
+  };
   const cfUpTo = dollars(cf.budget * (cf.dur / 24));
   const cfTerms = `${dollars(cfMax)} at a time, for ${durationText(cf.dur)}`;
   const cfWhere = `at ${chosen.length ? chosen.map(serviceName).join(", ") : "no services yet"}. Anything else needs your approval.`;
@@ -1001,6 +1037,7 @@ export function buildView(app: Dashboard) {
       agent: draft.proposedBy,
       sentence: `${draft.proposedBy} can spend up to ${dollars(draft.budget)} ${draft.renews ? "in any 24 hours " : ""}on this task, ${dollars(draft.max)} at a time, for ${durationText(draft.hours)}, at ${draft.services.map(serviceName).join(", ")}. Anything else needs your approval.${draft.renews ? ` That is up to ${dollars(draft.budget * (draft.hours / 24))} in all.` : ""}`,
       approve: () => void app.approveProposal(draft.id),
+      edit: () => startEditDraft(draft),
       reject: () => void app.act("reject-proposal", { id: draft.id }, "Draft rejected. Nothing was created."),
     })),
     noDrafts: data.proposals.length === 0,
@@ -1133,19 +1170,31 @@ export function buildView(app: Dashboard) {
     // New mandate.
     create: S.create,
     openCreate: openNew,
-    cfHeading: changing ? "Change mandate" : "New mandate",
-    cfIntro: changing
-      ? "A mandate cannot be edited, so this ends it and starts a new one with a fresh budget. What was spent stays spent."
-      : "Authorize one task. Arche adds it as a rule on your account.",
+    cfHeading: editingDraft ? "Review the proposal" : changing ? "Change mandate" : "New mandate",
+    cfIntro: editingDraft
+      ? `${editingDraft.proposedBy} proposed this. Change anything you like, then approve it. Nothing is created until you do.`
+      : changing
+        ? "A mandate cannot be edited, so this ends it and starts a new one with a fresh budget. What was spent stays spent."
+        : "Authorize one task. Arche adds it as a rule on your account.",
     // Cancelling a change must not leave its values in the form for the next new mandate.
-    closeCreate: () => (S.changing === null ? set({ create: false }) : set({ create: false, changing: null, cf: emptyForm() })),
+    closeCreate: () => (S.changing === null && S.editing === null ? set({ create: false }) : set({ create: false, changing: null, editing: null, cf: emptyForm() })),
+    cfEditing: !!editingDraft,
+    cfChanges: editingDraft ? changesToDraft(editingDraft) : [],
     signingC: S.signingC,
     cfName: cf.name,
     setCfName: (event: { target: { value: string } }) => form({ name: event.target.value }),
     cfAgent,
     setCfAgent: (event: { target: { value: string } }) => form({ agent: event.target.value }),
-    cfAgents: data.agents.map((a) => ({
+    cfAgents: data.agents
+      .filter((a) => !editingDraft || a.address === editingDraft.agent)
+      .map((a) => ({
       id: a.address,
+      mark: assistantOf(a.address)
+        ? {
+            name: a.name,
+            rest: ` · ${assistantOf(a.address)!.kind === "token" ? "access token" : "assistant"}${assistantOf(a.address)!.revoked ? " (revoked)" : ""}`,
+          }
+        : undefined,
       name: assistantOf(a.address)
         ? `${a.name} · ${assistantOf(a.address)!.kind === "token" ? "access token" : "assistant"}${assistantOf(a.address)!.revoked ? " (revoked)" : ""}`
         : a.name === "Atlas"
@@ -1153,7 +1202,7 @@ export function buildView(app: Dashboard) {
           : a.name,
       // A revoked connection cannot be given a new mandate: nothing would ever spend it.
       disabled: !!assistantOf(a.address)?.revoked,
-    })),
+      })),
     cfRenews: cf.renews,
     onceCls: cf.renews ? "" : "on",
     renewCls: cf.renews ? "on" : "",
@@ -1179,7 +1228,7 @@ export function buildView(app: Dashboard) {
     setD24: () => form({ dur: 24 }),
     setD168: () => form({ dur: 168 }),
     setD720: () => form({ dur: 720 }),
-    cfMerch: offered.map((service) => {
+    cfMerch: chips.map((service) => {
       const picked = chosen.includes(service.address);
       return {
         id: service.address,
@@ -1198,7 +1247,19 @@ export function buildView(app: Dashboard) {
     cfError: !!cfProblem,
     cfErrorText: cfProblem,
     cfDisabled: !!cfProblem || S.signingC,
-    cfBtn: S.signingC ? (changing ? "Changing it on testnet…" : "Adding the rule on testnet…") : changing ? "Replace mandate" : "Create mandate",
+    cfBtn: S.signingC
+      ? editingDraft
+        ? "Approving it on testnet…"
+        : changing
+          ? "Changing it on testnet…"
+          : "Adding the rule on testnet…"
+      : editingDraft
+        ? changesToDraft(editingDraft).length
+          ? "Approve with my changes"
+          : "Approve mandate"
+        : changing
+          ? "Replace mandate"
+          : "Create mandate",
     doCreate,
     signHint: S.wallet
       ? `You confirm ${changing ? "three times" : "twice"} in your wallet. Testnet only.`

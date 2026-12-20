@@ -6,12 +6,25 @@
  * Escape) and reports a choice the way a form field does, so it can stand in for a native select.
  */
 import { useEffect, useId, useRef, useState } from "react";
+import { AgentLogo } from "./agent-logo";
 
 export interface Option {
   value: string | number;
   label: string;
   disabled?: boolean;
+  /** An assistant: its name is followed by its logo, and `rest` is the text after it. */
+  mark?: { name: string; rest: string };
 }
+
+const shown = (option: Option) =>
+  option.mark ? (
+    <>
+      <AgentLogo name={option.mark.name} size={16} withName />
+      {option.mark.rest}
+    </>
+  ) : (
+    option.label
+  );
 
 interface Props {
   value: string | number;
@@ -82,7 +95,7 @@ export function Select({ value, options, onChange, label, auto, id }: Props) {
         aria-label={`${label}: ${chosen?.label ?? ""}`}
         onClick={() => (open ? setOpen(false) : show())}
       >
-        <span>{chosen?.label ?? ""}</span>
+        <span>{chosen ? shown(chosen) : ""}</span>
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m6 8 4 4 4-4" />
         </svg>
@@ -100,7 +113,7 @@ export function Select({ value, options, onChange, label, auto, id }: Props) {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => pick(option)}
             >
-              <span>{option.label}</span>
+              <span>{shown(option)}</span>
               {String(option.value) === String(value) && (
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M3 8.500l3.200 3L13 4.500" />

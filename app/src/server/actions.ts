@@ -126,12 +126,8 @@ function addMandate(terms: Terms, deployment: Deployment, owner: string, authori
   };
 }
 
-function createMandate(
-  params: Record<string, unknown>,
-  deployment: Deployment,
-  owner: string,
-  authorizer?: OwnerAuthority,
-): Action {
+/** The terms in a form: checked the same way whether the owner made them or changed an assistant's. */
+function termsFrom(params: Record<string, unknown>): Terms {
   const task = text(params.task, "Task", 200);
   const name = params.name ? text(params.name, "Name", 20) : ruleName(task);
   const agent = address(params.agent, "Agent", "account");
@@ -145,9 +141,16 @@ function createMandate(
   const recipients = [...new Set(listed.map((entry) => address(entry, "Recipient")))];
   if (recipients.length === 0) throw new BadRequest("Pick at least one service");
   if (recipients.length > 20) throw new BadRequest("A mandate can list at most 20 services");
+  return { task, name, agent, budget, maxPayment, durationLedgers, recipients, periodLedgers: renews ? DAY_LEDGERS : undefined };
+}
 
-  const periodLedgers = renews ? DAY_LEDGERS : undefined;
-  return addMandate({ task, name, agent, budget, maxPayment, durationLedgers, recipients, periodLedgers }, deployment, owner, authorizer);
+function createMandate(
+  params: Record<string, unknown>,
+  deployment: Deployment,
+  owner: string,
+  authorizer?: OwnerAuthority,
+): Action {
+  return addMandate(termsFrom(params), deployment, owner, authorizer);
 }
 
 /** The owner's yes to what an assistant proposed, on exactly the terms shown. */
@@ -162,10 +165,16 @@ function approveProposal(
     .proposals(account)
     .find((candidate) => candidate.id === String(params.id));
   if (!proposal) throw new BadRequest("Unknown draft");
+  // With changes from the owner: checked like a new mandate, and always for the agent that proposed it.
+  // This happens before the draft is touched, so a refused change leaves it waiting.
+  const changes = params.terms;
+  const terms =
+    changes && typeof changes === "object"
+      ? termsFrom({ ...(changes as Record<string, unknown>), agent: proposal.agent })
+      : { ...proposal, name: ruleName(proposal.task), periodLedgers: proposal.periodLedgers ?? undefined };
   if (!store().moveProposal(proposal.id, "pending", "approving")) {
     throw new BadRequest("This draft has already been decided");
   }
-  const terms = { ...proposal, name: ruleName(proposal.task), periodLedgers: proposal.periodLedgers ?? undefined };
   const action = addMandate(terms, deployment, owner, authorizer);
   return {
     flow: action.flow,
