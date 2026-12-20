@@ -142,6 +142,35 @@ export function Home({ v }: { v: View }) {
         )}
       </div>
 
+      {v.hasDrafts && (
+        <div
+          style={{
+            marginTop: "24px",
+            background: "var(--s50)",
+            border: "1px solid var(--s200)",
+            borderRadius: "16px",
+            padding: "18px 20px",
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "16px",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <div style={{ minWidth: "0" }}>
+            <p style={{ fontSize: "15px", fontWeight: "500", color: "var(--ink2)" }}>
+              <span className="sc-interp">{v.draftTitle}</span>
+            </p>
+            <p style={{ fontSize: "14px", color: "var(--ink)" }}>
+              <span className="sc-interp">{v.draftLine}</span>
+            </p>
+          </div>
+          <button type="button" className="btn btn-p" onClick={v.goApp}>
+            Review
+          </button>
+        </div>
+      )}
+
       <div className="notices">
           {v.showLive && (
           <div

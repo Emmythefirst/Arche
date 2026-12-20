@@ -120,6 +120,17 @@ export interface AssistantInfo {
   revoked: boolean;
 }
 
+/** A draft the owner has decided. */
+export interface DecidedDraft {
+  id: string;
+  task: string;
+  proposedBy: string;
+  status: "approved" | "rejected";
+  budget: number;
+  /** When it was proposed. */
+  at: string;
+}
+
 /** A mandate an assistant suggests, waiting for the owner. */
 export interface ProposalInfo {
   id: string;
@@ -176,6 +187,8 @@ export interface Snapshot {
   /** Where an assistant connects, or null when no assistant key is set up. */
   connectUrl: string | null;
   proposals: ProposalInfo[];
+  /** Drafts the owner has approved or rejected, newest first. */
+  earlierDrafts: DecidedDraft[];
   /** The owners of a passkey account (passkeys and wallets); empty for any other account. */
   signers: SignerInfo[];
   /** Money the owner sent out, newest first. */

@@ -171,7 +171,7 @@ export default function Docs({ address, deployment }: { address: string; deploym
             <h2>When a payment is refused</h2>
             <p>If an agent tries to pay a service that is not listed, more than the per-payment maximum, or more than the budget allows, the payment is refused. You can let that one payment through.</p>
             <ol>
-              <li>The request shows up under Approvals, with a one-time link you can open on your phone.</li>
+              <li>The request shows up under Approvals, with a one-time link you can open on your phone. (Mandates your assistant proposes wait in the same place.)</li>
               <li>You see what the agent wants to buy and why it was stopped.</li>
               <li>Approve it, and confirm with your passkey. It allows that amount, to that seller, once.</li>
               <li>Atlas pays right away. A connected assistant has to try the payment again.</li>
@@ -220,7 +220,7 @@ export default function Docs({ address, deployment }: { address: string; deploym
               <li>&ldquo;Propose a mandate to get uptime signals, $1, for one day.&rdquo;</li>
               <li>&ldquo;Propose a daily allowance of $1 for a week.&rdquo;</li>
             </ul>
-            <p>A proposal does nothing until you approve it under Mandates, then Drafts.</p>
+            <p>A proposal does nothing until you approve it. It waits under <strong>Approvals</strong>, with a number on the tab and the bell, and on Home. You can also find it under Mandates, then Drafts. Decided proposals stay under Earlier decisions.</p>
             <div className="tablewrap">
               <table>
                 <thead>

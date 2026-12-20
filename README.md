@@ -76,7 +76,7 @@ claude mcp login arche      # or /mcp inside Claude Code
 | `list_mandates` | The assistant's running mandates and what is left |
 | `pay` | Pays a listed service inside a mandate. A refusal says why and, if you could overrule it, returns a one-time approval link |
 | `request_approval` | Asks you to allow one refused payment |
-| `propose_mandate` | Drafts a mandate, with one budget or one that renews daily. It allows nothing until you approve it under **Mandates → Drafts** |
+| `propose_mandate` | Drafts a mandate, with one budget or one that renews daily. It allows nothing until you approve it under **Approvals** (also under **Mandates → Drafts**) |
 | `get_receipts` | Its own payments and refusals |
 
 - Each app has **its own key**, never the owner's, and is one agent per account. Keys are derived from `ASSISTANT_SECRET`, the account's address and the app, so nothing is stored, one person's assistant can never act on another's account, and Claude and ChatGPT on one account never share spending power. An app is told apart by the website it signs in through (claude.ai, chatgpt.com), not by the name it gives itself; an app on the person's own computer goes by its name, and an access token is an app of its own. Connecting the same app again, for example to refresh it, uses the same agent, so its mandates carry on. The account's first connection keeps the account's key (the app's own account uses `ASSISTANT_SECRET` itself), so what was set up earlier keeps working. The contracts hold each to the mandates made for its key even if the MCP server misbehaves, and Freeze and pause stop it whatever its token says.

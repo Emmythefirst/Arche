@@ -66,7 +66,7 @@ export function TopBar({ v }: { v: View }) {
     run();
   };
   /** What wants a look: payments waiting for a decision, and the warnings that have not been dismissed. */
-  const notices = (v.hasPending ? v.nPending : 0) + v.warns.length;
+  const notices = v.nWaiting + v.warns.length;
   const initial = (v.accountTitle.trim()[0] ?? "A").toUpperCase();
 
   return (
@@ -93,7 +93,7 @@ export function TopBar({ v }: { v: View }) {
           <button type="button" className={`pn ${v.onApp}`} onClick={v.goApp} aria-current={v.curApp}>
             {APPROVALS}
             <span>Approvals</span>
-            {v.hasPending && <b className="pn-n num">{v.nPending}</b>}
+            {v.hasWaiting && <b className="pn-n num">{v.nWaiting}</b>}
           </button>
           <button type="button" className={`pn ${v.onAct}`} onClick={v.goAct} aria-current={v.curAct}>
             {ACTIVITY}
@@ -143,6 +143,21 @@ export function TopBar({ v }: { v: View }) {
                     <span className="bn-s">{v.waitingLine}</span>
                   </button>
                 )}
+                {v.draftNotes.map((draft) => (
+                  <button
+                    key={draft.id}
+                    type="button"
+                    className="bn"
+                    onClick={() => {
+                      setBell(false);
+                      v.goApp();
+                    }}
+                  >
+                    <span className="badge b-info">Mandate to approve</span>
+                    <span className="bn-t">{draft.title}</span>
+                    <span className="bn-s">{draft.line}</span>
+                  </button>
+                ))}
                 {v.warns.map((warning) => (
                   <div key={warning.id} className="bn static">
                     <span className="badge b-warn">{warning.kind}</span>

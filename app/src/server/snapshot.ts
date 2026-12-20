@@ -241,6 +241,15 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
     signingWith: person ? (passkeySigner(request)?.kind ?? null) : null,
     assistants: connections.map((connection) => ({ ...connection })),
     connectUrl: assistantKey(account) ? mcpResource(publicUrl()) : null,
+    earlierDrafts: store()
+      .proposals(account)
+      .flatMap((proposal) =>
+        proposal.status === "approved" || proposal.status === "rejected"
+          ? [{ id: proposal.id, task: proposal.task, proposedBy: proposal.proposedBy, status: proposal.status, budget: dollars(proposal.budget), at: proposal.createdAt }]
+          : [],
+      )
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, 10),
     proposals: store()
       .proposals(account)
       .filter((proposal) => proposal.status === "pending")

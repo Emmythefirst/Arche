@@ -66,6 +66,7 @@ const NOTHING: Snapshot = {
   assistants: [],
   connectUrl: null,
   proposals: [],
+  earlierDrafts: [],
   live: { running: false, step: 0, total: 0, message: "", agent: null, cost: 0, setup: null },
 };
 
@@ -374,20 +375,36 @@ export function buildView(app: Dashboard) {
     rejected: ["badge b-n", "Rejected"],
     expired: ["badge b-n", "Expired"],
   } as const;
-  const earlier = data.requests
-    .filter((other) => other.id !== request?.id && other.state !== "pending")
-    .slice(0, 6)
-    .map((other) => ({
-      id: other.id,
-      title: `${other.agentName} · ${other.service} ·`,
-      amountT: money(other.amount),
-      note:
-        other.state === "expired"
-          ? `Expired ${when(other.expiresAt, now)}. Nobody answered.`
-          : `${badges[other.state][1]} ${when(other.decidedAt ?? other.createdAt, now)}.${other.state === "approved" ? " Used once." : ""}`,
-      badge: badges[other.state][1],
-      badgeCls: badges[other.state][0],
-    }));
+  const draftBadges = { approved: ["badge b-ok", "Approved"], rejected: ["badge b-n", "Rejected"] } as const;
+  const earlier = [
+    ...data.requests
+      .filter((other) => other.id !== request?.id && other.state !== "pending")
+      .map((other) => ({
+        at: Date.parse(other.decidedAt ?? other.createdAt),
+        id: other.id,
+        title: `${other.agentName} · ${other.service} ·`,
+        amountT: money(other.amount),
+        note:
+          other.state === "expired"
+            ? `Expired ${when(other.expiresAt, now)}. Nobody answered.`
+            : `${badges[other.state][1]} ${when(other.decidedAt ?? other.createdAt, now)}.${other.state === "approved" ? " Used once." : ""}`,
+        badge: badges[other.state][1],
+        badgeCls: badges[other.state][0],
+      })),
+    // A proposed mandate the owner has decided is a decision too.
+    ...data.earlierDrafts.map((draft) => ({
+      at: Date.parse(draft.at),
+      id: `draft-${draft.id}`,
+      title: `${draft.proposedBy} · Mandate: ${draft.task} ·`,
+      amountT: dollars(draft.budget),
+      note: `${draftBadges[draft.status][1]}. Proposed ${when(draft.at, now)}.`,
+      badge: draftBadges[draft.status][1],
+      badgeCls: draftBadges[draft.status][0],
+    })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 8)
+    .map(({ at: _at, ...row }) => row);
 
   const slideDown = (event: PointerEvent<HTMLButtonElement>) => {
     const thumb = event.currentTarget;
@@ -841,6 +858,17 @@ export function buildView(app: Dashboard) {
     nEnded: ended.length,
     nPending: pending.length,
     hasPending: pending.length > 0,
+    // Everything waiting on the owner: payments to decide, and mandates an assistant proposed.
+    nWaiting: pending.length + data.proposals.length,
+    hasWaiting: pending.length + data.proposals.length > 0,
+    hasDrafts: data.proposals.length > 0,
+    draftNotes: data.proposals.map((draft) => ({
+      id: draft.id,
+      title: `${draft.proposedBy} proposed a mandate`,
+      line: `${draft.task}. ${draft.renews ? `Up to ${dollars(draft.budget)} in any 24 hours.` : `Up to ${dollars(draft.budget)}.`}`,
+    })),
+    draftTitle: data.proposals.length === 1 ? `${data.proposals[0]!.proposedBy} proposed a mandate` : `${data.proposals.length} mandates are waiting for you`,
+    draftLine: data.proposals.length === 1 ? data.proposals[0]!.task : "Review them and decide. A proposal does nothing until you approve it.",
     balanceT: money(drawn("bal")),
     paused: data.paused,
     currency: S.cur,
@@ -863,7 +891,7 @@ export function buildView(app: Dashboard) {
 
     // Overview.
     greeting,
-    ovLine: `${plural(active.length, "mandate")} ${active.length === 1 ? "is" : "are"} running${pending.length ? `. ${pending.length === 1 ? "One request needs" : `${pending.length} requests need`} you.` : ". Nothing needs you right now."}`,
+    ovLine: `${plural(active.length, "mandate")} ${active.length === 1 ? "is" : "are"} running${pending.length + data.proposals.length ? `. ${pending.length + data.proposals.length === 1 ? "One thing needs" : `${pending.length + data.proposals.length} things need`} you.` : ". Nothing needs you right now."}`,
     waitingTitle: waiting ? `${waiting.agentName} is waiting on you` : "",
     waitingLine: waiting ? `It asked to pay ${waiting.service} ${money(waiting.amount)}. ${waiting.reason}` : "",
     spentActiveT: money(active.reduce((sum, m) => sum + drawn(`m${m.id}`), 0)),
@@ -1021,7 +1049,8 @@ export function buildView(app: Dashboard) {
     noRows: rows.length === 0,
 
     // Approvals.
-    aprNone: !request,
+    // With a mandate waiting, the page is not empty.
+    aprNone: !request && data.proposals.length === 0,
     aprSome: !!request,
     apr,
     aprPending: state === "pending",

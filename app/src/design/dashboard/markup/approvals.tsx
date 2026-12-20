@@ -1,5 +1,6 @@
 // The design's markup for this part of the app.
 import type { View } from "../view";
+import { DraftCard } from "./draft-card";
 
 export function Approvals({ v }: { v: View }) {
   return (
@@ -9,13 +10,22 @@ export function Approvals({ v }: { v: View }) {
           Decide once
         </h1>
         <p style={{ marginTop: "6px", fontSize: "16px", lineHeight: "24px", color: "var(--sub)" }}>
-          When a payment breaks a rule, the agent asks. You decide, once.
+          When a payment breaks a rule, or an assistant proposes a mandate, you decide, once.
         </p>
+        {v.hasDrafts && (
+          <div style={{ marginTop: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
+            <h2 style={{ fontSize: "16px", lineHeight: "20px", fontWeight: "500", color: "var(--ink2)" }}>Mandates waiting for you</h2>
+            <p style={{ fontSize: "14px", color: "var(--sub)" }}>A proposal does nothing until you approve it.</p>
+            {v.draftList.map((d, index) => (
+              <DraftCard key={d.id ?? index} d={d} />
+            ))}
+          </div>
+        )}
         {v.aprNone && (
           <div className="card" style={{ marginTop: "24px", textAlign: "center", padding: "40px" }}>
             <p style={{ fontSize: "16px", fontWeight: "500", color: "var(--ink2)" }}>Nothing is waiting on you</p>
             <p style={{ marginTop: "4px", color: "var(--sub)" }}>
-              When a limit refuses a payment you could allow, it shows up here.
+              When a limit refuses a payment you could allow, or an assistant proposes a mandate, it shows up here.
             </p>
           </div>
         )}
