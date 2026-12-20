@@ -588,18 +588,18 @@ export function buildView(app: Dashboard) {
     blocked: {
       verdict: "Blocked",
       cls: "badge b-bad",
-      noteHead: "What happens next",
+      noteHead: "What would happen",
       noteBg: "#FFE8E6",
       noteInk: "#B42318",
-      note: "The contract refuses it and there is nothing to approve. The attempt is saved as a blocked receipt.",
+      note: "A real attempt would be refused and saved as a blocked receipt. There would be nothing to approve.",
     },
     approval: {
       verdict: "Needs your approval",
       cls: "badge b-warn",
-      noteHead: "What happens next",
+      noteHead: "What would happen",
       noteBg: "#FFF1D6",
       noteInk: "#8A4B00",
-      note: "The contract refuses it. Arche files a request with a one-time link. Approving adds a one-off rule for exactly this payment.",
+      note: "A real attempt would be refused, and Arche would file a request with a one-time link. Approving adds a one-off rule for exactly this payment.",
     },
   }[check.verdict];
   const dryRules = check.rules.map((rule, i) => {

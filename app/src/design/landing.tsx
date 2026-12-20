@@ -1205,8 +1205,7 @@ export default class Landing extends Component<Record<string, never>, any> {
                         <div style={{ marginTop: "20px", background: "#FFE8E6", borderRadius: "16px", padding: "16px 18px" }}>
                           <p style={{ fontSize: "13px", fontWeight: "500", color: "#B42318" }}>What happens next</p>
                           <p style={{ marginTop: "4px", fontSize: "15px", lineHeight: "22px", color: "var(--ink)" }}>
-                            Nothing can pay from an ended mandate, and there is nothing to approve. The attempt is saved as a
-                            blocked receipt so you can see it.
+                            Nothing can pay from an ended mandate, and there is nothing to approve. A real attempt is saved as a blocked receipt so you can see it.
                           </p>
                         </div>
                       </div>
