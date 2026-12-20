@@ -4,6 +4,7 @@ import {
   addWalletBackupFlow,
   createApprovalFlow,
   createMandateFlow,
+  DAY_LEDGERS,
   endMandateFlow,
   freezeFlow,
   isAddress,
@@ -38,6 +39,8 @@ export class BadRequest extends Error {}
 /** 1 hour, 6 hours, 24 hours and 7 days, in ledgers. */
 const DURATIONS = new Set([720, 4_320, 17_280, 120_960]);
 const APPROVAL_LEDGERS = 180; // About fifteen minutes.
+/** A budget that renews every day lasts 7 or 30 days. */
+const RENEWING_DURATIONS = new Set([120_960, 518_400]);
 
 const now = () => new Date().toISOString();
 
@@ -85,15 +88,17 @@ interface Terms {
   maxPayment: bigint;
   durationLedgers: number;
   recipients: string[];
+  /** Set for a budget that renews. */
+  periodLedgers?: number;
 }
 
 /** Adds a mandate to the account and records what it is for. */
 function addMandate(terms: Terms, deployment: Deployment, owner: string, authorizer?: OwnerAuthority): Action {
-  const { task, name, agent, budget, maxPayment, durationLedgers, recipients } = terms;
+  const { task, name, agent, budget, maxPayment, durationLedgers, recipients, periodLedgers } = terms;
   return {
     flow: createMandateFlow(
       deployment,
-      { name, agentPublicKey: publicKeyBytes(agent), budget, maxPayment, recipients, durationLedgers },
+      { name, agentPublicKey: publicKeyBytes(agent), budget, maxPayment, recipients, durationLedgers, periodLedgers },
       owner,
       authorizer,
     ),
@@ -108,7 +113,14 @@ function addMandate(terms: Terms, deployment: Deployment, owner: string, authori
         parentRuleId: null,
         createdTx: tx,
         createdAt: now(),
-        terms: { agent, budget: String(budget), maxPayment: String(maxPayment), recipients, validUntil },
+        terms: {
+          agent,
+          budget: String(budget),
+          maxPayment: String(maxPayment),
+          recipients,
+          validUntil,
+          ...(periodLedgers ? { periodLedgers, durationLedgers } : {}),
+        },
       });
     },
   };
@@ -127,13 +139,15 @@ function createMandate(
   const maxPayment = amount(params.maxPayment, "Most per payment");
   if (maxPayment > budget) throw new BadRequest("Most per payment cannot be more than the budget");
   const durationLedgers = Number(params.durationLedgers);
-  if (!DURATIONS.has(durationLedgers)) throw new BadRequest("Choose how long the mandate lasts");
+  const renews = params.renews === true;
+  if (!(renews ? RENEWING_DURATIONS : DURATIONS).has(durationLedgers)) throw new BadRequest("Choose how long the mandate lasts");
   const listed = Array.isArray(params.recipients) ? params.recipients : [];
   const recipients = [...new Set(listed.map((entry) => address(entry, "Recipient")))];
   if (recipients.length === 0) throw new BadRequest("Pick at least one service");
   if (recipients.length > 20) throw new BadRequest("A mandate can list at most 20 services");
 
-  return addMandate({ task, name, agent, budget, maxPayment, durationLedgers, recipients }, deployment, owner, authorizer);
+  const periodLedgers = renews ? DAY_LEDGERS : undefined;
+  return addMandate({ task, name, agent, budget, maxPayment, durationLedgers, recipients, periodLedgers }, deployment, owner, authorizer);
 }
 
 /** The owner's yes to what an assistant proposed, on exactly the terms shown. */
@@ -151,7 +165,8 @@ function approveProposal(
   if (!store().moveProposal(proposal.id, "pending", "approving")) {
     throw new BadRequest("This draft has already been decided");
   }
-  const action = addMandate({ ...proposal, name: ruleName(proposal.task) }, deployment, owner, authorizer);
+  const terms = { ...proposal, name: ruleName(proposal.task), periodLedgers: proposal.periodLedgers ?? undefined };
+  const action = addMandate(terms, deployment, owner, authorizer);
   return {
     flow: action.flow,
     abandon: () => void store().moveProposal(proposal.id, "approving", "pending"),

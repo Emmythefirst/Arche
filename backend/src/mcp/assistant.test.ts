@@ -61,3 +61,14 @@ test("nothing is paid without a mandate", async () => {
   assistant.deployment = undefined as never;
   await assert.rejects(pay(assistant, "anything", "http://127.0.0.1:4000/signal/uptime"));
 });
+
+test("an assistant may ask for a budget that renews daily, and is told the total", () => {
+  const assistant = context();
+  const result = proposeMandate(assistant, { ...draft, hours: 720, renewsDaily: true });
+  const [proposal] = assistant.store.proposals("CACCOUNT");
+  assert.deepEqual([proposal!.budget, proposal!.durationLedgers, proposal!.periodLedgers], [20_000_000n, 518_400, 17_280]);
+  assert.equal((result as { upToInTotal?: string }).upToInTotal, "$60.00");
+  // A day or less is nothing to renew.
+  assert.throws(() => proposeMandate(assistant, { ...draft, hours: 24, renewsDaily: true }), AssistantError);
+  assert.throws(() => proposeMandate(assistant, { ...draft, hours: 720 }), AssistantError);
+});

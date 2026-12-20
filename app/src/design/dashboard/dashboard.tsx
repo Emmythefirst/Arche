@@ -78,7 +78,7 @@ export interface State {
   tokenName: string;
   tokenDays: number;
   newToken: string;
-  cf: { name: string; budget: number; max: number; dur: number; agent: string; services: string[] | null };
+  cf: { name: string; budget: number; max: number; dur: number; renews: boolean; agent: string; services: string[] | null };
   dismissed: string[];
   /** The request on screen, so that deciding it does not jump to the next one. */
   focus: string | null;
@@ -106,9 +106,9 @@ export const CURRENCY = "arche.currency";
 /** These only take something away, so there is nothing to sign. */
 const UNSIGNED = new Set(["delete-account", "reject-request", "reject-proposal", "revoke-assistant", "revoke-connection", "create-access-token"]);
 const POLL_MS = 2_500;
-export const DURATIONS = { 1: 720, 6: 4_320, 24: 17_280, 168: 120_960 } as const;
+export const DURATIONS = { 1: 720, 6: 4_320, 24: 17_280, 168: 120_960, 720: 518_400 } as const;
 
-export const emptyForm = (): State["cf"] => ({ name: "", budget: 5, max: 1, dur: 24, agent: "", services: null });
+export const emptyForm = (): State["cf"] => ({ name: "", budget: 5, max: 1, dur: 24, renews: false, agent: "", services: null });
 
 export default class Dashboard extends Component<{ screen?: Screen }, State> {
   state: State = {

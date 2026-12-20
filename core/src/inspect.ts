@@ -2,6 +2,7 @@
 import { Address, StrKey, xdr } from "@stellar/stellar-sdk";
 import type { Deployment } from "./deployments.ts";
 import { Rejected, read } from "./invoke.ts";
+import { rpcServer } from "./network.ts";
 
 const RULE_NOT_FOUND = 3000;
 
@@ -10,12 +11,21 @@ export interface LiveRule {
   validUntil: number | null;
   /** Counted by the spending limit; null for a rule without one. */
   spent: bigint | null;
+  /**
+   * What still counts inside the limit's window. The contract only drops old spends when the next payment comes, so
+   * its own total (`spent`) is too high once a renewing budget has refilled.
+   */
+  recent?: bigint | null;
   /** For an approval, whether it has paid; null otherwise. */
   used: boolean | null;
 }
 
+/** The spends still counting `latest`, by the contract's own rule: a spend drops out `period` ledgers after it. */
+export const spentInWindow = (history: { amount: bigint; ledger_sequence: number }[], period: number, latest: number): bigint =>
+  history.reduce((total, entry) => (entry.ledger_sequence > latest - period ? total + entry.amount : total), 0n);
+
 /** Null when the rule no longer exists. */
-export async function readRule(deployment: Deployment, ruleId: number, reader: string): Promise<LiveRule | null> {
+export async function readRule(deployment: Deployment, ruleId: number, reader: string, latest?: number): Promise<LiveRule | null> {
   const { account, spendingLimitPolicy, oneTimePaymentPolicy } = deployment.contracts;
   const id = xdr.ScVal.scvU32(ruleId);
   const owner = new Address(account.id).toScVal();
@@ -33,11 +43,16 @@ export async function readRule(deployment: Deployment, ruleId: number, reader: s
   const [limit, approval] = (await Promise.all([
     query(spendingLimitPolicy.id, "get_spending_limit_data"),
     query(oneTimePaymentPolicy.id, "get_approval"),
-  ])) as [{ cached_total_spent: bigint } | null, { used: boolean } | null];
+  ])) as [
+    { cached_total_spent: bigint; period_ledgers: number; spending_history: { amount: bigint; ledger_sequence: number }[] } | null,
+    { used: boolean } | null,
+  ];
+  const now = latest ?? (await rpcServer.getLatestLedger()).sequence;
 
   return {
     validUntil: rule.valid_until ?? null,
     spent: limit?.cached_total_spent ?? null,
+    recent: limit ? spentInWindow(limit.spending_history, limit.period_ledgers, now) : null,
     used: approval?.used ?? null,
   };
 }

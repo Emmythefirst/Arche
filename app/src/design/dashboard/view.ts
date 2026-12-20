@@ -190,6 +190,7 @@ export function buildView(app: Dashboard) {
       agent: agentName(mandate.agent),
       spentT: money(drawn(`m${mandate.id}`)),
       budgetT: money(mandate.budget),
+      perT: mandate.upTo !== null ? " in 24 hours" : "",
       pct: percent(mandate),
       maxT: money(mandate.max),
       nMerch: plural(mandate.services.length, "service"),
@@ -247,6 +248,8 @@ export function buildView(app: Dashboard) {
       badgeCls,
       on,
       // What the pass shows: what is left, when it ends, and where it can pay.
+      budgetLabel: mandate.upTo !== null ? "Every 24h" : "Budget",
+      ofT: mandate.upTo !== null ? `${money(mandate.budget)} a day` : money(mandate.budget),
       fresh: S.flashM === mandate.id,
       maxT: money(mandate.max),
       leftT: money(Math.max(0, mandate.budget - drawn(`m${mandate.id}`))),
@@ -268,6 +271,17 @@ export function buildView(app: Dashboard) {
         spentT: money(drawn(`m${selected.id}`)),
         budgetT: money(selected.budget),
         remainT: money(Math.max(0, selected.budget - drawn(`m${selected.id}`))),
+        budgetLine:
+          selected.upTo === null
+            ? selected.status === "active"
+              ? `of ${money(selected.budget)}, ${money(drawn(`m${selected.id}`))} spent`
+              : `of a ${money(selected.budget)} budget`
+            : selected.status === "active"
+              ? `of ${money(selected.budget)} in any 24 hours, ${money(drawn(`m${selected.id}`))} used`
+              : `in all, from ${money(selected.budget)} a day`,
+        renews: selected.upTo !== null,
+        upToT: money(selected.upTo ?? 0),
+        paidT: money(selected.paid),
         pct: percent(selected),
         maxT: money(selected.max),
         endsText:
@@ -285,6 +299,10 @@ export function buildView(app: Dashboard) {
         spentT: "",
         budgetT: "",
         remainT: "",
+        budgetLine: "",
+        renews: false,
+        upToT: "",
+        paidT: "",
         pct: 0,
         maxT: "",
         endsText: "",
@@ -546,6 +564,7 @@ export function buildView(app: Dashboard) {
     maxPayment: units(dryMandate?.max ?? 0),
     budget: units(dryMandate?.budget ?? 0),
     spent: units(dryMandate?.spent ?? 0),
+    renews: (dryMandate?.upTo ?? null) !== null,
   });
   const dryDone = S.dryStep >= 5;
   const notes = {
@@ -643,7 +662,8 @@ export function buildView(app: Dashboard) {
         name: selected.name,
         budget: clamp(Math.round(selected.budget * 2) / 2, 1, 20),
         max: clamp(Math.round(selected.max * 20) / 20, 0.1, 5),
-        dur: hours,
+        dur: selected.upTo !== null ? ((selected.secondsLeft ?? 0) > 7 * 86_400 ? 720 : 168) : hours,
+        renews: selected.upTo !== null,
         agent: selected.agent,
         services: selected.services.filter((address) => listedNow.has(address)),
       },
@@ -662,11 +682,17 @@ export function buildView(app: Dashboard) {
       budget: cf.budget.toFixed(2),
       maxPayment: cfMax.toFixed(2),
       durationLedgers: DURATIONS[cf.dur as keyof typeof DURATIONS],
+      renews: cf.renews,
       recipients: chosen,
     });
   };
   const durationClass = (hours: number) => (cf.dur === hours ? "on" : "");
-  const sentence = `${agentName(cfAgent) || "The agent"} can spend up to ${dollars(cf.budget)} on this task, ${dollars(cfMax)} at a time, for ${durationText(cf.dur)}, at ${chosen.length ? chosen.map(serviceName).join(", ") : "no services yet"}. Anything else needs your approval.`;
+  const cfUpTo = dollars(cf.budget * (cf.dur / 24));
+  const cfTerms = `${dollars(cfMax)} at a time, for ${durationText(cf.dur)}`;
+  const cfWhere = `at ${chosen.length ? chosen.map(serviceName).join(", ") : "no services yet"}. Anything else needs your approval.`;
+  const sentence = cf.renews
+    ? `${agentName(cfAgent) || "The agent"} can spend up to ${dollars(cf.budget)} in any 24 hours on this task, ${cfTerms}, ${cfWhere} That is up to ${cfUpTo} in all.`
+    : `${agentName(cfAgent) || "The agent"} can spend up to ${dollars(cf.budget)} on this task, ${cfTerms}, ${cfWhere}`;
 
   // The live demo.
   const { live } = data;
@@ -944,7 +970,7 @@ export function buildView(app: Dashboard) {
       id: draft.id,
       name: draft.task,
       agent: draft.proposedBy,
-      sentence: `${draft.proposedBy} can spend up to ${dollars(draft.budget)} on this task, ${dollars(draft.max)} at a time, for ${durationText(draft.hours)}, at ${draft.services.map(serviceName).join(", ")}. Anything else needs your approval.`,
+      sentence: `${draft.proposedBy} can spend up to ${dollars(draft.budget)} ${draft.renews ? "in any 24 hours " : ""}on this task, ${dollars(draft.max)} at a time, for ${durationText(draft.hours)}, at ${draft.services.map(serviceName).join(", ")}. Anything else needs your approval.${draft.renews ? ` That is up to ${dollars(draft.budget * (draft.hours / 24))} in all.` : ""}`,
       approve: () => void app.approveProposal(draft.id),
       reject: () => void app.act("reject-proposal", { id: draft.id }, "Draft rejected. Nothing was created."),
     })),
@@ -1098,6 +1124,15 @@ export function buildView(app: Dashboard) {
       // A revoked connection cannot be given a new mandate: nothing would ever spend it.
       disabled: !!assistantOf(a.address)?.revoked,
     })),
+    cfRenews: cf.renews,
+    onceCls: cf.renews ? "" : "on",
+    renewCls: cf.renews ? "on" : "",
+    // Each kind has its own lengths, so switching moves to the nearest one the other offers.
+    setOnce: () => form({ renews: false, dur: cf.dur === 720 ? 168 : cf.dur }),
+    setRenews: () => form({ renews: true, dur: cf.dur === 720 ? 720 : 168 }),
+    cfBudgetLabel: cf.renews ? "Most in any 24 hours" : "Budget for the whole task",
+    cfPer: cf.renews ? " a day" : "",
+    cfUpTo: cf.renews ? `Up to ${cfUpTo} in all over ${durationText(cf.dur)}.` : "",
     cfBudget: cf.budget,
     cfBudgetT: dollars(cf.budget),
     setCfBudget: (event: { target: { value: string } }) => form({ budget: Number.parseFloat(event.target.value) }),
@@ -1108,10 +1143,12 @@ export function buildView(app: Dashboard) {
     d6Cls: durationClass(6),
     d24Cls: durationClass(24),
     d168Cls: durationClass(168),
+    d720Cls: durationClass(720),
     setD1: () => form({ dur: 1 }),
     setD6: () => form({ dur: 6 }),
     setD24: () => form({ dur: 24 }),
     setD168: () => form({ dur: 168 }),
+    setD720: () => form({ dur: 720 }),
     cfMerch: offered.map((service) => {
       const picked = chosen.includes(service.address);
       return {

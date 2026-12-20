@@ -140,7 +140,7 @@ export function Mandates({ v }: { v: View }) {
                   </span>
                   <span className="endl-n num">
                     <span>{m.spentT}</span>
-                    <small>of {m.budgetT}</small>
+                    <small>of {m.ofT}</small>
                   </span>
                 </button>
               ))}
@@ -174,7 +174,7 @@ function PassWindow({ v }: { v: View }) {
           <p className="pass-l">{v.sel.canAct ? "Left to spend" : "Spent"}</p>
           <p className="pw-n num">{v.sel.canAct ? v.sel.remainT : v.sel.spentT}</p>
           <p className="pass-sub num">
-            {v.sel.canAct ? `of ${v.sel.budgetT}, ${v.sel.spentT} spent` : `of a ${v.sel.budgetT} budget`}
+            {v.sel.budgetLine}
           </p>
           <div className="meter" style={{ marginTop: "12px" }}>
             <i style={{ width: `${v.sel.canAct ? 100 - v.sel.pct : v.sel.pct}%` }} />
@@ -182,6 +182,20 @@ function PassWindow({ v }: { v: View }) {
         </div>
 
         <div style={{ marginTop: "12px" }}>
+          {v.sel.renews && (
+            <>
+              <div className="kv">
+                <span>Refills</span>
+                <span>24 hours after it is spent</span>
+              </div>
+              <div className="kv">
+                <span>Paid so far</span>
+                <span className="num">
+                  {v.sel.paidT} of up to {v.sel.upToT}
+                </span>
+              </div>
+            </>
+          )}
           <div className="kv">
             <span>Each payment</span>
             <span className="num">Up to {v.sel.maxT}</span>

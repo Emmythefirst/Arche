@@ -34,3 +34,14 @@ test("an approval that has paid is used up", () => {
   assert.equal(view.status, "used");
   assert.equal(view.spent, 100n);
 });
+
+test("a renewing budget counts its window while running, and everything paid once over", () => {
+  const renewing = { ...rule, terms: { ...rule.terms!, periodLedgers: 100, durationLedgers: 1_000 } };
+  // The contract's own total is stale: the window has moved past most of it.
+  const chain = { validUntil: 500, spent: 40n, recent: 10n, used: null };
+  const running = standing(renewing, chain, 400, 90n);
+  assert.deepEqual([running.status, running.spent, running.paid], ["active", 10n, 90n]);
+  const over = standing(renewing, chain, 501, 90n);
+  assert.deepEqual([over.status, over.spent, over.paid], ["expired", 90n, 90n]);
+  assert.equal(standing(renewing, null, 600, 90n).spent, 90n);
+});

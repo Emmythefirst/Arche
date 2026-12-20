@@ -20,6 +20,7 @@ export interface WatchedMandate {
   agent: string;
   budget: bigint;
   spent: bigint;
+  renews?: boolean;
   createdAt: string;
   /** Null when it can no longer be used. */
   secondsLeft: number | null;
@@ -127,6 +128,8 @@ function forecast(mandates: WatchedMandate[], now: number): Warning[] {
   return mandates.flatMap((mandate) => {
     const elapsed = (now - Date.parse(mandate.createdAt)) / 1000;
     const left = mandate.budget - mandate.spent;
+    // A budget that refills does not run out before its deadline in the same sense.
+    if (mandate.renews) return [];
     // A first few minutes say nothing about a rate.
     if (mandate.secondsLeft === null || mandate.spent <= 0n || left <= 0n || elapsed < 15 * 60) return [];
     const secondsToEmpty = Number(left) / (Number(mandate.spent) / elapsed);

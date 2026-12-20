@@ -12,6 +12,7 @@ import {
   addTokenRule,
   confirm,
   createMandate,
+  readRule,
   invoke,
   endMandate,
   freezeFlow,
@@ -149,27 +150,32 @@ assert.ok(sameLedger, "the two payments never landed in one ledger; run again");
 evidence.sameLedger = sameLedger;
 step(`same ledger ${sameLedger.ledger}: one applied, one failed on-chain: ${sameLedger.failed}`);
 
-// Rollover needs a period shorter than the rule's life, which a mandate never has.
+// A budget that renews, as the app makes one but with a window of seconds instead of a day.
 const PERIOD = 12;
-const rollingRule = addTokenRule(account, {
-  token: deployment.usdc,
-  name: "rolling",
-  validUntil: (await rpcServer.getLatestLedger()).sequence + DAY,
-  verifier: deployment.contracts.ed25519Verifier.id,
-  signerPublicKey: agent.rawPublicKey(),
-  policies: [
-    { address: deployment.contracts.spendingLimitPolicy.id, params: spendingLimitParams(toStroops("0.5"), PERIOD) },
-  ],
-});
-const rolling = await runFlow(ownerCall(account, owner.publicKey(), rollingRule), owner);
-const rollingId = (rolling.result as { id: number }).id;
-const spent = await pay(rollingId, "0.5");
-await refused(rollingId, payment("0.5"), ERROR.overBudget);
+const renewing = await createMandate(
+  deployment,
+  {
+    name: "allowance",
+    agentPublicKey: agent.rawPublicKey(),
+    budget: toStroops("0.5"),
+    maxPayment: toStroops("0.5"),
+    recipients: [merchant],
+    durationLedgers: DAY,
+    periodLedgers: PERIOD,
+  },
+  owner,
+);
+const spent = await pay(renewing.ruleId, "0.5");
+await refused(renewing.ruleId, payment("0.5"), ERROR.overBudget);
+assert.equal((await readRule(deployment, renewing.ruleId, owner.publicKey()))!.recent, toStroops("0.5"));
 await waitFor(spent.ledger + PERIOD);
-const refilled = await pay(rollingId, "0.5");
+const window = (await readRule(deployment, renewing.ruleId, owner.publicKey()))!;
+// The contract's own total has not moved yet: it only drops old spends at the next payment.
+assert.deepEqual([window.recent, window.spent], [0n, toStroops("0.5")]);
+const refilled = await pay(renewing.ruleId, "0.5");
 evidence.rollover = { periodLedgers: PERIOD, spent: spent.hash, afterRollover: refilled.hash };
-step(`period rollover: refused inside ${PERIOD} ledgers, paid after: ${refilled.hash}`);
-await endMandate(deployment, rollingId, owner);
+step(`renewing budget: refused inside ${PERIOD} ledgers, paid again after: ${refilled.hash}`);
+await endMandate(deployment, renewing.ruleId, owner);
 
 // What the agent's key cannot do.
 await refused(0, payment("0.05"), ERROR.unvalidatedContext);

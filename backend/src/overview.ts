@@ -13,7 +13,10 @@ export type MandateStatus = "active" | "expired" | "used" | "done" | "ended";
 export interface MandateView {
   rule: RuleRecord;
   status: MandateStatus;
+  /** Against the budget: everything paid, or for a budget that renews and is running, what counts in its window. */
   spent: bigint;
+  /** For a budget that renews, everything paid over its life. */
+  paid?: bigint;
   /** Roughly, from the ledger count. Null once it can no longer be used. */
   secondsLeft: number | null;
 }
@@ -26,15 +29,23 @@ export function standing(
   paidInTotal: bigint,
   closedAs: Closing | null = null,
 ): MandateView {
-  if (!live) return { rule, status: closedAs ?? "ended", spent: paidInTotal, secondsLeft: null };
+  const renews = rule.terms?.periodLedgers !== undefined;
+  const view = (status: MandateStatus, spent: bigint, secondsLeft: number | null): MandateView => ({
+    rule,
+    status,
+    spent,
+    secondsLeft,
+    ...(renews ? { paid: paidInTotal } : {}),
+  });
+  if (!live) return view(closedAs ?? "ended", paidInTotal, null);
 
-  const spent = live.spent ?? (live.used ? BigInt(rule.terms?.budget ?? 0) : paidInTotal);
-  if (live.used) return { rule, status: "used", spent, secondsLeft: null };
-  if (live.validUntil !== null && live.validUntil < latest) {
-    return { rule, status: "expired", spent, secondsLeft: null };
-  }
-  const secondsLeft = live.validUntil === null ? null : (live.validUntil - latest) * SECONDS_PER_LEDGER;
-  return { rule, status: "active", spent, secondsLeft };
+  const counted = live.spent ?? (live.used ? BigInt(rule.terms?.budget ?? 0) : paidInTotal);
+  const expired = !live.used && live.validUntil !== null && live.validUntil < latest;
+  // A renewing budget is measured by its window while it runs, and by everything it paid once it is over.
+  const spent = !renews ? counted : live.used || expired ? paidInTotal : (live.recent ?? counted);
+  if (live.used) return view("used", spent, null);
+  if (expired) return view("expired", spent, null);
+  return view("active", spent, live.validUntil === null ? null : (live.validUntil - latest) * SECONDS_PER_LEDGER);
 }
 
 export interface Overview {
@@ -63,7 +74,7 @@ export async function readOverview(deployment: Deployment, store: Store, also: s
   let onChain = 0;
   const mandates = await Promise.all(
     rules.map(async (rule) => {
-      const live = rule.closedAs ? null : await readRule(deployment, rule.ruleId, reader);
+      const live = rule.closedAs ? null : await readRule(deployment, rule.ruleId, reader, latest);
       if (live) onChain++;
       else if (!rule.closedAs) store.close(account, rule.ruleId, "ended");
       return standing(rule, live, latest, paidUnder(rule.ruleId), rule.closedAs);

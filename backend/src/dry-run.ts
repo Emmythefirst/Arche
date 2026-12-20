@@ -17,6 +17,8 @@ export interface DryRunInput {
   amount: bigint | null;
   maxPayment: bigint;
   budget: bigint;
+  /** The budget is the most in any 24 hours, and `spent` what counts in the last 24. */
+  renews?: boolean;
   spent: bigint;
 }
 
@@ -55,8 +57,8 @@ export function dryRun(input: DryRunInput) {
     },
     {
       ok: amount !== null && input.spent + amount <= input.budget,
-      okText: `${usd(input.spent)} + ${shown} stays inside the ${usd(input.budget)} budget`,
-      badText: `${usd(input.spent)} + ${shown} would pass the ${usd(input.budget)} budget`,
+      okText: `${usd(input.spent)} + ${shown} stays inside the ${usd(input.budget)} ${input.renews ? "allowed in 24 hours" : "budget"}`,
+      badText: `${usd(input.spent)} + ${shown} would pass the ${usd(input.budget)} ${input.renews ? "allowed in 24 hours" : "budget"}`,
       hard: false,
     },
   ];

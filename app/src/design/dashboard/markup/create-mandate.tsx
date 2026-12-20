@@ -60,15 +60,31 @@ export function CreateMandate({ v }: { v: View }) {
                 <Select id="ca" label="Which agent" value={v.cfAgent} onChange={v.setCfAgent} options={v.cfAgents.map((o) => ({ value: o.id, label: o.name, disabled: o.disabled }))} />
               </div>
               <div>
+                <span className="lab">Does the budget renew?</span>
+                <div className="seg" role="group" aria-label="Budget type">
+                  <button type="button" className={v.onceCls} onClick={v.setOnce} aria-pressed={!v.cfRenews}>
+                    One budget
+                  </button>
+                  <button type="button" className={v.renewCls} onClick={v.setRenews} aria-pressed={v.cfRenews}>
+                    Renews every day
+                  </button>
+                </div>
+              </div>
+              <div>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
                   <label htmlFor="cb" className="lab" style={{ marginBottom: "0" }}>
-                    Budget for the whole task
+                    <span className="sc-interp">{v.cfBudgetLabel}</span>
                   </label>
                   <span className="num" style={{ fontWeight: "500", color: "var(--ink2)" }}>
                     <span className="sc-interp">{v.cfBudgetT}</span>
                   </span>
                 </div>
                 <input id="cb" type="range" min="1" max="20" step="0.5" value={v.cfBudget} onChange={v.setCfBudget} />
+                {v.cfRenews && (
+                  <p style={{ marginTop: "6px", fontSize: "13px", fontWeight: "500", color: "var(--ink2)" }}>
+                    <span className="sc-interp">{v.cfUpTo}</span>
+                  </p>
+                )}
               </div>
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -84,18 +100,27 @@ export function CreateMandate({ v }: { v: View }) {
               <div>
                 <span className="lab">How long does it last?</span>
                 <div className="seg" role="group" aria-label="Duration">
-                  <button type="button" className={v.d1Cls} onClick={v.setD1}>
-                    1 hour
-                  </button>
-                  <button type="button" className={v.d6Cls} onClick={v.setD6}>
-                    6 hours
-                  </button>
-                  <button type="button" className={v.d24Cls} onClick={v.setD24}>
-                    24 hours
-                  </button>
+                  {!v.cfRenews && (
+                    <>
+                      <button type="button" className={v.d1Cls} onClick={v.setD1}>
+                        1 hour
+                      </button>
+                      <button type="button" className={v.d6Cls} onClick={v.setD6}>
+                        6 hours
+                      </button>
+                      <button type="button" className={v.d24Cls} onClick={v.setD24}>
+                        24 hours
+                      </button>
+                    </>
+                  )}
                   <button type="button" className={v.d168Cls} onClick={v.setD168}>
                     7 days
                   </button>
+                  {v.cfRenews && (
+                    <button type="button" className={v.d720Cls} onClick={v.setD720}>
+                      30 days
+                    </button>
+                  )}
                 </div>
               </div>
               <div>
@@ -161,6 +186,7 @@ export function CreateMandate({ v }: { v: View }) {
                     <span className="num" style={{ fontSize: "14px", color: "var(--sub)" }}>
                       {"of "}
                       <span className="sc-interp">{v.cfBudgetT}</span>
+                      {v.cfPer}
                     </span>
                   </div>
                   <div className="meter" style={{ marginTop: "10px" }}>

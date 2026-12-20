@@ -207,7 +207,7 @@ function Pass({ row }: { row: Row }) {
         </span>
         <span className="bp-figs">
           <span>
-            <span className="pass-l">Budget</span>
+            <span className="pass-l">{row.budgetLabel}</span>
             <span className="num">{row.budgetT}</span>
           </span>
           <span>

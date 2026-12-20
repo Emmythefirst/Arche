@@ -75,7 +75,7 @@ claude mcp login arche      # or /mcp inside Claude Code
 | `list_mandates` | The assistant's running mandates and what is left |
 | `pay` | Pays a listed service inside a mandate. A refusal says why and, if you could overrule it, returns a one-time approval link |
 | `request_approval` | Asks you to allow one refused payment |
-| `propose_mandate` | Drafts a mandate. It allows nothing until you approve it under **Mandates → Drafts** |
+| `propose_mandate` | Drafts a mandate, with one budget or one that renews daily. It allows nothing until you approve it under **Mandates → Drafts** |
 | `get_receipts` | Its own payments and refusals |
 
 - Every connection has **its own key**, never the owner's, and is an agent of its own. Keys are derived from `ASSISTANT_SECRET`, the account's address and the connection, so nothing is stored, one person's assistant can never act on another's account, and Claude and ChatGPT on one account never share spending power. An account's first connection keeps the account's key (the app's own account uses `ASSISTANT_SECRET` itself), so what was set up before connections were told apart keeps working; every later one gets a fresh key. The contracts hold each to the mandates made for its key even if the MCP server misbehaves, and Freeze and pause stop it whatever its token says.
@@ -152,7 +152,7 @@ A mandate is one [context rule](https://docs.openzeppelin.com/stellar-contracts/
 
 | Limit | Enforced on-chain by | Whose code |
 |---|---|---|
-| Budget for the whole mandate | Spending limit policy | **OpenZeppelin's** library logic (`spending_limit`), in our wrapper contract |
+| Budget, for the whole mandate or in any 24 hours | Spending limit policy | **OpenZeppelin's** library logic (`spending_limit`), in our wrapper contract |
 | Maximum per payment | `tx-max-policy` | **Ours, unaudited** |
 | Allowed recipients (1 to 20) | `recipient-allowlist-policy` | **Ours, unaudited** |
 | Expiry, ending, which key may sign | Smart account context rules | **OpenZeppelin's** library (`stellar-accounts` 0.8.0), in our account and verifier contracts |
@@ -160,6 +160,12 @@ A mandate is one [context rule](https://docs.openzeppelin.com/stellar-contracts/
 | An approved payment: this recipient, this exact amount, once | `one-time-payment-policy` | **Ours, unaudited** |
 
 About "audited": OpenZeppelin published an [audit of release 0.8.0](https://github.com/OpenZeppelin/stellar-contracts/tree/main/audits). It reviewed changes between two snapshots, including the spending limit and smart account code. The spending limit file in the release is unchanged from the audited snapshot; the smart account code has later changes. Our wrappers, our three policies and the pause and freeze check have not been audited. That includes the passkey (WebAuthn) verifier: it is a thin contract of ours that hands all the checking to OpenZeppelin's WebAuthn module, and we have not had it audited.
+
+### A budget that renews
+
+A mandate's budget is normally one pot. It can instead **renew every day**, for 7 or 30 days: the budget is then the most the agent can spend **in any 24 hours**. It is the same contract with a shorter window. The window rolls rather than resetting at midnight: money comes back 24 hours after it was spent. Before approving, the owner is shown the most it can add up to ("$2 a day for 30 days" is up to $60). An assistant can propose one (`renews_daily`). There are no scheduled payments: the agent still decides what to buy and when.
+
+`pnpm check:mandates` shows a refill on testnet, with a window of seconds instead of a day.
 
 ### Stopping agents
 
@@ -232,7 +238,7 @@ Other refusals (above the max, unlisted recipient, expired, wrong key, paused, f
 - **Signing with a wallet has only been tested with a stand-in key**, both for the app's own account and as a backup owner. It has not been tried with the real Varial (Freighter) extension.
 - We run our own x402 facilitator (`backend/src/facilitator.ts`), because stock ones refuse an Arche account's payments. The stock Stellar scheme (`@x402/stellar` 2.34.0), including OpenZeppelin's hosted facilitator, accepts no contract event except the token transfer, and OpenZeppelin's spending-limit policy emits its own event on every payment. Its default fee ceiling (50,000 stroops) is also below the roughly 222,000 a payment under a policy needs. Ours ignores events from policy contracts it is told to trust (never anything that looks like a transfer) and allows a higher fee, and keeps every other check. It reaches into a private method of the library, so `@x402/stellar` is pinned exactly and the tests fail if it changes. The limitation: a third-party x402 merchant using a stock facilitator will refuse an Arche account, and our demo merchants use ours.
 - A mandate's recipients are fixed: to change them, end it and create another. Muxed (`M...`) destinations are refused.
-- Creating a mandate costs the owner about 0.3 to 0.5 testnet XLM in fees and storage rent (approvals cost less). One mandate can make at most 815 payments.
+- Creating a mandate costs the owner about 0.3 to 0.5 testnet XLM in fees and storage rent (approvals cost less). One mandate can make at most 815 payments (for one that renews, 815 in any 24 hours).
 - Ending a mandate does not remove approvals made for it. They lapse on their own.
 - The contract cannot know whether a task is finished. The owner ends the mandate.
 

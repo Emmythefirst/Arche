@@ -11,6 +11,10 @@ export interface MandateInfo {
   agent: string;
   budget: number;
   spent: number;
+  /** For a budget that renews every day, the most it can pay over its life. Null for one that does not. */
+  upTo: number | null;
+  /** Everything paid over its life. */
+  paid: number;
   max: number;
   secondsLeft: number | null;
   status: MandateStatus;
@@ -124,6 +128,7 @@ export interface ProposalInfo {
   budget: number;
   max: number;
   hours: number;
+  renews: boolean;
   services: string[];
 }
 

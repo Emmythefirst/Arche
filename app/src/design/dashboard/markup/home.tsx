@@ -258,6 +258,7 @@ export function Home({ v }: { v: View }) {
                   <span className="num" style={{ fontSize: "13px", color: "var(--sub)" }}>
                     {"of "}
                     <span className="sc-interp">{p.budgetT}</span>
+                    {p.perT}
                   </span>
                 </div>
                 <div className="meter" style={{ marginTop: "10px" }}>

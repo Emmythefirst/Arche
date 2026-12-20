@@ -16,6 +16,9 @@ export interface Terms {
   maxPayment: string;
   recipients: string[];
   validUntil: number;
+  /** Set only for a budget that renews: the window it applies to, and how long the mandate was made to last. */
+  periodLedgers?: number;
+  durationLedgers?: number;
 }
 
 export interface RuleRecord {
@@ -165,6 +168,8 @@ export interface Proposal {
   budget: bigint;
   maxPayment: bigint;
   durationLedgers: number;
+  /** Set when the assistant asks for a budget that renews. */
+  periodLedgers?: number | null;
   recipients: string[];
   status: ProposalStatus;
   createdAt: string;
@@ -199,6 +204,10 @@ export class Store {
     const signerColumns = this.#db.prepare("PRAGMA table_info(account_signers)").all() as { name: string }[];
     if (!signerColumns.some((column) => column.name === "kind")) {
       this.#db.exec("ALTER TABLE account_signers ADD COLUMN kind TEXT NOT NULL DEFAULT 'passkey'");
+    }
+    const proposalColumns = this.#db.prepare("PRAGMA table_info(proposals)").all() as { name: string }[];
+    if (!proposalColumns.some((column) => column.name === "periodLedgers")) {
+      this.#db.exec("ALTER TABLE proposals ADD COLUMN periodLedgers INTEGER");
     }
     // An account's first passkey is its owner rule 0. Accounts made before backups existed have no row for it.
     this.#db.exec(`INSERT OR IGNORE INTO account_signers (credentialId, account, publicKey, ruleId, label, createdAt)
@@ -431,7 +440,10 @@ export class Store {
 
   addProposal(proposal: Proposal): void {
     this.#db
-      .prepare("INSERT INTO proposals VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .prepare(
+        `INSERT INTO proposals (id, account, agent, proposedBy, task, budget, maxPayment, durationLedgers, recipients, status,
+         createdAt, periodLedgers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
       .run(
         proposal.id,
         proposal.account,
@@ -444,6 +456,7 @@ export class Store {
         JSON.stringify(proposal.recipients),
         proposal.status,
         proposal.createdAt,
+        proposal.periodLedgers ?? null,
       );
   }
 

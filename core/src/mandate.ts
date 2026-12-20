@@ -19,6 +19,9 @@ import { rpcServer } from "./network.ts";
 import { rentPayment } from "./rent.ts";
 import type { RuleSigner } from "./smart-account.ts";
 
+/** A day, at about five seconds a ledger: how often a renewing budget refills. */
+export const DAY_LEDGERS = 17_280;
+
 export interface MandateTerms {
   /** At most 20 bytes. */
   name: string;
@@ -28,6 +31,11 @@ export interface MandateTerms {
   /** 1 to 20 addresses. */
   recipients: string[];
   durationLedgers: number;
+  /**
+   * For a budget that renews: `budget` is then the most that can be spent inside any window this many ledgers long,
+   * not over the whole mandate. Money comes back one window after it was spent. Left out, the budget never refills.
+   */
+  periodLedgers?: number;
 }
 
 export function mandateRule(deployment: Deployment, terms: MandateTerms, currentLedger: number): Invocation {
@@ -42,7 +50,8 @@ export function mandateRule(deployment: Deployment, terms: MandateTerms, current
     policies: [
       {
         address: spendingLimitPolicy.id,
-        params: spendingLimitParams(terms.budget, terms.durationLedgers + 1),
+        // A window longer than the mandate never lets anything back: one budget for the whole of it.
+        params: spendingLimitParams(terms.budget, terms.periodLedgers ?? terms.durationLedgers + 1),
       },
       { address: txMaxPolicy.id, params: txMaxParams(terms.maxPayment) },
       { address: recipientAllowlistPolicy.id, params: allowlistParams(terms.recipients) },

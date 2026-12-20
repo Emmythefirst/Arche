@@ -70,7 +70,9 @@ function explain(
       return terms && amount !== null ? `${usd(amount)} is over the ${usd(BigInt(terms.maxPayment))} per-payment max.` : fallback;
     case 3221:
       return terms && amount !== null
-        ? `${usd(spent)} + ${usd(amount)} would pass the ${usd(BigInt(terms.budget))} budget.`
+        ? terms.periodLedgers
+          ? `${usd(spent)} + ${usd(amount)} would pass the ${usd(BigInt(terms.budget))} allowed in 24 hours.`
+          : `${usd(spent)} + ${usd(amount)} would pass the ${usd(BigInt(terms.budget))} budget.`
         : fallback;
     case 5001:
       return "All spending is paused. Nothing can pay.";
@@ -134,12 +136,14 @@ export function buildReceipts(
       : { address, name: "unrecognized", trust: "unknown" };
   }
 
-  /** What the mandate had paid before `at`. */
-  const spentBefore = (ruleId: number | null, at: string) =>
-    payments.reduce(
-      (total, payment) => (payment.ruleId === ruleId && Date.parse(payment.at) <= Date.parse(at) ? total + payment.amount : total),
-      0n,
-    );
+  /** What the mandate had paid before `at`: all of it, or for a budget that renews, in the day before. */
+  const spentBefore = (ruleId: number | null, at: string) => {
+    const from = rules.get(ruleId ?? -1)?.terms?.periodLedgers ? Date.parse(at) - 86_400_000 : -Infinity;
+    return payments.reduce((total, payment) => {
+      const when = Date.parse(payment.at);
+      return payment.ruleId === ruleId && when > from && when <= Date.parse(at) ? total + payment.amount : total;
+    }, 0n);
+  };
 
   function receipt(
     facts: Omit<Receipt, "text" | "resource" | "requestHash" | "responseHash" | "purpose" | "reason" | "code">,

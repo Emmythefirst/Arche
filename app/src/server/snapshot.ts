@@ -109,6 +109,11 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
       agent: terms?.agent ?? "",
       budget,
       spent: dollars(view.spent),
+      // A budget that renews: the most it can pay over its whole life, and what it has paid so far.
+      upTo: terms?.periodLedgers
+        ? dollars(BigInt(terms.budget) * BigInt(Math.ceil(terms.durationLedgers! / terms.periodLedgers)))
+        : null,
+      paid: dollars(view.paid ?? view.spent),
       max: dollars(BigInt(terms?.maxPayment ?? 0)),
       secondsLeft: view.secondsLeft,
       status: view.status,
@@ -161,6 +166,7 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
       task: view.rule.task ?? view.rule.name,
       agent: nameOf(view.rule.terms!.agent),
       budget: BigInt(view.rule.terms!.budget),
+      renews: view.rule.terms!.periodLedgers !== undefined,
       spent: view.spent,
       createdAt: view.rule.createdAt,
       secondsLeft: view.secondsLeft,
@@ -245,6 +251,7 @@ export async function snapshot(current: Deployment, request: Request): Promise<S
         budget: dollars(proposal.budget),
         max: dollars(proposal.maxPayment),
         hours: proposal.durationLedgers / 720,
+        renews: !!proposal.periodLedgers,
         services: proposal.recipients,
       })),
   };

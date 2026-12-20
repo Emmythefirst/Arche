@@ -23,6 +23,9 @@ import type { Store } from "../store.ts";
 const MAX_DATA = 4_000;
 const MAX_WAITING_PROPOSALS = 5;
 const HOURS = { 1: 720, 6: 4_320, 24: 17_280, 168: 120_960 } as const;
+/** A budget that renews every day only makes sense over days. */
+const RENEWING_HOURS = { 168: 120_960, 720: 518_400 } as const;
+const DAY_LEDGERS = 17_280;
 
 export interface AssistantContext {
   deployment: Deployment;
@@ -65,6 +68,7 @@ export async function listMandates(context: AssistantContext) {
       mandate: rule.ruleId,
       task: rule.task,
       budget: usd(budget),
+      ...(rule.terms!.periodLedgers ? { renews: "Every 24 hours. The budget is the most in any 24 hours; spent and left count the last 24." } : {}),
       spent: usd(spent),
       left: usd(budget > spent ? budget - spent : 0n),
       maxPerPayment: usd(BigInt(rule.terms!.maxPayment)),
@@ -200,6 +204,8 @@ export interface Draft {
   budget: string;
   maxPerPayment: string;
   hours: number;
+  /** The budget is then the most in any 24 hours, over 7 or 30 days. */
+  renewsDaily?: boolean;
   services: string[];
 }
 
@@ -222,8 +228,11 @@ export function proposeMandate(context: AssistantContext, draft: Draft) {
   const budget = amount(draft.budget, "budget");
   const maxPayment = amount(draft.maxPerPayment, "max_per_payment");
   if (maxPayment > budget) throw new AssistantError("max_per_payment cannot be more than the budget");
-  const durationLedgers = HOURS[draft.hours as keyof typeof HOURS];
-  if (!durationLedgers) throw new AssistantError("hours must be 1, 6, 24 or 168");
+  const renews = draft.renewsDaily === true;
+  const durationLedgers = renews
+    ? RENEWING_HOURS[draft.hours as keyof typeof RENEWING_HOURS]
+    : HOURS[draft.hours as keyof typeof HOURS];
+  if (!durationLedgers) throw new AssistantError(renews ? "hours must be 168 or 720 for a budget that renews daily" : "hours must be 1, 6, 24 or 168");
   const recipients = [...new Set(draft.services)].map((name) => {
     const merchant = [...registry.values()].find((entry) => entry.name.toLowerCase() === name.trim().toLowerCase());
     if (!merchant) throw new AssistantError(`"${name}" is not a listed service. Use names from list_services.`);
@@ -244,12 +253,14 @@ export function proposeMandate(context: AssistantContext, draft: Draft) {
     budget,
     maxPayment,
     durationLedgers,
+    periodLedgers: renews ? DAY_LEDGERS : null,
     recipients,
     status: "pending",
     createdAt: new Date().toISOString(),
   });
   return {
     proposed: task,
+    ...(renews ? { upToInTotal: usd(budget * BigInt(durationLedgers / DAY_LEDGERS)) } : {}),
     // The link opens the draft for the owner. It is not a way to approve it.
     reviewLink: `${context.appUrl}/app/mandates?draft=${id}`,
     next: "It does nothing yet. Give the owner this link: they approve or reject it there.",
