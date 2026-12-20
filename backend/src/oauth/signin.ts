@@ -45,15 +45,49 @@ function read(xdr: string): Transaction {
 
 const hashOf = (transaction: Transaction) => Array.from(transaction.hash()).join(",");
 
-const SESSION_SECONDS = 8 * 60 * 60;
+/** A sign-in lasts this long from the last time the app was opened. */
+const SESSION_SECONDS = 7 * 24 * 60 * 60;
+/** Its end is only moved once it is this far behind, so that opening the app does not write every time. */
+const RENEW_AFTER_SECONDS = 60 * 60;
+
+export interface SessionEntry {
+  expiresAt: number;
+  /** For a passkey or added-wallet sign-in, whose account. The app's own owner names none. */
+  account?: string;
+  /** Which passkey or wallet signed in. */
+  credential?: string;
+}
+
+/** Where sessions are kept, by the hash of their secret. The app keeps them in its database. */
+export interface SessionStore {
+  saveSession(hash: string, entry: SessionEntry): void;
+  session(hash: string): SessionEntry | undefined;
+  dropSession(hash: string): void;
+  dropExpiredSessions(now: number): void;
+}
+
+function inMemory(): SessionStore {
+  const open = new Map<string, SessionEntry>();
+  return {
+    saveSession: (hash, entry) => void open.set(hash, entry),
+    session: (hash) => open.get(hash),
+    dropSession: (hash) => void open.delete(hash),
+    dropExpiredSessions: (now) => {
+      for (const [hash, entry] of open) if (entry.expiresAt <= now) open.delete(hash);
+    },
+  };
+}
 
 /**
- * The owner signed in with their wallet. Kept in memory: a restart asks the
- * owner to sign in again. Only hashes are held, so a memory dump cannot be
- * replayed as a cookie.
+ * Who has signed in. Only hashes of the secrets are kept, so reading the store
+ * does not give anyone a cookie that works.
  */
 export class Sessions {
-  readonly #open = new Map<string, { expiresAt: number; account?: string; credential?: string }>();
+  readonly #keep: SessionStore;
+
+  constructor(keep: SessionStore = inMemory()) {
+    this.#keep = keep;
+  }
 
   /**
    * Returns the secret to give the browser. A session made by signing in with a
@@ -61,9 +95,9 @@ export class Sessions {
    * for the app's own account and names none.
    */
   open(now: number, account?: string, credential?: string): string {
-    for (const [hash, entry] of this.#open) if (entry.expiresAt <= now) this.#open.delete(hash);
+    this.#keep.dropExpiredSessions(now);
     const secret = randomBytes(32).toString("base64url");
-    this.#open.set(sha(secret), {
+    this.#keep.saveSession(sha(secret), {
       expiresAt: now + SESSION_SECONDS * 1000,
       ...(account ? { account } : {}),
       ...(credential ? { credential } : {}),
@@ -71,25 +105,37 @@ export class Sessions {
     return secret;
   }
 
+  /** The session a secret opens, while it lasts. */
+  #find(secret: string | undefined, now: number): SessionEntry | undefined {
+    const entry = secret ? this.#keep.session(sha(secret)) : undefined;
+    return entry && entry.expiresAt > now ? entry : undefined;
+  }
+
+  /** Starts the days again. True if the end moved, so the browser's cookie should be sent afresh. */
+  renew(secret: string | undefined, now: number): boolean {
+    const entry = this.#find(secret, now);
+    const expiresAt = now + SESSION_SECONDS * 1000;
+    if (!entry || expiresAt - entry.expiresAt < RENEW_AFTER_SECONDS * 1000) return false;
+    this.#keep.saveSession(sha(secret!), { ...entry, expiresAt });
+    return true;
+  }
+
   valid(secret: string | undefined, now: number): boolean {
-    const entry = secret ? this.#open.get(sha(secret)) : undefined;
-    return entry !== undefined && entry.expiresAt > now;
+    return this.#find(secret, now) !== undefined;
   }
 
   /** The passkey a session was opened with, which is the one that signs for it. */
   credential(secret: string | undefined, now: number): string | undefined {
-    const entry = secret ? this.#open.get(sha(secret)) : undefined;
-    return entry && entry.expiresAt > now ? entry.credential : undefined;
+    return this.#find(secret, now)?.credential;
   }
 
   /** The account a passkey session is for, if it is one. */
   account(secret: string | undefined, now: number): string | undefined {
-    const entry = secret ? this.#open.get(sha(secret)) : undefined;
-    return entry && entry.expiresAt > now ? entry.account : undefined;
+    return this.#find(secret, now)?.account;
   }
 
   close(secret: string | undefined): void {
-    if (secret) this.#open.delete(sha(secret));
+    if (secret) this.#keep.dropSession(sha(secret));
   }
 }
 

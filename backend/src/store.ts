@@ -5,6 +5,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import type { SessionEntry } from "./oauth/signin.ts";
 import { fromRoot } from "@arche/core";
 
 export type Closing = "done" | "ended";
@@ -86,6 +87,8 @@ const SCHEMA = `
     ruleId INTEGER NOT NULL, label TEXT NOT NULL, createdAt TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'passkey');
   CREATE TABLE IF NOT EXISTS withdrawals (
     txHash TEXT PRIMARY KEY, account TEXT NOT NULL, recipient TEXT NOT NULL, amount TEXT NOT NULL, at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS sessions (
+    hash TEXT PRIMARY KEY, account TEXT, credential TEXT, expiresAt INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS gifts (
     id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, amount TEXT NOT NULL, at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS proposals (
@@ -407,7 +410,7 @@ export class Store {
    */
   deleteAccount(account: string): number {
     let removed = 0;
-    for (const table of ["rules", "attempts", "payments", "cursors", "accounts", "account_signers", "withdrawals", "proposals", "requests"]) {
+    for (const table of ["rules", "attempts", "payments", "cursors", "accounts", "account_signers", "withdrawals", "proposals", "requests", "sessions"]) {
       // `accounts` names its key `id`; every other table has an `account` column.
       const column = table === "accounts" ? "id" : "account";
       removed += Number(this.#db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).run(account).changes);
@@ -430,8 +433,36 @@ export class Store {
     return this.#all("SELECT * FROM account_signers WHERE account = ? ORDER BY createdAt, ruleId", account) as unknown as SignerRecord[];
   }
 
+  /** Takes an owner off the books, and signs out wherever it was signed in. */
   removeSigner(credentialId: string): void {
     this.#db.prepare("DELETE FROM account_signers WHERE credentialId = ?").run(credentialId);
+    this.#db.prepare("DELETE FROM sessions WHERE credential = ?").run(credentialId);
+  }
+
+  saveSession(hash: string, entry: SessionEntry): void {
+    this.#db
+      .prepare("INSERT OR REPLACE INTO sessions (hash, account, credential, expiresAt) VALUES (?, ?, ?, ?)")
+      .run(hash, entry.account ?? null, entry.credential ?? null, entry.expiresAt);
+  }
+
+  session(hash: string): SessionEntry | undefined {
+    const row = this.#db.prepare("SELECT account, credential, expiresAt FROM sessions WHERE hash = ?").get(hash) as
+      | { account: string | null; credential: string | null; expiresAt: number }
+      | undefined;
+    if (!row) return undefined;
+    return {
+      expiresAt: row.expiresAt,
+      ...(row.account ? { account: row.account } : {}),
+      ...(row.credential ? { credential: row.credential } : {}),
+    };
+  }
+
+  dropSession(hash: string): void {
+    this.#db.prepare("DELETE FROM sessions WHERE hash = ?").run(hash);
+  }
+
+  dropExpiredSessions(now: number): void {
+    this.#db.prepare("DELETE FROM sessions WHERE expiresAt <= ?").run(now);
   }
 
   accountCount(): number {

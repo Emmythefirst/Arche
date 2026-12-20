@@ -9,7 +9,7 @@ import { createAccountWithPasskey, makeBackupPasskey, signInWithPasskey } from "
 import { connectWallet, forgetWallet, ownerAction, signOut, walletAddress, walletRemembered } from "@/lib/wallet";
 import type { Reply } from "@/lib/wallet";
 import type { Snapshot } from "@/lib/snapshot";
-import { markMember } from "@/lib/member";
+import { forgetMember, markMember } from "@/lib/member";
 import { Loading, Welcome } from "../welcome/welcome";
 import { Shell } from "./markup/shell";
 import { SCREEN_PATHS, screenAt } from "./screens";
@@ -267,13 +267,39 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
 
   async refresh() {
     try {
+      const asked = this.visit;
       const response = await fetch("/api/state", { cache: "no-store" });
+      // An answer to a question asked before a sign-in or sign-out is about someone else: it is dropped.
+      if (asked !== this.visit) return;
+      // Signed in a moment ago and not now: show the way back in, not old numbers that can no longer be acted on.
+      if (response.status === 401 && this.state.data && !this.leaving) return this.sessionEnded();
       const body = (await response.json()) as Snapshot & { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load your account");
       if (this.alive) this.accept(body);
     } catch (error) {
       if (this.alive) this.setState({ error: (error as Error).message });
     }
+  }
+
+  /** Set while the person is signing out or deleting their account themselves, which needs no explaining. */
+  private leaving = false;
+  /** Goes up whenever who is signed in changes. */
+  private visit = 0;
+
+  private sessionEnded() {
+    const passkeys = !!this.state.data?.passkeys;
+    if (!this.alive) return;
+    this.setState({
+      data: null,
+      me: { passkeys, accountKind: "app", signedIn: false, demo: false },
+      wallet: null,
+      resuming: false,
+      error: "",
+      passOpen: false,
+      create: false,
+      cmd: false,
+      signerProblem: "You have been signed out. Sign in again to carry on.",
+    });
   }
 
   /** Takes a new snapshot, pointing out what happened since the last one. */
@@ -369,7 +395,8 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
 
   disconnect = () => {
     forgetWallet();
-    void signOut();
+    this.leaving = true;
+    void signOut().finally(() => (this.leaving = false));
     this.setState({ wallet: null, signerProblem: "" });
   };
 
@@ -389,6 +416,7 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
     try {
       const result = how === "create" ? await createAccountWithPasskey() : await signInWithPasskey();
       // Another account's screens must not linger while this one loads.
+      this.visit++;
       this.setState({ data: null, me: null });
       await this.refresh();
       const funded = "funded" in result && result.funded;
@@ -475,13 +503,23 @@ export default class Dashboard extends Component<{ screen?: Screen }, State> {
 
   /** Deletes the account from Arche (the server checks it is empty), then signs the person out. */
   async deleteMyAccount(confirm: string) {
+    this.leaving = true;
     const reply = await this.act("delete-account", { confirm }, "Your account was deleted from Arche.");
-    if (reply) await this.signOutPasskey();
+    if (!reply) {
+      this.leaving = false;
+      return;
+    }
+    // Nothing to come back to: the next visit is a newcomer's.
+    forgetMember();
+    await this.signOutPasskey();
   }
 
   async signOutPasskey() {
+    this.leaving = true;
     await signOut();
-    this.setState({ data: null, me: null, tab: "active", sel: null, screen: "overview" });
+    this.visit++;
+    this.setState({ data: null, me: null, tab: "active", sel: null, screen: "overview", signerProblem: "" });
+    this.leaving = false;
     void this.loadMe();
     await this.refresh();
   }

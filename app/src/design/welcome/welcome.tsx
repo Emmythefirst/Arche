@@ -6,6 +6,7 @@
  * words. Nothing in the app is open without an account: a passkey is the way in,
  * and a Stellar wallet is there for those who prefer one.
  */
+import { isMember } from "@/lib/member";
 import { passkeysSupported } from "@/lib/passkey";
 
 export interface WelcomeProps {
@@ -109,12 +110,19 @@ export function Welcome({ passkeys, busy, problem, create, signIn, wallet }: Wel
         <div style={{ marginTop: "36px", display: "flex", flexDirection: "column", gap: "10px" }}>
           {supported ? (
             <>
-              <button type="button" className="btn btn-p" style={{ height: "52px", fontSize: "16px", borderRadius: "14px" }} disabled={busy} onClick={create}>
-                Create your account
-              </button>
-              <button type="button" className="btn btn-s" style={{ height: "52px", fontSize: "16px", borderRadius: "14px" }} disabled={busy} onClick={signIn}>
-                I already have one: sign in
-              </button>
+              {/* Someone who has been here is offered their way back first, so they do not make a second account. */}
+              {(isMember() ? (["signin", "create"] as const) : (["create", "signin"] as const)).map((how, index) => (
+                <button
+                  key={how}
+                  type="button"
+                  className={index === 0 ? "btn btn-p" : "btn btn-s"}
+                  style={{ height: "52px", fontSize: "16px", borderRadius: "14px" }}
+                  disabled={busy}
+                  onClick={how === "create" ? create : signIn}
+                >
+                  {how === "create" ? (index === 0 ? "Create your account" : "Create a new account") : index === 0 ? "Sign in with your passkey" : "I already have one: sign in"}
+                </button>
+              ))}
             </>
           ) : (
             <p style={{ fontSize: "15px", lineHeight: "22px", color: "#8A4B00", background: "#FFF1D6", borderRadius: "12px", padding: "12px 14px" }}>

@@ -328,6 +328,7 @@ export default function Docs({ address, deployment }: { address: string; deploym
               <strong>Add a backup.</strong> Go to Settings, then Passkeys and backup. A second passkey on another device can do everything the first can. If you lose every passkey, the account cannot be recovered.
             </p>
             <ul>
+              <li>You stay signed in for 7 days from the last time you opened the app. Moving money always needs your passkey again. Removing a passkey signs it out wherever it was signed in.</li>
               <li>
                 A passkey works only on the website it was made on, which for this account is <code>{address}</code>.
               </li>

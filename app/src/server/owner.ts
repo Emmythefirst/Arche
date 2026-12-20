@@ -20,14 +20,21 @@ import { publicUrl } from "./oauth";
 export const SESSION_COOKIE = "arche_session";
 
 const shared = globalThis as unknown as { archeSessions?: Sessions };
-export const sessions = (): Sessions => (shared.archeSessions ??= new Sessions());
+/** Kept in the database, so that an update or a restart does not sign anyone out. */
+export const sessions = (): Sessions => (shared.archeSessions ??= new Sessions(store()));
 
 /** True if the request was addressed to this machine itself. */
 export const isLocal = (request: Request): boolean => isLocalHost(request.headers.get("host"));
 
 export const sessionSecret = (request: Request): string | undefined => cookieValue(request.headers.get("cookie"), SESSION_COOKIE);
 
-export const hasSession = (request: Request): boolean => sessions().valid(sessionSecret(request), Date.now());
+export const hasSession = (request: Request): boolean => {
+  const secret = sessionSecret(request);
+  if (!sessions().valid(secret, Date.now())) return false;
+  // A session for an account that has been deleted is no session: it must not fall through to the app's own account.
+  const account = sessions().account(secret, Date.now());
+  return !account || store().account(account) !== undefined;
+};
 
 /** Demo mode, for a request that came to this machine. */
 export const demoAllowed = (current: Deployment, request: Request): boolean =>

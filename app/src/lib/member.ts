@@ -17,3 +17,12 @@ export const isMember = (): boolean => {
     return false;
   }
 };
+
+/** After an account is deleted, this browser is a newcomer's again. */
+export const forgetMember = (): void => {
+  try {
+    localStorage.removeItem(MEMBER);
+  } catch {
+    // Storage is blocked: there was nothing to forget.
+  }
+};
