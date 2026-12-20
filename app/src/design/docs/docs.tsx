@@ -208,7 +208,7 @@ export default function Docs({ address, deployment }: { address: string; deploym
               <li>Open Settings, Apps &amp; Connectors, Advanced settings, turn on Developer mode, then press Create.</li>
               <li>Paste the address, choose OAuth, and allow it on the page that opens.</li>
             </ol>
-            <p>ChatGPT has connected to Arche, but we have not yet checked a payment from it.</p>
+            <p>In each chat, press <strong>+</strong> and choose Arche, so its tools are switched on there. ChatGPT has proposed a mandate and paid inside it once approved.</p>
             <h3>Other apps, bots and scripts</h3>
             <p>
               Apps that read a config file take <code>{`{"mcpServers": {"arche": {"url": "${mcp}"}}}`}</code>. A bot that cannot sign in can use an access token: under <strong>Connect an app</strong>, choose <strong>Other app</strong> and create one. It is shown once, lasts up
@@ -411,7 +411,7 @@ export default function Docs({ address, deployment }: { address: string; deploym
               <li>Atlas, the demo agent, is a script, not an AI.</li>
               <li>The list of recognized services is kept by us.</li>
               <li>We run our own x402 facilitator. A seller that uses a standard one will refuse an Arche account&rsquo;s payments today.</li>
-              <li>The assistant connection has been tried with Claude, in the chat app and in Claude Code.</li>
+              <li>The assistant connection has been tried with Claude, in the chat app and in Claude Code, and with ChatGPT.</li>
             </ul>
           </section>
 
@@ -458,6 +458,10 @@ export default function Docs({ address, deployment }: { address: string; deploym
               <details>
                 <summary>My assistant does not offer a daily allowance</summary>
                 <p>It is still using the tool list from when you connected. Disconnect the Arche connector in your assistant and add it again.</p>
+              </details>
+              <details>
+                <summary>ChatGPT says it cannot see Arche&rsquo;s tools</summary>
+                <p>ChatGPT switches a connector on per chat. Start a new chat, press + and choose Arche. If the tools are still missing, open the connector in ChatGPT&rsquo;s settings, press Refresh, and start another new chat.</p>
               </details>
               <details>
                 <summary>My assistant says it has no mandate</summary>
