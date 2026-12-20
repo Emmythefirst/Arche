@@ -22,7 +22,7 @@ import { sponsorKey } from "./accounts";
 import { demoAgent, isOwnAccount, store } from "./context";
 import { mcpResource } from "@arche/backend/mcp/http";
 import { issueAccessToken } from "@arche/backend/oauth/server";
-import { oauthStore, publicUrl } from "./oauth";
+import { connectionMembers, oauthStore, publicUrl } from "./oauth";
 import { ourUrl } from "./shops";
 
 /** An owner action: the transactions to sign, and what happens around them. */
@@ -350,7 +350,8 @@ export function unsignedAction(
         const grant = oauthStore().grant(String(params.id));
         // Only a connection to this account is this owner's to end.
         if (!grant || grant.account !== deployment.contracts.account.id) throw new BadRequest("Unknown connection");
-        oauthStore().revokeGrant(grant.id, now());
+        // An app is one agent: ending it ends every connection it has made.
+        for (const member of connectionMembers(deployment.contracts.account.id, grant.id)) oauthStore().revokeGrant(member, now());
       };
     case "revoke-assistant":
       return () => {

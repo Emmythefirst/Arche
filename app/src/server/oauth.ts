@@ -1,7 +1,7 @@
 import "server-only";
 import { fromRoot, keyFromEnv } from "@arche/core";
 import { assistantKeyFor, connectionKeyFor } from "@arche/backend/assistant-key";
-import { nameConnections } from "@arche/backend/connections";
+import { groupByApp, nameConnections } from "@arche/backend/connections";
 import { AuthError } from "@arche/backend/oauth/server";
 import { publicUrlFrom } from "@arche/backend/owner-auth";
 import { SignIn } from "@arche/backend/oauth/signin";
@@ -45,47 +45,67 @@ export function assistantKey(account: string) {
   return master && own ? assistantKeyFor(master, own, account) : undefined;
 }
 
-/** The key one connection to `account` spends with: see `connectionKeyFor`. */
+/** The apps connected to an account, each with its connections. `also` is one that is just finishing. */
+function appsOf(account: string, also?: string) {
+  const finished = new Set(oauthStore().finished(account));
+  if (also) finished.add(also);
+  const grants = oauthStore()
+    .grants(account)
+    .filter((grant) => finished.has(grant.id));
+  return groupByApp(grants, (clientId) => oauthStore().client(clientId)?.redirectUris ?? []);
+}
+
+/**
+ * The key one connection to `account` spends with. An app has one agent on an account: every connection it makes
+ * uses the key of its oldest, so connecting again keeps its mandates. See `connectionKeyFor`.
+ */
 export function connectionKey(account: string, grantId: string) {
   const master = masterKey();
   const own = deployment()?.contracts.account.id;
   if (!master || !own) return undefined;
-  return connectionKeyFor(master, own, account, grantId, oauthStore().firstGrantId(account) ?? grantId);
+  const anchor = appsOf(account, grantId).find((group) => group.members.some((member) => member.id === grantId))?.first.id ?? grantId;
+  return connectionKeyFor(master, own, account, anchor, oauthStore().firstGrantId(account) ?? anchor);
 }
 
-/** One way an assistant is connected to an account, and the agent it makes. */
+/** Every connection the same app has made to the account: ending one ends them all. */
+export function connectionMembers(account: string, grantId: string): string[] {
+  return appsOf(account, grantId).find((group) => group.members.some((member) => member.id === grantId))?.members.map((member) => member.id) ?? [grantId];
+}
+
+/** One app connected to an account, and the agent it makes. */
 export interface Connection {
+  /** The app's first connection: revoking it revokes them all. */
   id: string;
   address: string;
   name: string;
   kind: "signed-in" | "token";
   connectedAt: string;
   lastUsedAt: string | null;
+  /** Only when every connection the app has made is revoked. */
   revoked: boolean;
 }
 
-/** Every connection to an account, newest first, each with its own agent address and name. */
+/** Every app connected to an account, newest first, each with its own agent address and name. */
 export function connectionsOf(account: string): Connection[] {
-  const finished = oauthStore().finished(account);
-  const grants = oauthStore()
-    .grants(account)
-    .filter((grant) => finished.has(grant.id));
-  const names = nameConnections(grants);
-  return grants.flatMap((grant) => {
-    const key = connectionKey(account, grant.id);
-    if (!key) return [];
-    return [
-      {
-        id: grant.id,
+  const apps = appsOf(account);
+  const names = nameConnections(apps.map((group) => group.first));
+  return apps
+    .map((group): Connection | undefined => {
+      const key = connectionKey(account, group.first.id);
+      if (!key) return undefined;
+      const used = group.members.flatMap((member) => (member.lastUsedAt ? [member.lastUsedAt] : [])).sort();
+      return {
+        id: group.first.id,
         address: key.publicKey(),
-        name: names.get(grant.id) ?? grant.clientName,
-        kind: grant.clientId === "access-token" ? ("token" as const) : ("signed-in" as const),
-        connectedAt: grant.createdAt,
-        lastUsedAt: grant.lastUsedAt,
-        revoked: grant.revokedAt !== null,
-      },
-    ];
-  });
+        name: names.get(group.first.id) ?? group.first.clientName,
+        kind: group.first.clientId === "access-token" ? "token" : "signed-in",
+        connectedAt: group.first.createdAt,
+        lastUsedAt: used.at(-1) ?? null,
+        revoked: group.members.every((member) => member.revokedAt !== null),
+      };
+    })
+    .filter((connection): connection is Connection => connection !== undefined)
+    .reverse();
 }
 
 const known = new Map<string, { at: number; names: Map<string, string> }>();

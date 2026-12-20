@@ -182,13 +182,16 @@ export default function Docs({ address, deployment }: { address: string; deploym
           <section id="assistants">
             <h2>Connect an assistant</h2>
             <p>
-              Your assistant connects to Arche through MCP. Every connection gets a key of its own, never yours, and can spend only inside mandates made for it. Your address for connecting is:
+              Your assistant connects to Arche through MCP. Each app is one agent on your account, with a key of its own that is never yours, and it can spend only inside mandates made for it. Your address for connecting is:
             </p>
             <pre>
               <code>{mcp}</code>
             </pre>
             <p>
               The same steps, with copy buttons, are in the app under the sparkle button, then <strong>Connect an app</strong>.
+            </p>
+            <p className="note">
+              <strong>Connecting the same app again keeps its agent and its mandates.</strong> You can add Arche to Claude a second time, for instance to refresh it, and nothing is lost. Arche tells apps apart by the website they sign in through, not by the name they give themselves, so another app cannot pass as your Claude. For two separate agents from one app, create an access token for each under <strong>Other app</strong> and name them.
             </p>
             <h3>Claude, in the chat app</h3>
             <ol>
@@ -458,7 +461,11 @@ export default function Docs({ address, deployment }: { address: string; deploym
               </details>
               <details>
                 <summary>My assistant says it has no mandate</summary>
-                <p>Each connection is its own agent. Create a mandate and choose that assistant as the agent, or approve the draft it proposed.</p>
+                <p>Each app is its own agent. Create a mandate and choose that assistant as the agent, or approve the draft it proposed.</p>
+              </details>
+              <details>
+                <summary>I see &ldquo;Claude #2&rdquo; or another number</summary>
+                <p>Two different apps are both calling themselves Claude. Your own Claude is the one you connected first. If you do not recognize the other, press Revoke on its tab.</p>
               </details>
               <details>
                 <summary>The approval link no longer works</summary>
