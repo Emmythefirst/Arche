@@ -2,6 +2,7 @@
 import { Fragment } from "react";
 import type { View } from "../view";
 import { Select } from "./select";
+import { AgentLogo } from "./agent-logo";
 
 export function Agents({ v }: { v: View }) {
   return (
@@ -224,7 +225,7 @@ export function Agents({ v }: { v: View }) {
                       color: "var(--ink2)",
                     }}
                   >
-                    <span className="sc-interp">{v.ag.name}</span>
+                    <AgentLogo name={v.ag.name} size={30} />
                   </h2>
                   <p style={{ fontSize: "14px", color: "var(--sub)" }}>
                     <span className="sc-interp">{v.ag.role}</span>

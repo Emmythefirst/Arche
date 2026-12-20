@@ -1,6 +1,7 @@
 // Home: the balance, what is running, and what just happened. A centred column, as one account's front page.
 import { Fragment } from "react";
 import type { View } from "../view";
+import { AgentLogo } from "./agent-logo";
 
 export function Home({ v }: { v: View }) {
   return (
@@ -239,7 +240,7 @@ export function Home({ v }: { v: View }) {
                   <span className="sc-interp">{p.name}</span>
                 </p>
                 <p style={{ fontSize: "13px", color: "var(--sub)" }}>
-                  <span className="sc-interp">{p.agent}</span>
+                  <AgentLogo name={p.agent} size={18} />
                 </p>
                 <div style={{ marginTop: "16px", display: "flex", alignItems: "baseline", gap: "6px" }}>
                   <span
