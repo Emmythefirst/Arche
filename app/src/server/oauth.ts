@@ -1,5 +1,6 @@
 import "server-only";
-import { fromRoot, keyFromEnv } from "@arche/core";
+import { dataDir, keyFromEnv } from "@arche/core";
+import { join } from "node:path";
 import { assistantKeyFor, connectionKeyFor } from "@arche/backend/assistant-key";
 import { groupByApp, nameConnections } from "@arche/backend/connections";
 import { AuthError } from "@arche/backend/oauth/server";
@@ -16,7 +17,7 @@ const shared = globalThis as unknown as { archeOAuth?: OAuthStore; archeSignIn?:
 export function oauthStore(): OAuthStore {
   if (!shared.archeOAuth) {
     store(); // Opens the database, creating its folder.
-    shared.archeOAuth = new OAuthStore(fromRoot("data", "arche.db"));
+    shared.archeOAuth = new OAuthStore(join(dataDir(), "arche.db"));
     // Connections made before accounts were separate were for the app's own.
     const own = deployment()?.contracts.account.id;
     if (own) shared.archeOAuth.adoptUnowned(own);

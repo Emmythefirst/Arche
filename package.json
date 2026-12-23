@@ -24,10 +24,14 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p app/tsconfig.json",
     "app": "pnpm --filter @arche/app dev",
     "app:build": "pnpm --filter @arche/app build",
-    "app:serve": "pnpm --filter @arche/app start:public"
+    "app:serve": "pnpm --filter @arche/app start:public",
+    "e2e": "node e2e/run.mjs",
+    "e2e:install": "playwright-core install chromium-headless-shell"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "jsqr": "^1.4.0",
+    "playwright-core": "~1.66.0",
     "typescript": "~5.9.3"
   },
   "dependencies": {

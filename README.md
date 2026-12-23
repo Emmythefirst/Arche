@@ -29,6 +29,7 @@ pnpm check:approvals  # checks that an approval pays exactly once
 pnpm check:passkey    # checks that passkeys can own an account on testnet, including a backup passkey
 pnpm test && pnpm typecheck
 (cd contracts && cargo test)
+pnpm app:build && pnpm e2e:install && pnpm e2e   # browser tests of the app on testnet, with a virtual passkey device (see e2e/README.md)
 ```
 
 `setup:testnet` uses public testnet services only (Friendbot and the testnet exchange). Testnet funds have no value. `deploy:testnet` rewrites `deployments/testnet.json` with your own IDs. The public testnet servers sometimes drop a request; if a script stops on a network error, run it again.
@@ -253,6 +254,7 @@ Other refusals (above the max, unlisted recipient, expired, wrong key, paused, f
 | `agent/` | The demo agent's task and the test services |
 | `deployments/` | Testnet contract IDs and transaction hashes |
 | `scripts/` | Setup, deploy, demo and on-chain checks |
+| `e2e/` | Browser tests: real Chromium, a virtual passkey, the built app on testnet ([how to run](e2e/README.md)) |
 | `docs/` | Screenshots and the log of a Claude Code run |
 
 ## License

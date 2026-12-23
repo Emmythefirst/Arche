@@ -14,3 +14,4 @@ node_modules
 contracts/target
 **/test_snapshots
 docs
+e2e

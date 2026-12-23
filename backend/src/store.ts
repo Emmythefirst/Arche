@@ -4,9 +4,10 @@
  * Amounts are stored as text because they are 128-bit on-chain.
  */
 import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { SessionEntry } from "./oauth/signin.ts";
-import { fromRoot } from "@arche/core";
+import { dataDir } from "@arche/core";
 
 export type Closing = "done" | "ended";
 
@@ -190,8 +191,8 @@ const toRequest = (row: Row) => ({ ...row, amount: BigInt(row.amount as string) 
 
 /** The database the scripts share. Ignored by git. */
 export function openStore(): Store {
-  mkdirSync(fromRoot("data"), { recursive: true });
-  return new Store(fromRoot("data", "arche.db"));
+  mkdirSync(dataDir(), { recursive: true });
+  return new Store(join(dataDir(), "arche.db"));
 }
 const amountOf = (value: unknown) => (value === null ? null : BigInt(value as string));
 
