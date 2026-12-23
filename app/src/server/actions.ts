@@ -409,6 +409,10 @@ export function prepareAction(
       const ruleId = Number(params.ruleId);
       // Rule 0 is the owner's own; ending it would lock the account.
       if (!Number.isInteger(ruleId) || ruleId <= 0) throw new BadRequest("Unknown mandate");
+      // A passkey or wallet that owns the account holds a rule too: those go through remove-signer, which keeps one.
+      if (store().signersOf(deployment.contracts.account.id).some((signer) => signer.ruleId === ruleId)) {
+        throw new BadRequest("That is an owner, not a mandate");
+      }
       // Done and ended early are the same on-chain: the rule is removed.
       const as = params.as === "done" ? "done" : "ended";
       return {

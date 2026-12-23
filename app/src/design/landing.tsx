@@ -1,6 +1,6 @@
 // @ts-nocheck
-// Ported from the Arche design (Main.dc.html): markup, styles and interaction code
-// are the design's own. It runs on the design's sample data until wired to the backend.
+// Ported from the Arche design (Main.dc.html): markup, styles and interaction code are the
+// design's own. Its examples are illustrations, not live data. Generated, so it is not type-checked.
 "use client";
 import React, { Component, Fragment } from "react";
 import { AppLink } from "./landing-cta";

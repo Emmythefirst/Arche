@@ -5,14 +5,13 @@ import { PasskeyError, verifyAssertion, verifyRegistration } from "@arche/backen
 import { deployment, store } from "@/server/context";
 import { challenges, createAccount, mayCreateAccount, origins, passkeysAvailable, rpId } from "@/server/accounts";
 import { refuseForeignRequest } from "@/server/guard";
+import { clientAddress } from "@/server/client-address";
 import { bytes, challengeOf } from "@/server/passkey-input";
 import { passkeyAccount, sessionCookie, sessions } from "@/server/owner";
 
 export const dynamic = "force-dynamic";
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status });
-/** Who is asking, as far as limits go: the address behind any proxy, or this machine. */
-const who = (request: Request) => request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
 
 const signedIn = (account: string, credential: string, extra: Record<string, unknown> = {}) =>
   Response.json({ account, ...extra }, { headers: { "set-cookie": sessionCookie(sessions().open(Date.now(), account, credential), SESSION_MAX_AGE) } });
@@ -64,7 +63,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ste
       const existing = store().accountByCredential(credentialId);
       if (existing) return signedIn(existing.id, credentialId, { existing: true });
       // Creating an account costs the sponsor money, so only so many an hour.
-      if (!mayCreateAccount(who(request))) return fail("Too many new accounts from here. Try again in an hour.", 429);
+      if (!mayCreateAccount(clientAddress(request))) return fail("Too many new accounts from here. Try again in an hour.", 429);
 
       const created = await createAccount(current, input.credentialId, publicKey);
       store().addAccount({

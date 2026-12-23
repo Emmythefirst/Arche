@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import Dashboard from "@/design/dashboard/dashboard";
 import { SCREEN_PATHS, screenAt } from "@/design/dashboard/screens";
 
-export const metadata: Metadata = { title: "Arche app" };
+export const metadata: Metadata = { title: "App" };
 // Only the screens that exist; anything else is a 404.
 export const dynamicParams = false;
 

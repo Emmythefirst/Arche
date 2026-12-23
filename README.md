@@ -97,8 +97,6 @@ Under **Agents → Connect an app**, **Add Arche to an assistant** has a choice 
 - **Bots and scripts** cannot sign in, so on the Agents screen choose **Other app** and **Create access token**. It is shown once, expires (up to 90 days), spends only inside the assistant's mandates, and **Revoke** ends it. Send it as `Authorization: Bearer <token>`.
 - **Grok** has not been tried: its custom connectors appear to support this sign-in, but we have not connected it.
 
-Anyone who can reach a public address can still **read** the account's state (balances, receipts, mandates). It is a testnet account; do not host one you would not show.
-
 ### Hosting the app
 
 ```sh

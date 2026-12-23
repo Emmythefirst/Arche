@@ -11,6 +11,9 @@ const config: NextConfig = {
       headers: [
         { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         { key: "X-Frame-Options", value: "DENY" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        // Pages that carry a secret in their address (approval links) set their own, stricter, policy.
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       ],
     },
   ],

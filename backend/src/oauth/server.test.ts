@@ -125,6 +125,21 @@ test("registration only accepts redirects that cannot leak the code", () => {
   assert.throws(() => registerClient(store, {}, NOW), refused("invalid_redirect_uri"));
 });
 
+test("a full client table is cleared of clients that were never let in, and of nothing else", () => {
+  const store = new OAuthStore(":memory:");
+  const register = (at: number) => registerClient(store, { redirect_uris: [REDIRECT] }, at);
+  const used = register(NOW);
+  grant(store, readAuthorization(store, ask(used.client_id), RESOURCE).request, ACCOUNT, NOW);
+  for (let i = 0; i < 199; i++) register(NOW);
+
+  // Full, and everything unused is too recent to forget: refused.
+  assert.throws(() => register(NOW + 10 * MINUTE), refused("invalid_client_metadata"));
+  // An hour on, the unused ones go, and the client that was let in stays.
+  assert.ok(register(NOW + 61 * MINUTE).client_id);
+  assert.equal(store.clientCount(), 2);
+  assert.ok(store.client(used.client_id));
+});
+
 test("an authorization request is matched against the registration", () => {
   const { store, clientId } = setup();
   const anotherPort = ask(clientId, { redirect_uri: "http://localhost:61000/callback" });

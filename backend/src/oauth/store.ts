@@ -88,6 +88,17 @@ export class OAuthStore {
     return (this.#db.prepare("SELECT COUNT(*) AS n FROM oauth_clients").get() as { n: number }).n;
   }
 
+  /**
+   * Forgets clients that registered before `before` and never got a connection. Registration needs no
+   * sign-in, so without this a stray script, or many reconnects, would fill the table for good.
+   */
+  pruneClients(before: string): number {
+    const result = this.#db
+      .prepare("DELETE FROM oauth_clients WHERE createdAt < ? AND id NOT IN (SELECT clientId FROM oauth_grants)")
+      .run(before);
+    return Number(result.changes);
+  }
+
   addGrant(grant: Grant): void {
     this.#db
       .prepare("INSERT INTO oauth_grants (id, clientId, clientName, createdAt, lastUsedAt, revokedAt, account) VALUES (?, ?, ?, ?, ?, ?, ?)")

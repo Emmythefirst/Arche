@@ -29,7 +29,7 @@ export const passkeysAvailable = (current: Deployment | undefined): boolean =>
 export const rpId = (): string => process.env.ARCHE_RP_ID?.trim() || new URL(publicUrl()).hostname;
 export const origins = (): string[] => [new URL(publicUrl()).origin];
 
-const shared = globalThis as unknown as { archePasskey?: { challenges: Challenges; signups: RateLimit; faucet: RateLimit } };
+const shared = globalThis as unknown as { archePasskey?: { challenges: Challenges; signups: RateLimit; faucet: RateLimit; clients: RateLimit } };
 const state = () =>
   (shared.archePasskey ??= {
     challenges: new Challenges(),
@@ -37,9 +37,12 @@ const state = () =>
     signups: new RateLimit(3, 100, 3_600_000),
     // More test money: once a day for each account, and 200 a day from everywhere.
     faucet: new RateLimit(1, 200, 24 * 3_600_000),
+    // An assistant app registers itself once per connection: twenty an hour from one address is plenty.
+    clients: new RateLimit(20, 2_000, 3_600_000),
   });
 export const challenges = (): Challenges => state().challenges;
 export const mayCreateAccount = (who: string): boolean => state().signups.allow(who, Date.now());
+export const mayRegisterClient = (who: string): boolean => state().clients.allow(who, Date.now());
 export const mayGetTestMoney = (account: string): boolean => state().faucet.allow(account, Date.now());
 export const returnTestMoneySlot = (account: string): void => state().faucet.refund(account);
 

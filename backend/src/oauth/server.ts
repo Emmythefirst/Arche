@@ -12,6 +12,8 @@ const CODE_SECONDS = 60;
 const ACCESS_SECONDS = 15 * 60;
 const REFRESH_SECONDS = 7 * 24 * 60 * 60;
 const MAX_CLIENTS = 200;
+/** A client that has not been let in within this long is forgotten when the table is full. */
+const UNUSED_CLIENT_MS = 60 * 60 * 1000;
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** An error in the words of RFC 6749. */
@@ -72,7 +74,10 @@ export function registerClient(store: OAuthStore, body: unknown, now: number) {
   if (!uris.every((uri): uri is string => typeof uri === "string" && acceptableRedirect(uri))) {
     throw new AuthError("invalid_redirect_uri", "Redirects must be https, or http to this machine");
   }
-  if (store.clientCount() >= MAX_CLIENTS) throw new AuthError("invalid_client_metadata", "Too many registered clients");
+  if (store.clientCount() >= MAX_CLIENTS) {
+    store.pruneClients(iso(now - UNUSED_CLIENT_MS));
+    if (store.clientCount() >= MAX_CLIENTS) throw new AuthError("invalid_client_metadata", "Too many registered clients");
+  }
 
   const client = {
     id: secret(),

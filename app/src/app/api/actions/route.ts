@@ -183,6 +183,8 @@ export async function POST(request: Request): Promise<Response> {
     if (demo && !demoAllowed(current, request)) return fail("Demo mode is not available here", 403);
     const owner = scoped.contracts.account.owner;
     if (!demo && body.signer !== owner) return fail("This wallet does not own the account", 403);
+    // The wallet's signature is what moves anything, but nothing is built for someone who has not signed in.
+    if (!demo && !ownerAuthorized(current, request)) return fail("Sign in with the owner's wallet to do this", 401);
 
     action = prepareAction(body.type, params, scoped, owner);
     if (!demo) return await advance(action, await action.flow.next());
