@@ -147,6 +147,54 @@ Anyone can make an account with just their device, with no wallet, no secret key
 - **Adding and sending money:** the **Money** screen shows the account's balance and its address, to which USDC on the Stellar testnet can be sent from any wallet that can pay a contract address (`C...`), shown as text and as a QR code to scan. A passkey account can also take a little test money from the faucet (**Get test money**, once a day). **Send money out** pays any Stellar address: it shows what is about to happen, asks to confirm, then the owner approves it with the passkey (or the wallet owner by signing). Only an owner can send money out, an agent can only spend inside a mandate, and these payments are listed under *Sent out*, not in the agents' Activity. An address that has not set up USDC (a wallet with no USDC trustline) is refused, and nothing moves.
 - **A Stellar wallet as another owner:** on the **Security** screen, **Add my Stellar wallet** adds a wallet (such as Varial, on Test Net) as one more owner, approved by the passkey you are signed in with. The wallet can then sign in on its own (**I use a Stellar wallet** on the welcome screen), approve actions by signing the transaction itself (so it pays its own small fee), and remove a lost passkey. A wallet is the other way to own an account: the app's own account is a wallet's.
 
+## How it fits together
+
+```mermaid
+flowchart LR
+  owner["Owner<br/>passkey on a phone or laptop"]
+  assistant["Assistant<br/>Claude, ChatGPT or Claude Code"]
+
+  subgraph server["Arche app server (Next.js, SQLite)"]
+    ui["Owner screens<br/>mandates, approvals, activity"]
+    mcp["MCP server with OAuth<br/>one agent key per connected app"]
+    links["One-time approval links"]
+    indexer["Indexer and receipts<br/>plain sentences, warnings, dry run"]
+  end
+
+  subgraph shops["Paid services (ours, for the demo)"]
+    svc["Five x402 services"]
+    fac["Our x402 facilitator<br/>verifies, settles, pays the fee"]
+  end
+
+  subgraph chain["Stellar testnet"]
+    acct["Owner's smart account<br/>OpenZeppelin, with pause and freeze"]
+    rule["A mandate is one context rule:<br/>an agent key plus three policies<br/>that must all pass"]
+    pol["Spending limit (OpenZeppelin logic)<br/>Per-payment max (ours)<br/>Recipient allowlist (ours)"]
+    once["An approval is a one-off rule:<br/>this seller, this amount, once (ours)"]
+    verifier["WebAuthn verifier<br/>checks the owner's passkey"]
+    usdc["USDC"]
+  end
+
+  owner -->|"creates and ends mandates,<br/>signs each with the passkey"| ui
+  ui -->|"owner actions"| acct
+  acct --- verifier
+  acct --- rule
+  rule --- pol
+  acct --- once
+  acct -->|"transfer"| usdc
+
+  assistant -->|"MCP over OAuth"| mcp
+  mcp -->|"pay: asks for a price,<br/>signs with its own key"| svc
+  svc --> fac
+  fac -->|"submits the payment"| acct
+
+  mcp -->|"refused: files a request"| links
+  links -->|"link on the owner's phone"| owner
+  indexer -->|"reads USDC transfer events"| usdc
+```
+
+**A payment, step by step.** The assistant asks one of the listed services for something and gets a price. Arche simulates exactly that payment first, so a refusal can be explained in words. If it passes, the assistant signs with its own key (never the owner's) and the facilitator submits it. The account then checks the mandate's rule and **all three policies**; if any fails, the ledger refuses and nothing moves. A refusal the owner could overrule (an unlisted seller, an amount above the maximum, over budget) becomes a one-time link: approving it adds a one-off rule for that seller and that exact amount, which works once. The limits hold even if the app server is down or the agent misbehaves: the server's part is to build transactions, hold each assistant's scoped key (never the owner's) and record what happened, and the contracts decide.
+
 ## How a mandate is enforced
 
 A mandate is one [context rule](https://docs.openzeppelin.com/stellar-contracts/accounts/context-rules) on the owner's smart account: an agent key that may pay USDC, under three policies that must **all** pass, until the rule expires or the owner removes it.
@@ -228,6 +276,17 @@ Each payment and each refusal gets one sentence, with the limit that refused it,
 | and the other **failed on the ledger** (already used) | [`b3d010ff…`](https://stellar.expert/explorer/testnet/tx/b3d010ffeffc6ecc9538d42dfa5b01245476797ec693abfe84f03dad64ea1782) |
 
 Other refusals (above the max, unlisted recipient, expired, wrong key, paused, frozen, replay) are rejected before a transaction is applied, so they have no hash. The scripts above reproduce each one with its error code.
+
+## Why this matters, and what comes next
+
+AI assistants are starting to spend money, and the choices today are all-or-nothing: share a card, or fund a wallet and hope. A limit kept in an app's own database is only as good as that app. In Arche the limit lives in the account contract, so a payment over budget, to an unlisted seller or after the deadline is refused on the ledger whatever our servers are doing. And the unit is the one people already think in: not a daily number but *this job, this much, these sellers, until Friday*. The owner stays in the loop without being in the way: a refused payment becomes a one-time link on their phone, approved with a fingerprint, good for exactly that payment. It is for anyone who lets Claude or ChatGPT act for them and wants a hard ceiling per task. We expect individuals and small teams to come first, since they have nobody to review a card statement.
+
+What is not solved yet, and the order we would do it in:
+
+1. **Any seller, not just ours.** Stock x402 facilitators refuse an Arche account because OpenZeppelin's spending-limit policy emits an event they do not accept (see below). We expect the change to be small and to sit in one place: a facilitator that trusts events from policy contracts it is told about (as ours does), or a spending-limit policy that emits none. Neither is done yet.
+2. **An audit** of our three policies, the passkey verifier and the pause and freeze check, before any real money.
+3. **Sellers beyond our list.** The assistant can only pay the services we list, so the server never fetches an address a prompt made up; opening that up safely needs its own design.
+4. **Mainnet**, only after the audit.
 
 ## What is real and what is not
 
